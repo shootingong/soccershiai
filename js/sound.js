@@ -1341,6 +1341,36 @@
             this._tone(130, 42, 0.42, 'sawtooth', 0.32, now + 0.34);
             this._noise(0.38, 1800, 0.28, now + 0.34, 240);
             break;
+          case 'thunder':
+            // ビリビリ稲妻ジグザグ音
+            this._noise(0.24, 3400, 0.26, now, 1200);
+            this._tone(1480, 320, 0.14, 'sawtooth', 0.18, now);
+            this._tone(980, 180, 0.18, 'square', 0.14, now + 0.09);
+            break;
+          case 'rainbow':
+            // 虹色キラキラ・ハープ上昇音
+            this._tone(523, 784, 0.14, 'sine', 0.18, now);
+            this._tone(659, 1046, 0.16, 'triangle', 0.18, now + 0.06);
+            this._tone(784, 1568, 0.24, 'sine', 0.20, now + 0.12);
+            break;
+          case 'meteor':
+            // 隕石の轟音・急降下音
+            this._tone(340, 68, 0.52, 'sawtooth', 0.24, now);
+            this._noise(0.48, 1200, 0.24, now, 180);
+            break;
+          case 'hurricane':
+            // 黒い風の渦巻きゴーッ音
+            this._noise(0.55, 920, 0.26, now, 220);
+            this._tone(190, 420, 0.26, 'sine', 0.16, now);
+            this._tone(420, 140, 0.30, 'triangle', 0.18, now + 0.24);
+            break;
+          case 'slash':
+            // ゴール手前の爪ひっかき「ザシュッ!!」音
+            this._noise(0.18, 4200, 0.32, now, 900);
+            this._tone(1650, 220, 0.16, 'sawtooth', 0.24, now);
+            this._noise(0.16, 3600, 0.28, now + 0.07, 700);
+            this._tone(1320, 180, 0.18, 'sawtooth', 0.22, now + 0.07);
+            break;
           case 'goal':
             // ファンファーレ＋歓声ノイズ
             this._noise(1.1, 1400, 0.18, now, 650);

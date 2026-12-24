@@ -77,6 +77,10 @@
       this.netRip = SoccerGame.MatchAssets.createNetRipEffect();
       this.scene.add(this.netRip.root);
 
+      // 7種類のひっさつシュート専用3Dエフェクトシステム（龍・雷・虹・隕石・虎・黒風・紅蓮爪）
+      this.specialVfx = SoccerGame.SpecialVFX.createSpecialVFXSystem();
+      this.scene.add(this.specialVfx.root);
+
       // 相手ゴール用タップガイド＆敵シュートキャッチリング
       this.goalTapGuide = SoccerGame.MatchAssets.createGoalTapGuide(this.PITCH.goalWidth, this.PITCH.goalHeight);
       this.goalTapGuide.group.position.set(0, 0, -this.PITCH.halfL);
@@ -165,6 +169,16 @@
         goalZ: -44,
         outSign: -1,
         isSpecial: false,
+        specialId: null,
+        specialShotDef: null,
+        zigzagPts: [],
+        zigzagCornerPassed: 0,
+        meteorApex: new THREE.Vector3(),
+        meteorApexTriggered: false,
+        clawTriggered: false,
+        clawTriggerZ: -38,
+        helixRadius: 2.2,
+        helixDir: 1,
         willScore: false,
         isPostMiss: false,
         enteredGoalFrame: false,
@@ -182,12 +196,13 @@
       // ひっさつシュート待機情報（カットイン後に発射）
       this.pendingSpecialShot = null;
 
-      // ひっさつシュート 10% キーパーキャッチ＆ブルブル焦らし対決ステート
+      // ひっさつシュート 20% キーパーキャッチ＆ブルブル焦らし対決ステート
       this.specialClash = {
         active: false,
         gk: null,
         shooter: null,
         team: 'home',
+        specialId: null,
         goalZ: -44,
         outSign: -1,
         baseX: 0,
@@ -202,12 +217,16 @@
         breakProgress: 0,
         netRipped: false
       };
-      this.forceSpecialClashMode = null; // null=通常確率(10%/50%), 'break'=吹っ飛ばし検証, 'save'=キャッチ検証
+      this.forceSpecialClashMode = null; // null=通常確率(20%/50%), 'none'=対決なし, 'break'=吹っ飛ばし検証, 'save'=キャッチ検証
+      this.forceSpecialShotId = null;    // 検証・シミュレーター用：特定ひっさつ技IDを固定発動
+      this.simMode = false;              // ひっさつシュート専用シミュレーターモード中か
 
       // ゴール情報
       this.lastGoal = {
         team: 'home', scorer: null, goalX: 0, goalY: 1.6, goalZ: -44,
-        isSpecial: false, ripX: 0, ripY: 1.6, ripZ: -46.5, outSign: -1
+        isSpecial: false, specialId: null,
+        clawTriggerZ: null, clawTriggeredInReplay: false,
+        ripX: 0, ripY: 1.6, ripZ: -46.5, outSign: -1
       };
 
       // 敵AI制御タイマー
@@ -366,6 +385,9 @@
       this.foulResumePlayer = null;
       this.foulIsPK = false;
       this.specialClash.active = false;
+      this.forceSpecialClashMode = null;
+      this.forceSpecialShotId = null;
+      this.simMode = false;
       this.pk.isMatchPK = false;
       this.pk.goalZ = -this.PITCH.halfL;
       this.goalTapGuide.group.position.set(0, 0, -this.PITCH.halfL);
@@ -407,15 +429,182 @@
       this.catchRing.group.visible = false;
       this.goalTapGuide.group.visible = false;
       this.netRip.reset();
+      this.specialVfx.clear();
       this._clearMoveTarget();
       this.foulIsPK = false;
       this.specialClash.active = false;
       this.forceSpecialClashMode = null;
+      this.forceSpecialShotId = null;
+      this.simMode = false;
       this.pk.isMatchPK = false;
       this.pk.goalZ = -this.PITCH.halfL;
       if (this.cb.onHalftime) this.cb.onHalftime(false);
       this._resetPositionsForKickoff('home');
       this.sound.stopVoice();
+    }
+
+    /* =====================================================================
+       ひっさつシュート専用シミュレーター（タイトル隅ボタンから起動）
+       ===================================================================== */
+
+    /** ひっさつシミュレーター待機画面へ移行 */
+    enterSpecialSimMode() {
+      this.simMode = true;
+      this.paused = false;
+      this.replay.stop();
+      this.ball.clearSpecialAura();
+      this.specialVfx.clear();
+      this.netRip.reset();
+      this._clearMoveTarget();
+      this.catchRing.group.visible = false;
+      this.goalTapGuide.group.visible = false;
+      this.specialClash.active = false;
+      this.pendingSpecialShot = null;
+      this.sound.stopVoice();
+      this.sound.setBgm('firstHalf');
+      this._setupSimIdleScene();
+      if (this.cb.onBannerHide) this.cb.onBannerHide();
+      if (this.cb.onCutinHide) this.cb.onCutinHide();
+      if (this.cb.onReplayState) this.cb.onReplayState(false, 0);
+      if (this.cb.onSimState) this.cb.onSimState(true, false);
+    }
+
+    /** シミュレーター終了してタイトル画面へ戻す */
+    exitSpecialSimMode() {
+      this.simMode = false;
+      this.returnToTitle();
+      if (this.cb.onSimState) this.cb.onSimState(false, false);
+    }
+
+    /** シミュレーター演出を中断して技選択パネルへ即座に戻る */
+    stopSpecialSimPlayback() {
+      if (!this.simMode) return;
+      this.sound.stopVoice();
+      this._returnToSimIdle();
+    }
+
+    /** シミュレーター待機時のピッチ配置とカメラを初期化 */
+    _setupSimIdleScene() {
+      this.phase = 'simIdle';
+      this._resetPositionsForKickoff('home');
+      this.stadium.updateScoreboard(0, 0, 'SIM', 'SPECIAL');
+      this.camera.position.set(0, 18, 22);
+      this._camCurLook.set(0, 1.8, -14);
+      this.camera.lookAt(this._camCurLook);
+    }
+
+    /** 1本のシミュレーション再生完了後に技選択状態へ復帰 */
+    _returnToSimIdle() {
+      this.replay.stop();
+      this.ball.clearSpecialAura();
+      this.specialVfx.clear();
+      this.netRip.reset();
+      this.specialClash.active = false;
+      this.pendingSpecialShot = null;
+      this.forceSpecialClashMode = null;
+      this.forceSpecialShotId = null;
+      if (this.cb.onBannerHide) this.cb.onBannerHide();
+      if (this.cb.onCutinHide) this.cb.onCutinHide();
+      if (this.cb.onReplayState) this.cb.onReplayState(false, 0);
+      this._setupSimIdleScene();
+      if (this.cb.onSimState) this.cb.onSimState(true, false);
+    }
+
+    /** 指定したひっさつ技・距離・GK対決モードで即座にシミュレーション発射！ */
+    runSpecialSim(shotId, distMode = 'mid', clashMode = 'none') {
+      if (!this.simMode) this.simMode = true;
+      const shotDef = this.cfg.SPECIAL_SHOT_BY_ID[shotId] || this.cfg.SPECIAL_SHOTS.home[0];
+      const team = shotDef.team;
+      const targetGoalZ = team === 'home' ? -this.PITCH.halfL : this.PITCH.halfL;
+      const outSign = targetGoalZ < 0 ? -1 : 1; // 北:-1, 南:+1
+
+      this.paused = false;
+      this.replay.stop();
+      this.replay.clear();
+      this.ball.clearSpecialAura();
+      this.specialVfx.clear();
+      this.netRip.reset();
+      this._clearMoveTarget();
+      this.specialClash.active = false;
+      this.pendingSpecialShot = null;
+      this.sound.stopVoice();
+      if (this.cb.onBannerHide) this.cb.onBannerHide();
+      if (this.cb.onCutinHide) this.cb.onCutinHide();
+      if (this.cb.onReplayState) this.cb.onReplayState(false, 0);
+
+      // 距離設定（ゴールからの距離：ちかい15m / ふつう28m / とおい43m）
+      const distMap = { near: 15, mid: 28, far: 43 };
+      const dist = distMap[distMode] || 28;
+      const shooterZ = clamp(targetGoalZ - outSign * dist, -this.PITCH.halfL + 6, this.PITCH.halfL - 6);
+
+      const attackList = team === 'home' ? this.homePlayers : this.awayPlayers;
+      const defendList = team === 'home' ? this.awayPlayers : this.homePlayers;
+      const shooter = attackList.find(p => p.role === 'ST') || attackList[1];
+      const defendGK = defendList[0];
+
+      // 軌道とエフェクトが見やすいよう、キッカーと守備GKを中央へ、他選手は左右サイドへすっきり配置
+      let sideIdx = 0;
+      this.players.forEach(p => {
+        p.sentOff = false;
+        p.yellowCards = 0;
+        p.stunTimer = 0;
+        p.slideTimer = 0;
+        p.chaseCarrier = false;
+        p.isDashing = false;
+        p.ring.visible = false;
+        p.marker.visible = false;
+        p.dashGauge.group.visible = false;
+        p.yellowBadge.group.visible = false;
+        p.char.root.visible = true;
+        p.char.bodyRoot.position.set(0, 0, 0);
+        this._setPlayerMood(p, 'normal', 0);
+
+        if (p === shooter) {
+          p.x = 0;
+          p.z = shooterZ;
+          p.rotY = outSign < 0 ? Math.PI : 0;
+          p.char.playAction('idle', { loop: true });
+        } else if (p === defendGK) {
+          p.x = 0;
+          p.z = targetGoalZ - outSign * 2.0;
+          p.rotY = outSign < 0 ? 0 : Math.PI;
+          p.char.playAction('keeperIdle', { loop: true });
+        } else if (p.isGK) {
+          p.x = 0;
+          p.z = -targetGoalZ + outSign * 2.2;
+          p.rotY = outSign < 0 ? Math.PI : 0;
+          p.char.playAction('keeperIdle', { loop: true });
+        } else {
+          const lr = (sideIdx % 2 === 0) ? -1 : 1;
+          const row = Math.floor(sideIdx / 2);
+          p.x = clamp(lr * (11.5 + (row % 3) * 3.8), -this.PITCH.halfW + 2.5, this.PITCH.halfW - 2.5);
+          p.z = clamp(shooterZ + (row - 4) * 5.2, -this.PITCH.halfL + 6, this.PITCH.halfL - 6);
+          p.rotY = Math.atan2(0 - p.x, shooterZ - p.z);
+          p.char.playAction('idle', { loop: true });
+          sideIdx++;
+        }
+        p.char.root.position.set(p.x, 0, p.z);
+        p.char.root.rotation.set(0, p.rotY, 0);
+      });
+
+      this.ballState.mode = 'carried';
+      this.ballState.carrier = shooter;
+      this.ballState.lastTeam = team;
+      this.ball.setPosition(shooter.x, this.ball.radius, shooter.z + outSign * 0.72);
+
+      // カメラをキッカー付近へ寄せてカットインへの移行を滑らかにする
+      const camSide = team === 'home' ? 1 : -1;
+      this.camera.position.set(shooter.x + 6.5, 4.2, shooter.z + camSide * 9.0);
+      this._camCurLook.set(shooter.x, 1.3, shooter.z);
+      this.camera.lookAt(this._camCurLook);
+
+      this.tension[team] = this.cfg.TENSION.max;
+      this.forceSpecialShotId = shotDef.id;
+      this.forceSpecialClashMode = clashMode === 'break' ? 'break' : (clashMode === 'save' ? 'save' : 'none');
+
+      this.phase = 'playing';
+      if (this.cb.onSimState) this.cb.onSimState(true, true);
+      this._initiateShot(shooter);
     }
 
     _clearMoveTarget() {
@@ -486,6 +675,7 @@
     /** キックオフ配置へ戻す */
     _resetPositionsForKickoff(team) {
       this.ball.clearSpecialAura();
+      this.specialVfx.clear();
       this.catchRing.group.visible = false;
       this.netRip.reset();
       this._clearMoveTarget();
@@ -828,6 +1018,7 @@
     skipReplay() {
       if (this.phase === 'goalPerf' || this.phase === 'replay1' || this.phase === 'replay2') {
         this.replay.stop();
+        this.specialVfx.clear();
         if (this.cb.onReplayState) this.cb.onReplayState(false, 0);
         if (this.cb.onBannerHide) this.cb.onBannerHide();
         this._resumeAfterGoal();
@@ -1029,6 +1220,7 @@
     _setupFreeKick(kicker) {
       this._clearMoveTarget();
       this.ball.clearSpecialAura();
+      this.specialVfx.clear();
       this.catchRing.group.visible = false;
 
       const team = kicker.team;
@@ -1253,28 +1445,36 @@
       this.stats.shots[team]++;
 
       if (isSpecial) {
-        // ひっさつシュート発動！まずアニメ調カットイン！
+        // ひっさつシュート発動！技ごとの専用カットイン＆ヘッドオーラ展開！
         this.tension[team] = 0;
         if (team === 'home') this.tensionNotifiedFull = false;
         this.stats.specials[team]++;
 
-        const names = this.cfg.SPECIAL_SHOT_NAMES[team];
-        const moveName = names[Math.floor(Math.random() * names.length)];
+        const shotPool = this.cfg.SPECIAL_SHOTS[team];
+        const forcedDef = this.forceSpecialShotId && this.cfg.SPECIAL_SHOT_BY_ID[this.forceSpecialShotId];
+        const shotDef = forcedDef || shotPool[Math.floor(Math.random() * shotPool.length)];
+        const moveName = shotDef.name;
 
-        this.pendingSpecialShot = { shooter, team, targetGoalZ, moveName };
+        this.pendingSpecialShot = { shooter, team, targetGoalZ, shotDef, moveName };
         this.phase = 'cutin';
         this.phaseTimer = 0.95;
         this.phaseMaxWait = 5.4; // ひっさつシュート発動音声（約3.1〜4.4秒）を最後まで鳴らし切る上限
         this.voiceDoneDelay = 0.12;
         shooter.char.playAction('kick', { loop: false, dur: 1.2 });
         this._setPlayerMood(shooter, 'shoot', 6.4);
-        this.ball.setSpecialAura('shoot', 6.8);
+
+        // ボールをキッカー足元へ整え、技専用のヘッドエフェクトをカットイン中から出現させる！
+        this.ball.clearSpecialAura();
+        const outSignCutin = targetGoalZ < 0 ? -1 : 1;
+        this._tmpVec.set(0 - shooter.x, 0.25, targetGoalZ - shooter.z);
+        if (this._tmpVec.lengthSq() < 0.001) this._tmpVec.set(0, 0, outSignCutin);
+        this.specialVfx.start(shotDef.id, this._tmpVec, true);
         this.particles.spawnBurst(shooter.x, 1.4, shooter.z, 30);
 
         this.sound.sfx('special');
         this.sound.say(team === 'home' ? 'specialHome' : 'specialAway', { priority: 3 });
         if (this.cb.onCutin) {
-          this.cb.onCutin(team, moveName, `#${shooter.num} ${shooter.name}`);
+          this.cb.onCutin(team, moveName, `#${shooter.num} ${shooter.name}`, shotDef.cutinTheme);
         }
         return;
       }
@@ -1284,10 +1484,10 @@
       const enemyGK = team === 'home' ? this.awayPlayers[0] : this.homePlayers[0];
       this._setPlayerMood(enemyGK, 'shoot', 1.3);
       this._addTension(team, this.cfg.TENSION.onNormalShot);
-      this._launchShotBall(shooter, team, targetGoalZ, false);
+      this._launchShotBall(shooter, team, targetGoalZ, false, null);
     }
 
-    _launchShotBall(shooter, team, targetGoalZ, isSpecial) {
+    _launchShotBall(shooter, team, targetGoalZ, isSpecial, shotDef = null) {
       const bs = this.ballState;
       const goalInfo = this.cfg.computeNormalShotGoalChance(shooter.x, shooter.z, targetGoalZ);
       const outSign = targetGoalZ < 0 ? -1 : 1; // 北ゴール:-1, 南ゴール:+1
@@ -1308,10 +1508,12 @@
       let crossY = 0.85 + Math.random() * (goalH - 1.65);
 
       if (isSpecial) {
-        // ひっさつシュートは敵味方とも20%でGKが受け止めるブルブル対決へ突入！
-        const clashTriggered = (this.forceSpecialClashMode !== null)
-          ? true
-          : (Math.random() < this.cfg.DEFENSE.specialCatchClashChance);
+        // ひっさつシュートは敵味方とも20%でGKが受け止めるブルブル対決へ突入！（シミュレーターの 'none' 時は無効）
+        const clashTriggered = (this.forceSpecialClashMode === 'none')
+          ? false
+          : ((this.forceSpecialClashMode !== null)
+            ? true
+            : (Math.random() < this.cfg.DEFENSE.specialCatchClashChance));
         outcome = 'goal';
         willScore = true;
         if (clashTriggered) {
@@ -1379,9 +1581,12 @@
       }
 
       const dist = dist2D(shooter.x, shooter.z, crossX, targetGoalZ);
+      const activeDef = isSpecial
+        ? (shotDef || this.cfg.SPECIAL_SHOTS[team][0])
+        : null;
       let dur;
       if (isSpecial) {
-        dur = this.cfg.SPEED.specialShotDur + 0.32; // ネット突き破り後の飛翔時間込み
+        dur = (activeDef.dur || this.cfg.SPEED.specialShotDur) + 0.34; // ネット突き破り後の飛翔時間込み
       } else if (team === 'away') {
         dur = clamp(0.92 + dist * 0.012, 1.0, 1.48);
       } else {
@@ -1397,6 +1602,8 @@
       bs.goalZ = targetGoalZ;
       bs.outSign = outSign;
       bs.isSpecial = isSpecial;
+      bs.specialId = activeDef ? activeDef.id : null;
+      bs.specialShotDef = activeDef;
       bs.willScore = willScore;
       bs.isPostMiss = (outcome === 'post');
       bs.enteredGoalFrame = false;
@@ -1407,7 +1614,11 @@
       bs.shockTimer = 0;
       bs.t = 0;
       bs.dur = dur;
-      bs.pGoalLine = isSpecial ? 0.68 : 0.84;
+      bs.pGoalLine = isSpecial ? (activeDef.pGoalLine || 0.68) : 0.84;
+      bs.zigzagPts = [];
+      bs.zigzagCornerPassed = 0;
+      bs.meteorApexTriggered = false;
+      bs.clawTriggered = false;
 
       // 始点（ピッチ内側を保証）
       const startZ = targetGoalZ < 0
@@ -1419,16 +1630,17 @@
       // ゴールライン通過点（ここを必ず正面通過するように弾道設計！）
       bs.goalCrossPos.set(crossX, crossY, targetGoalZ);
 
-      // ひっさつシュート用ベジェ制御点（どんな角度からでもゴール正面へ鮮やかに曲がって枠内へ！）
-      const frontPullZ = targetGoalZ - outSign * Math.max(7.0, Math.abs(targetGoalZ - startZ) * 0.5);
-      bs.ctrlPos.set(shooter.x * 0.42 + crossX * 0.58, Math.max(1.6, crossY + 0.6), frontPullZ);
-
       // ゴール奥・突き抜け終点
       if (isSpecial) {
+        const endY = activeDef.id === 'galaxy_meteor'
+          ? clamp(crossY - 0.55, 0.72, goalH - 0.7)
+          : (activeDef.id === 'miracle_rainbow'
+            ? clamp(crossY - 0.30, 0.82, goalH - 0.6)
+            : Math.max(1.0, crossY));
         // 奥ネット（goalD）をブチ破ってさらに11.5m後ろへ吹っ飛ぶ！
         bs.endPos.set(
           clamp(crossX * 0.92, -(halfGW - 0.7), halfGW - 0.7),
-          Math.max(1.0, crossY),
+          endY,
           targetGoalZ + outSign * (goalD + 11.5)
         );
       } else if (outcome === 'sideNet') {
@@ -1447,18 +1659,194 @@
         );
       }
 
-      bs.arcH = isSpecial ? 1.4 : clamp(dist * 0.08, 0.5, 4.2);
-
+      // 技別の軌道パラメータを事前構築
       if (isSpecial) {
-        this.ball.setSpecialAura('shoot', dur + 1.0);
-        this._spawnComicPop('ドカーーン!!', shooter.x, 2.0, shooter.z, 'special');
-      } else if (team === 'home') {
-        this._spawnComicPop('シュート!!', shooter.x, 1.8, shooter.z, 'normal');
-        this.sound.say(goalInfo.zone === 'longRange' ? 'shootLong' : 'shootNormal', { priority: 2 });
+        const sid = activeDef.id;
+        if (sid === 'thunder_bolt') {
+          // 稲妻ジグザグの5区間折れ線頂点を生成（最後は必ずゴール正面へ吸い込まれる！）
+          const dxLine = crossX - bs.startPos.x;
+          const dzLine = targetGoalZ - startZ;
+          const lenXZ = Math.max(1, Math.hypot(dxLine, dzLine));
+          const rx = -dzLine / lenXZ;
+          const rz = dxLine / lenXZ;
+          const amp = clamp(dist * 0.16, 2.4, 4.8);
+          const zig = Math.random() < 0.5 ? 1 : -1;
+          const specs = [
+            { f: 0.00, o:  0.00, dy: 0.00 },
+            { f: 0.20, o:  1.00, dy: 0.95 },
+            { f: 0.42, o: -1.00, dy: 1.65 },
+            { f: 0.64, o:  0.85, dy: 1.15 },
+            { f: 0.83, o: -0.45, dy: 0.45 },
+            { f: 1.00, o:  0.00, dy: 0.00 }
+          ];
+          bs.zigzagPts = specs.map((sp, idx) => {
+            if (idx === 0) return bs.startPos.clone();
+            if (idx === specs.length - 1) return bs.goalCrossPos.clone();
+            const bx0 = bs.startPos.x + dxLine * sp.f + rx * (amp * sp.o * zig);
+            const bz0 = startZ + dzLine * sp.f + rz * (amp * 0.22 * sp.o * zig);
+            const by0 = bs.startPos.y + (crossY - bs.startPos.y) * sp.f + sp.dy;
+            // ゴールラインを手前で超えないよう安全にピッチ内側へクランプ
+            const safeZ = outSign < 0
+              ? Math.max(targetGoalZ + 1.2, bz0)
+              : Math.min(targetGoalZ - 1.2, bz0);
+            return new THREE.Vector3(
+              clamp(bx0, -this.PITCH.halfW + 2.4, this.PITCH.halfW - 2.4),
+              Math.max(this.ball.radius + 0.25, by0),
+              safeZ
+            );
+          });
+        } else if (sid === 'miracle_rainbow') {
+          // 大きな美しい虹のアーチ高度
+          bs.arcH = clamp(dist * 0.25, 6.2, 9.6);
+        } else if (sid === 'galaxy_meteor') {
+          // 上空へ一気に打ち上げてからゴールへ向かって斜め降下する頂点座標
+          const shiftX = (shooter.x >= 0 ? -1 : 1) * clamp(dist * 0.11, 1.8, 4.2);
+          const apexX = clamp(bs.startPos.x * 0.72 + crossX * 0.28 + shiftX, -this.PITCH.halfW + 3.2, this.PITCH.halfW - 3.2);
+          const apexY = clamp(12.8 + dist * 0.08, 12.8, 16.4);
+          const apexZ = startZ + (targetGoalZ - startZ) * 0.25;
+          bs.meteorApex.set(apexX, apexY, apexZ);
+        } else if (sid === 'dark_hurricane') {
+          // 3D螺旋コークスクリュー半径＆回転向き
+          bs.helixRadius = clamp(dist * 0.095, 1.85, 2.95);
+          bs.helixDir = Math.random() < 0.5 ? 1 : -1;
+        } else if (sid === 'crimson_fang') {
+          // ゴール手前で巨大な赤い爪ひっかきエフェクトを発動するZライン
+          const clawDist = clamp(forwardDist * 0.28, 4.0, 7.2);
+          bs.clawTriggerZ = targetGoalZ - outSign * clawDist;
+        }
+
+        // 技専用3Dエフェクトのフル軌跡モードを開始！（汎用オレンジ球はオフにして各技の色をくっきり見せる）
+        this.ball.clearSpecialAura();
+        this._tmpVec.subVectors(bs.goalCrossPos, bs.startPos);
+        this.specialVfx.start(activeDef.id, this._tmpVec, false);
+        this.specialVfx.enableTrail(bs.startPos, this._tmpVec);
+
+        // 技別の発射効果音＆擬音ポップ
+        if (activeDef.id === 'thunder_bolt') this.sound.sfx('thunder');
+        else if (activeDef.id === 'miracle_rainbow') this.sound.sfx('rainbow');
+        else if (activeDef.id === 'galaxy_meteor') this.sound.sfx('meteor');
+        else if (activeDef.id === 'dark_hurricane') this.sound.sfx('hurricane');
+
+        const popMap = {
+          dragon_fire: '炎龍咆哮!!',
+          thunder_bolt: 'バリバリッ!!',
+          miracle_rainbow: 'キラッキラ!!',
+          galaxy_meteor: 'メテオ発射!!',
+          blaze_tiger: 'ガオーッ!!',
+          dark_hurricane: '黒風旋回!!',
+          crimson_fang: '紅蓮一閃!!'
+        };
+        this._spawnComicPop(popMap[activeDef.id] || 'ドカーーン!!', shooter.x, 2.0, shooter.z, 'special');
       } else {
-        this._spawnComicPop('キャッチだ!!', shooter.x, 1.9, shooter.z, 'danger');
-        this.sound.say('shootEnemy', { priority: 2 });
+        bs.arcH = clamp(dist * 0.08, 0.5, 4.2);
+        if (team === 'home') {
+          this._spawnComicPop('シュート!!', shooter.x, 1.8, shooter.z, 'normal');
+          this.sound.say(goalInfo.zone === 'longRange' ? 'shootLong' : 'shootNormal', { priority: 2 });
+        } else {
+          this._spawnComicPop('キャッチだ!!', shooter.x, 1.9, shooter.z, 'danger');
+          this.sound.say('shootEnemy', { priority: 2 });
+        }
       }
+    }
+
+    /** 7種のひっさつシュートそれぞれの専用軌道座標を算出（q: 0=発射 -> 1=ゴールライン通過点） */
+    _evalSpecialShotPos(bs, q) {
+      const sid = bs.specialId;
+      const sx = bs.startPos.x, sy = bs.startPos.y, sz = bs.startPos.z;
+      const gx = bs.goalCrossPos.x, gy = bs.goalCrossPos.y, gz = bs.goalCrossPos.z;
+
+      // 1. 稲妻ジグザグ軌道（サンダーボルト）
+      if (sid === 'thunder_bolt' && bs.zigzagPts.length >= 2) {
+        const segCount = bs.zigzagPts.length - 1;
+        const scaled = clamp(q, 0, 1) * segCount;
+        const idx = Math.min(segCount - 1, Math.floor(scaled));
+        const localT = scaled - idx;
+        const pA = bs.zigzagPts[idx];
+        const pB = bs.zigzagPts[idx + 1];
+        // 角を曲がるたびにビリビリ放電スパーク＆衝撃波を発生！
+        if (idx > bs.zigzagCornerPassed && idx < segCount) {
+          bs.zigzagCornerPassed = idx;
+          this.particles.spawnBurst(pA.x, pA.y, pA.z, 14);
+          this._tmpVec.subVectors(pB, pA).normalize();
+          this.shockwaves.spawn(pA, this._tmpVec, '#fde047');
+        }
+        return {
+          x: pA.x + (pB.x - pA.x) * localT,
+          y: pA.y + (pB.y - pA.y) * localT,
+          z: pA.z + (pB.z - pA.z) * localT
+        };
+      }
+
+      // 2. 虹アーチ軌道（ミラクルレインボー砲）
+      if (sid === 'miracle_rainbow') {
+        return {
+          x: sx + (gx - sx) * q,
+          y: sy + (gy - sy) * q + Math.sin(q * Math.PI) * bs.arcH,
+          z: sz + (gz - sz) * q
+        };
+      }
+
+      // 3. 上空へ上昇→頂点からゴールへななめ急降下（ギャラクシーメテオ）
+      if (sid === 'galaxy_meteor') {
+        const qSplit = 0.40;
+        const ax = bs.meteorApex.x, ay = bs.meteorApex.y, az = bs.meteorApex.z;
+        if (q <= qSplit) {
+          const u = q / qSplit;
+          const e = 1 - (1 - u) * (1 - u);
+          return {
+            x: sx + (ax - sx) * e,
+            y: sy + (ay - sy) * e,
+            z: sz + (az - sz) * e
+          };
+        }
+        if (!bs.meteorApexTriggered) {
+          bs.meteorApexTriggered = true;
+          this.specialVfx.triggerMeteorApex(ax, ay, az, this.camera);
+          this.particles.spawnBurst(ax, ay, az, 26);
+          this.sound.sfx('meteor');
+          this._spawnComicPop('急降下!!', ax, ay, az, 'special');
+        }
+        const u = (q - qSplit) / (1 - qSplit);
+        const e = u * u * 0.55 + u * 0.45;
+        return {
+          x: ax + (gx - ax) * e,
+          y: ay + (gy - ay) * e,
+          z: az + (gz - az) * e
+        };
+      }
+
+      // 4. 黒い風の3D螺旋軌道（ダークハリケーン砲）
+      if (sid === 'dark_hurricane') {
+        const baseX = sx + (gx - sx) * q;
+        const baseY = sy + (gy - sy) * q;
+        const baseZ = sz + (gz - sz) * q;
+        const dx = gx - sx;
+        const dz = gz - sz;
+        const len = Math.max(1, Math.hypot(dx, dz));
+        const rx = -dz / len;
+        const rz = dx / len;
+        const env = Math.sin(q * Math.PI);
+        const theta = q * Math.PI * 2 * 3.5 * (bs.helixDir || 1);
+        const r = bs.helixRadius || 2.2;
+        const ox = Math.cos(theta) * r * env;
+        const oy = Math.sin(theta) * (r * 0.58) * env + 1.15 * env;
+        let nz = baseZ + rz * ox * 0.35;
+        if (q < 0.97) {
+          nz = bs.outSign < 0 ? Math.max(gz + 0.25, nz) : Math.min(gz - 0.25, nz);
+        }
+        return {
+          x: baseX + rx * ox,
+          y: Math.max(this.ball.radius + 0.15, baseY + oy),
+          z: nz
+        };
+      }
+
+      // 5. まっすぐ剛速球軌道（ドラゴンファイヤー／ブレイズタイガー／クリムゾンファング）
+      return {
+        x: sx + (gx - sx) * q,
+        y: sy + (gy - sy) * q + Math.sin(q * Math.PI) * 0.18,
+        z: sz + (gz - sz) * q
+      };
     }
 
     /** GKキャッチ成功時の処理 → 必ずピッチ内側で両手キャッチし、すぐに味方へ投げてパスを出す */
@@ -1466,6 +1854,7 @@
       const bs = this.ballState;
       this.stats.saves[gk.team]++;
       this.ball.clearSpecialAura();
+      this.specialVfx.clear();
       this.catchRing.group.visible = false;
       this._clearMoveTarget();
 
@@ -1590,6 +1979,11 @@
         goalY: ripY,
         goalZ,
         isSpecial,
+        specialId: isSpecial ? (this.ballState.specialId || this.specialClash.specialId || 'dragon_fire') : null,
+        clawTriggerZ: (isSpecial && (this.ballState.specialId === 'crimson_fang' || this.specialClash.specialId === 'crimson_fang'))
+          ? (goalZ - outSign * 4.8)
+          : null,
+        clawTriggeredInReplay: false,
         ripX,
         ripY,
         ripZ: backNetZ,
@@ -1597,6 +1991,12 @@
         outSign
       };
       this.kickoffTeam = concededTeam;
+      if (!isSpecial) {
+        this.specialVfx.clear();
+      } else {
+        // ゴールパフォーマンス中はボール追従ヘッドだけ止め、爪などの余韻演出はそのまま完了させる
+        this.specialVfx.setHeadOnly(true);
+      }
 
       // ゴールパフォーマンス開始（最低2.25秒、シュート＋ゴール実況音声がすべて鳴り終えてからリプレイへ進む！）
       this.phase = 'goalPerf';
@@ -1635,6 +2035,11 @@
     /** ゴールパフォーマンス＆2回リプレイ終了後の再開 */
     _resumeAfterGoal() {
       this.ball.clearSpecialAura();
+      this.specialVfx.clear();
+      if (this.simMode) {
+        this._returnToSimIdle();
+        return;
+      }
       this._startKickoff(this.kickoffTeam, false);
       this.sound.sfx('whistle');
       this._emitHUD(true);
@@ -1672,6 +2077,7 @@
     _setupMatchPK(kicker) {
       this._clearMoveTarget();
       this.ball.clearSpecialAura();
+      this.specialVfx.clear();
       this.catchRing.group.visible = false;
       this.replay.clear();
 
@@ -1767,6 +2173,7 @@
       this.pk.turn = turn;
       this.pk.tapSaved = false;
       this.ball.clearSpecialAura();
+      this.specialVfx.clear();
       this.catchRing.group.visible = false;
 
       // 全選手をハーフウェイライン付近に待機させ、キッカーとGKだけペナルティエリアへ
@@ -2069,6 +2476,20 @@
         return;
       }
 
+      // ひっさつシミュレーター待機中：明るいピッチと待機選手を見渡すカメラ
+      if (this.phase === 'simIdle') {
+        const ang = Math.sin(this.clockTime * 0.35) * 0.28;
+        this._camTargetPos.set(Math.sin(ang) * 18, 17.5, 22);
+        this._camLookAt.set(0, 1.8, -14);
+        this.camera.position.lerp(this._camTargetPos, Math.min(1, dt * 3.5));
+        this._camCurLook.lerp(this._camLookAt, Math.min(1, dt * 4.0));
+        this.camera.lookAt(this._camCurLook);
+        this.players.forEach((p, i) => SoccerGame.MatchAssets.updateMatchCharacter(p.char, dt, this.clockTime + i * 0.4));
+        this.ball.update(dt, this.clockTime, this.particles);
+        this.renderer.render(this.scene, this.camera);
+        return;
+      }
+
       // カットイン（ひっさつシュート発動音声が鳴り終えてから発射へ進む！）
       if (this.phase === 'cutin') {
         this.phaseTimer -= dt;
@@ -2085,6 +2506,8 @@
           this.camera.position.lerp(this._camTargetPos, Math.min(1, dt * 10));
           this._camCurLook.lerp(this._camLookAt, Math.min(1, dt * 12));
           this.camera.lookAt(this._camCurLook);
+          this._tmpVec.set(0 - sh.x, 0.25, info.targetGoalZ - sh.z);
+          this.specialVfx.update(dt, this.ball.group.position, this.camera, this._tmpVec);
         }
         const voiceStillPlaying = this.sound.isSpeaking() && this.phaseMaxWait > 0;
         if (this.phaseTimer <= 0 && !voiceStillPlaying) {
@@ -2094,7 +2517,7 @@
           if (this.cb.onCutinHide) this.cb.onCutinHide();
           this.phase = 'playing';
           if (info) {
-            this._launchShotBall(info.shooter, info.team, info.targetGoalZ, true);
+            this._launchShotBall(info.shooter, info.team, info.targetGoalZ, true, info.shotDef);
             this.pendingSpecialShot = null;
           }
         }
@@ -2129,6 +2552,7 @@
         this.phaseMaxWait -= dt;
         this.players.forEach((p, i) => SoccerGame.MatchAssets.updateMatchCharacter(p.char, dt, this.clockTime + i * 0.3));
         this.ball.update(dt, this.clockTime, this.particles);
+        this.specialVfx.update(dt, null, this.camera);
 
         const sc = this.lastGoal.scorer;
         const focusX = sc ? sc.x : this.lastGoal.goalX;
@@ -2144,8 +2568,10 @@
         }
         if ((this.phaseTimer <= 0 && !voiceStillPlaying && this.voiceDoneDelay <= 0) || this.phaseMaxWait <= 0) {
           if (this.cb.onBannerHide) this.cb.onBannerHide();
-          // リプレイ1回目開始！（ネットの破れ・揺れをリセットしてボール接触の瞬間に正確に再現）
+          // リプレイ1回目開始！（ネットの破れ・揺れ・ひっさつエフェクトをリセットして完全再現）
           this.netRip.reset();
+          this.specialVfx.clear();
+          this.lastGoal.clawTriggeredInReplay = false;
           const gObjReset = this.lastGoal.goalZ < 0 ? this.stadium.northGoal : this.stadium.southGoal;
           gObjReset.shakeTimer = 0;
           gObjReset.netGroup.scale.set(1, 1, 1);
@@ -2155,6 +2581,10 @@
           const ok = this.replay.startPass(0, this.lastGoal.goalX, this.lastGoal.goalZ, this.lastGoal.isSpecial, triggerZ);
           if (ok) {
             this.phase = 'replay1';
+            if (this.lastGoal.isSpecial && this.lastGoal.specialId) {
+              this._tmpVec.set(0, 0, this.lastGoal.outSign);
+              this.specialVfx.start(this.lastGoal.specialId, this._tmpVec, false);
+            }
             this.sound.say('replay', { priority: 2 });
             if (this.cb.onReplayState) this.cb.onReplayState(true, 1, '📺 スローリプレイ 1 / 2');
           } else {
@@ -2165,9 +2595,31 @@
         return;
       }
 
-      // リプレイ1回目＆2回目（別角度スローモーション再生）
+      // リプレイ1回目＆2回目（別角度スローモーション再生＋7種ひっさつエフェクト完全再現！）
       if (this.phase === 'replay1' || this.phase === 'replay2') {
         const res = this.replay.update(dt, this.players, this.ball, this.camera, this.particles);
+        if (this.lastGoal.isSpecial && this.lastGoal.specialId) {
+          this.ball.clearSpecialAura();
+          this._tmpVec.set(res.dirX || 0, res.dirY || 0, res.dirZ || this.lastGoal.outSign);
+          this.specialVfx.update(dt * 0.44, this.ball.group.position, this.camera, this._tmpVec);
+          // クリムゾンファング時はスローリプレイ中でもゴール手前で巨大爪ひっかきを再発火！
+          if (
+            this.lastGoal.specialId === 'crimson_fang' &&
+            !this.lastGoal.clawTriggeredInReplay &&
+            this.lastGoal.clawTriggerZ !== null &&
+            res.bz !== undefined &&
+            (res.bz - this.lastGoal.clawTriggerZ) * this.lastGoal.outSign >= 0
+          ) {
+            this.lastGoal.clawTriggeredInReplay = true;
+            this.specialVfx.triggerCrimsonClaw(
+              this.lastGoal.goalX,
+              this.lastGoal.goalY + 0.2,
+              this.lastGoal.goalZ - this.lastGoal.outSign * 2.6,
+              this.lastGoal.outSign
+            );
+            this.sound.sfx('slash');
+          }
+        }
         if (res.impactNow) {
           const gObj = this.lastGoal.goalZ < 0 ? this.stadium.northGoal : this.stadium.southGoal;
           gObj.triggerShake(this.lastGoal.isSpecial ? 1.5 : 0.85);
@@ -2185,6 +2637,8 @@
         if (res.finished) {
           if (this.phase === 'replay1') {
             this.netRip.reset();
+            this.specialVfx.clear();
+            this.lastGoal.clawTriggeredInReplay = false;
             const gObjReset = this.lastGoal.goalZ < 0 ? this.stadium.northGoal : this.stadium.southGoal;
             gObjReset.shakeTimer = 0;
             gObjReset.netGroup.scale.set(1, 1, 1);
@@ -2192,6 +2646,10 @@
               ? this.lastGoal.netContactZ
               : (this.lastGoal.goalZ + this.lastGoal.outSign * Math.max(0.8, this.PITCH.goalDepth - 0.8));
             this.replay.startPass(1, this.lastGoal.goalX, this.lastGoal.goalZ, this.lastGoal.isSpecial, triggerZ);
+            if (this.lastGoal.isSpecial && this.lastGoal.specialId) {
+              this._tmpVec.set(0, 0, this.lastGoal.outSign);
+              this.specialVfx.start(this.lastGoal.specialId, this._tmpVec, false);
+            }
             this.phase = 'replay2';
             if (this.cb.onReplayState) this.cb.onReplayState(true, 2, '📺 スローリプレイ 2 / 2');
           } else {
@@ -2354,6 +2812,22 @@
       }
 
       /* ===== 通常試合中（playing） ===== */
+      if (this.simMode) {
+        // シミュレーター飛翔中：タイマー・通常AIを止めてひっさつ弾道とGK・カメラ・リプレイ録画のみ進行
+        this._updateBallAndGameplay(dt);
+        if (this.phase !== 'playing') {
+          this.renderer.render(this.scene, this.camera);
+          return;
+        }
+        this.players.forEach((p, i) => {
+          if (!p.sentOff) SoccerGame.MatchAssets.updateMatchCharacter(p.char, dt, this.clockTime + i * 0.3);
+        });
+        this.replay.record(dt, this.players, this.ball);
+        this._updateMatchCamera(dt);
+        this.renderer.render(this.scene, this.camera);
+        return;
+      }
+
       // 1. 試合タイマー＆控えめな時間経過テンション上昇＆ときどき湧き上がる歓声
       this.periodTimeLeft = Math.max(0, this.periodTimeLeft - dt);
       this._addTension('home', this.cfg.TENSION.perSecond * dt);
@@ -2537,11 +3011,10 @@
           // ゴールライン到達まで（q: 0 -> 1 で確実に goalCrossPos を正面通過！）
           const q = clamp(p / Math.max(0.05, bs.pGoalLine), 0, 1);
           if (bs.isSpecial) {
-            // 2次ベジェ曲線でどの角度からもゴール枠正面へ鮮やかに吸い込まれる軌道
-            const inv = 1 - q;
-            bx = inv * inv * bs.startPos.x + 2 * inv * q * bs.ctrlPos.x + q * q * bs.goalCrossPos.x;
-            bz = inv * inv * bs.startPos.z + 2 * inv * q * bs.ctrlPos.z + q * q * bs.goalCrossPos.z;
-            by = inv * inv * bs.startPos.y + 2 * inv * q * bs.ctrlPos.y + q * q * bs.goalCrossPos.y + Math.sin(q * Math.PI) * 0.55;
+            const sp = this._evalSpecialShotPos(bs, q);
+            bx = sp.x;
+            by = sp.y;
+            bz = sp.z;
           } else {
             bx = bs.startPos.x + (bs.goalCrossPos.x - bs.startPos.x) * q;
             bz = bs.startPos.z + (bs.goalCrossPos.z - bs.startPos.z) * q;
@@ -2562,14 +3035,31 @@
         this.ball.mesh.rotation.y += dt * (bs.isSpecial ? 18 : 6);
         this.ball.update(dt, this.clockTime, this.particles);
 
-        // 必殺シュートの衝撃波リング生成
+        // 必殺シュートの専用3Dエフェクト更新＆衝撃波リング＆クリムゾンファング爪発動
         if (bs.isSpecial) {
+          this._tmpVec.subVectors(this.ball.group.position, bs.prevPos);
+          if (this._tmpVec.lengthSq() > 0.0001) this._tmpVec.normalize();
+          else this._tmpVec.set(0, 0, bs.outSign);
+          this.specialVfx.update(dt, this.ball.group.position, this.camera, this._tmpVec);
+
+          // クリムゾンファング：ゴール手前で巨大な赤い爪ひっかきエフェクトを発動!!
+          if (
+            bs.specialId === 'crimson_fang' &&
+            !bs.clawTriggered &&
+            ((bz - bs.clawTriggerZ) * bs.outSign >= 0 || p >= bs.pGoalLine * 0.72)
+          ) {
+            bs.clawTriggered = true;
+            const clawZ = bs.goalZ - bs.outSign * 2.6;
+            this.specialVfx.triggerCrimsonClaw(bs.goalCrossPos.x, bs.goalCrossPos.y + 0.2, clawZ, bs.outSign);
+            this.sound.sfx('slash');
+            this._spawnComicPop('ザシュッ!!', bs.goalCrossPos.x, bs.goalCrossPos.y + 1.2, clawZ, 'danger');
+          }
+
           bs.shockTimer -= dt;
           if (bs.shockTimer <= 0) {
-            bs.shockTimer = 0.09;
-            this._tmpVec.subVectors(this.ball.group.position, bs.prevPos);
-            if (this._tmpVec.lengthSq() > 0.0001) this._tmpVec.normalize();
-            this.shockwaves.spawn(this.ball.group.position, this._tmpVec, bs.shotTeam === 'home' ? '#fde047' : '#ef4444');
+            bs.shockTimer = 0.10;
+            const shockCol = (bs.specialShotDef && bs.specialShotDef.shockColor) || (bs.shotTeam === 'home' ? '#fde047' : '#ef4444');
+            this.shockwaves.spawn(this.ball.group.position, this._tmpVec, shockCol);
           }
         }
 
@@ -3223,6 +3713,7 @@
         gk,
         shooter: bs.fromPlayer,
         team: bs.shotTeam,
+        specialId: bs.specialId || 'dragon_fire',
         goalZ: bs.goalZ,
         outSign,
         baseX,
@@ -3238,7 +3729,9 @@
         netRipped: false
       };
 
-      this.ball.setSpecialAura('shoot', 9.5);
+      this.ball.clearSpecialAura();
+      this._tmpVec.set(0, 0, outSign);
+      this.specialVfx.setHeadOnly(true, this._tmpVec);
       this.ball.setPosition(baseX, baseY, baseZ - outSign * 0.62);
       this.particles.spawnBurst(baseX, baseY, baseZ - outSign * 0.62, 28);
       this.sound.sfx('catch');
@@ -3298,6 +3791,8 @@
       this.ball.mesh.rotation.x += dt * 38;
       this.ball.mesh.rotation.y += dt * 26;
       this.ball.update(dt, this.clockTime, this.particles);
+      this._tmpVec.set(0, 0, outSign);
+      this.specialVfx.update(dt, this.ball.group.position, this.camera, this._tmpVec);
 
       // 鼓動音・衝撃波・足元のズルズル砂煙でドキドキ焦らし感を盛り上げる
       sc.pulseTimer -= dt;
@@ -3357,11 +3852,14 @@
           this.sound.say('specialBreakthrough', { priority: 3 });
           this._spawnComicPop('吹っ飛んだーー!!', gk.x, 2.3, gk.z, 'special');
           this.particles.spawnBurst(bx, by, bz, 36);
+          this._tmpVec.set(0, 0, outSign);
+          this.specialVfx.enableTrail(this.ball.group.position, this._tmpVec);
           this.phase = 'specialClashBreak';
         } else {
           // 50%：めでたく完全キャッチ（ミラクルセーブ）！！
           this.stats.saves[gk.team]++;
           this.ball.clearSpecialAura();
+          this.specialVfx.clear();
           gk.z = gk.team === 'home' ? (this.PITCH.halfL - 2.1) : (-this.PITCH.halfL + 2.1);
           gk.char.root.position.set(gk.x, 0, gk.z);
           gk.char.bodyRoot.position.set(0, 0, 0);
@@ -3426,6 +3924,8 @@
       this.ball.mesh.rotation.x += dt * 34;
       this.ball.mesh.rotation.y += dt * 22;
       this.ball.update(dt, this.clockTime, this.particles);
+      this._tmpVec.set(0, 0, outSign);
+      this.specialVfx.update(dt, this.ball.group.position, this.camera, this._tmpVec);
 
       // ボール表面が奥ネットに触れたまさにその瞬間にネットをブチ破る！
       const netContactZ = backNetZ - outSign * this.ball.radius;
@@ -3496,6 +3996,10 @@
       if ((this.phaseTimer <= 0 && !voiceStillPlaying && this.voiceDoneDelay <= 0) || this.phaseMaxWait <= 0) {
         sc.active = false;
         if (this.cb.onBannerHide) this.cb.onBannerHide();
+        if (this.simMode) {
+          this._returnToSimIdle();
+          return;
+        }
         const bs = this.ballState;
         bs.mode = 'gkHold';
         bs.carrier = gk;
@@ -3946,6 +4450,7 @@
       this.phase = 'halftimeAnim';
       this.phaseTimer = this.halftimeTotalSec;
       this.ball.clearSpecialAura();
+      this.specialVfx.clear();
       this.netRip.reset();
       this.ball.setPosition(0, this.ball.radius, 0);
 
@@ -4060,13 +4565,30 @@
     /** 試合中のダイナミック追従カメラ（縦向きFire HD 8で味方・相手ゴール・守備が見やすい角度） */
     _updateMatchCamera(dt) {
       const bx = this.ball.group.position.x;
+      const by = this.ball.group.position.y;
       const bz = this.ball.group.position.z;
       const bs = this.ballState;
 
-      // 敵シュート飛来時は自ゴール＆ボールが見やすい視点へ素早く寄る
-      if (bs.mode === 'shot' && bs.shotTeam === 'away') {
-        this._camTargetPos.set(clamp(bx * 0.55, -14, 14), 13.5, clamp(bz + 19, 28, 56));
-        this._camLookAt.set(bx * 0.45, 1.5, Math.min(this.PITCH.halfL, bz + 4));
+      // 高空を舞うひっさつ（ギャラクシーメテオ／ミラクルレインボー砲）はやや斜めから視線を上げて美しいアーチ／降下全体を見せる！
+      if (bs.mode === 'shot' && bs.isSpecial && (bs.specialId === 'galaxy_meteor' || bs.specialId === 'miracle_rainbow')) {
+        const camY = (this.camera.aspect < 0.95 ? 22.0 : 18.5) + by * 0.32;
+        const sideShift = bs.specialId === 'miracle_rainbow' ? 11.5 : 8.5;
+        this._camTargetPos.set(
+          clamp(bx * 0.42 + sideShift, -18, 18),
+          camY,
+          clamp(bz + 26.5, -14, 66)
+        );
+        this._camLookAt.set(
+          clamp(bx * 0.55, -14, 14),
+          Math.max(1.6, by * 0.56),
+          clamp(bz * 0.62 + bs.goalZ * 0.38, -this.PITCH.halfL, this.PITCH.halfL)
+        );
+      } else if (bs.mode === 'shot' && bs.shotTeam === 'away') {
+        // 敵シュート飛来時は自ゴール＆ボール（および敵ひっさつの螺旋・虎・爪）が見やすい視点へ素早く寄る
+        const pullBack = bs.isSpecial ? 24 : 19;
+        const camH = bs.isSpecial ? 17.5 : 13.5;
+        this._camTargetPos.set(clamp(bx * 0.55, -14, 14), camH, clamp(bz + pullBack, 26, 62));
+        this._camLookAt.set(bx * 0.45, 1.8, Math.min(this.PITCH.halfL, bz + 4));
       } else {
         const isHomeAttack = bs.lastTeam === 'home';
         const lookShiftZ = isHomeAttack ? -8.5 : 3.0;

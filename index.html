@@ -217,10 +217,75 @@
         </button>
       </div>
 
+      <!-- 左下はじっこ：小さい「ひっさつ」シミュレーターボタン -->
+      <button id="btn-open-sim" class="title-corner-sim" type="button">
+        🔥 ひっさつ
+      </button>
+
       <!-- 右下はじっこ：小さい「あそびかた」ボタン -->
       <button id="btn-open-howto" class="title-corner-howto" type="button">
         📘 あそびかた
       </button>
+    </section>
+
+    <!-- ひっさつシュート シミュレーターUI（タイトル画面のすみっこから起動） -->
+    <section id="sim-overlay" class="sim-overlay hidden">
+      <!-- 上部バー：タイトルへ戻る＆演出中の中断ボタン -->
+      <div class="sim-top-bar">
+        <button id="btn-sim-pick" class="sim-top-btn hidden" type="button">⚡ わざをえらぶ</button>
+        <button id="btn-sim-exit" class="sim-top-btn sim-exit-btn" type="button">🏠 タイトルへ</button>
+      </div>
+
+      <!-- 演出中のリプレイ表示＆スキップ（シミュレーター専用） -->
+      <div id="sim-replay-bar" class="sim-replay-bar hidden">
+        <div id="sim-replay-badge" class="sim-replay-badge">📺 リプレイ 1 / 2</div>
+        <button id="btn-sim-skip" class="skip-replay-btn sim-skip-btn" type="button">⏭️ スキップ</button>
+      </div>
+
+      <!-- 下部コントロールパネル（技をタップすると即座に発動し、演出中は自動で隠れて3Dを全面表示） -->
+      <div id="sim-panel" class="sim-panel">
+        <div class="sim-header">
+          <span class="sim-title">🔥 ひっさつ シミュレーター</span>
+          <span class="sim-sub">わざをタップで すぐはつどう！</span>
+        </div>
+
+        <!-- 距離＆キーパー対決オプション -->
+        <div class="sim-options-row">
+          <div class="sim-opt-group">
+            <span class="sim-opt-label">きょり</span>
+            <div class="sim-seg" id="sim-dist-seg">
+              <button type="button" class="sim-seg-btn" data-dist="near">ちかい</button>
+              <button type="button" class="sim-seg-btn active" data-dist="mid">ふつう</button>
+              <button type="button" class="sim-seg-btn" data-dist="far">とおい</button>
+            </div>
+          </div>
+          <div class="sim-opt-group">
+            <span class="sim-opt-label">GKたいけつ</span>
+            <div class="sim-seg" id="sim-clash-seg">
+              <button type="button" class="sim-seg-btn active" data-clash="none">なし</button>
+              <button type="button" class="sim-seg-btn" data-clash="break">ふっとばし</button>
+              <button type="button" class="sim-seg-btn" data-clash="save">キャッチ</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- キミ（4種） -->
+        <div class="sim-team-label team-home-tag">⚽ キミの ひっさつ（4しゅ）</div>
+        <div class="sim-shot-grid">
+          <button type="button" class="sim-shot-btn shot-dragon" data-shot="dragon_fire">🐉 ドラゴンファイヤー</button>
+          <button type="button" class="sim-shot-btn shot-thunder" data-shot="thunder_bolt">⚡ サンダーボルト</button>
+          <button type="button" class="sim-shot-btn shot-rainbow" data-shot="miracle_rainbow">🌈 ミラクルレインボー</button>
+          <button type="button" class="sim-shot-btn shot-meteor" data-shot="galaxy_meteor">☄️ ギャラクシーメテオ</button>
+        </div>
+
+        <!-- ライバル（3種） -->
+        <div class="sim-team-label team-away-tag">🔥 ライバルの ひっさつ（3しゅ）</div>
+        <div class="sim-shot-grid sim-shot-grid-3">
+          <button type="button" class="sim-shot-btn shot-tiger" data-shot="blaze_tiger">🐯 ブレイズタイガー</button>
+          <button type="button" class="sim-shot-btn shot-hurricane" data-shot="dark_hurricane">🌪️ ダークハリケーン</button>
+          <button type="button" class="sim-shot-btn shot-crimson" data-shot="crimson_fang">⚔️ クリムゾンファング</button>
+        </div>
+      </div>
     </section>
 
     <!-- あそびかたモーダル（1ページで子供でもすぐわかる操作ガイド） -->
@@ -352,6 +417,7 @@
   <script src="./audio/voices-announcer/announcer-manifest.js"></script>
   <script src="./js/sound.js"></script>
   <script src="./js/soccer3d-match-assets.js"></script>
+  <script src="./js/special-vfx.js"></script>
   <script src="./js/replay.js"></script>
   <script src="./js/game-engine.js"></script>
   <script src="./js/main.js"></script>

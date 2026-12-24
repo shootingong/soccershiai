@@ -106,19 +106,90 @@
     { role: 'RW',  num: '9',  variant: 2, x:  18, z:  2.8, name: 'みぎFW' }
   ];
 
-  /** ひっさつシュート技名リスト（コミカル＆熱いアニメ調） */
-  const SPECIAL_SHOT_NAMES = {
+  /**
+   * ひっさつシュート詳細定義（各技ごとの専用エフェクト・専用軌道・カットイン色）
+   * ホーム4種・アウェイ3種の計7バリエーション
+   */
+  const SPECIAL_SHOTS = {
     home: [
-      'ドラゴンファイヤーシュート!!',
-      'サンダーボルトシュート!!',
-      'ミラクルレインボー砲!!',
-      'ギャラクシーメテオシュート!!'
+      {
+        id: 'dragon_fire',
+        name: 'ドラゴンファイヤーシュート!!',
+        team: 'home',
+        dur: 1.08,
+        pGoalLine: 0.68,
+        shockColor: '#f97316',
+        cutinTheme: 'dragon'
+      },
+      {
+        id: 'thunder_bolt',
+        name: 'サンダーボルトシュート!!',
+        team: 'home',
+        dur: 1.18,
+        pGoalLine: 0.70,
+        shockColor: '#fde047',
+        cutinTheme: 'thunder'
+      },
+      {
+        id: 'miracle_rainbow',
+        name: 'ミラクルレインボー砲!!',
+        team: 'home',
+        dur: 1.26,
+        pGoalLine: 0.72,
+        shockColor: '#38bdf8',
+        cutinTheme: 'rainbow'
+      },
+      {
+        id: 'galaxy_meteor',
+        name: 'ギャラクシーメテオシュート!!',
+        team: 'home',
+        dur: 1.48,
+        pGoalLine: 0.76,
+        shockColor: '#c084fc',
+        cutinTheme: 'meteor'
+      }
     ],
     away: [
-      'ブレイズタイガーシュート!!',
-      'ダークハリケーン砲!!',
-      'クリムゾンファング!!'
+      {
+        id: 'blaze_tiger',
+        name: 'ブレイズタイガーシュート!!',
+        team: 'away',
+        dur: 1.08,
+        pGoalLine: 0.68,
+        shockColor: '#fb923c',
+        cutinTheme: 'tiger'
+      },
+      {
+        id: 'dark_hurricane',
+        name: 'ダークハリケーン砲!!',
+        team: 'away',
+        dur: 1.30,
+        pGoalLine: 0.72,
+        shockColor: '#6366f1',
+        cutinTheme: 'hurricane'
+      },
+      {
+        id: 'crimson_fang',
+        name: 'クリムゾンファング!!',
+        team: 'away',
+        dur: 1.12,
+        pGoalLine: 0.69,
+        shockColor: '#ef4444',
+        cutinTheme: 'crimson'
+      }
     ]
+  };
+
+  /** IDからひっさつ定義を即時検索するマップ */
+  const SPECIAL_SHOT_BY_ID = {};
+  SPECIAL_SHOTS.home.concat(SPECIAL_SHOTS.away).forEach((s) => {
+    SPECIAL_SHOT_BY_ID[s.id] = s;
+  });
+
+  /** 後方互換用の技名リスト */
+  const SPECIAL_SHOT_NAMES = {
+    home: SPECIAL_SHOTS.home.map((s) => s.name),
+    away: SPECIAL_SHOTS.away.map((s) => s.name)
   };
 
   /**
@@ -191,6 +262,8 @@
     DASH,
     TENSION,
     FORMATION_433,
+    SPECIAL_SHOTS,
+    SPECIAL_SHOT_BY_ID,
     SPECIAL_SHOT_NAMES,
     computeNormalShotGoalChance
   };

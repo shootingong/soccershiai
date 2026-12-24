@@ -170,6 +170,42 @@ body {
   border-color: #fb923c;
 }
 
+/* ひっさつ技ごとのカットイン帯テーマカラー */
+.cutin-overlay.theme-dragon .cutin-band {
+  background: linear-gradient(135deg, #b91c1c 0%, #f97316 52%, #facc15 100%);
+  border-color: #fef08a;
+}
+
+.cutin-overlay.theme-thunder .cutin-band {
+  background: linear-gradient(135deg, #0f172a 0%, #0284c7 48%, #facc15 100%);
+  border-color: #fef08a;
+}
+
+.cutin-overlay.theme-rainbow .cutin-band {
+  background: linear-gradient(135deg, #f43f5e 0%, #f59e0b 24%, #22c55e 48%, #38bdf8 74%, #a855f7 100%);
+  border-color: #ffffff;
+}
+
+.cutin-overlay.theme-meteor .cutin-band {
+  background: linear-gradient(135deg, #1e1b4b 0%, #7c3aed 46%, #ec4899 78%, #f97316 100%);
+  border-color: #f5d0fe;
+}
+
+.cutin-overlay.theme-tiger .cutin-band {
+  background: linear-gradient(135deg, #18181b 0%, #c2410c 44%, #f59e0b 82%, #18181b 100%);
+  border-color: #fde047;
+}
+
+.cutin-overlay.theme-hurricane .cutin-band {
+  background: linear-gradient(135deg, #09090b 0%, #312e81 48%, #6d28d9 82%, #09090b 100%);
+  border-color: #c4b5fd;
+}
+
+.cutin-overlay.theme-crimson .cutin-band {
+  background: linear-gradient(135deg, #450a0a 0%, #dc2626 50%, #9f1239 100%);
+  border-color: #fda4af;
+}
+
 .cutin-team-badge {
   display: inline-block;
   background: #fde047;
@@ -1361,6 +1397,31 @@ body {
   z-index: 52;
 }
 
+.title-corner-sim {
+  position: absolute;
+  left: max(16px, env(safe-area-inset-left));
+  bottom: max(18px, env(safe-area-inset-bottom));
+  z-index: 52;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 9px 15px;
+  border-radius: 999px;
+  border: 3px solid #0f172a;
+  background: linear-gradient(180deg, #fef08a 0%, #fb923c 100%);
+  color: #0f172a;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 900;
+  cursor: pointer;
+  box-shadow: 0 4px 0 #0f172a;
+}
+
+.title-corner-sim:active {
+  transform: translateY(2px);
+  box-shadow: 0 2px 0 #0f172a;
+}
+
 .title-corner-howto {
   position: absolute;
   right: max(16px, env(safe-area-inset-right));
@@ -1545,6 +1606,213 @@ body {
   font-weight: 900;
   color: #0f172a;
 }
+
+/* ==========================================================================
+   ひっさつシュート シミュレーターUI（演出中はパネルを隠して3Dを全面表示）
+   ========================================================================== */
+.sim-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 46;
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: max(12px, env(safe-area-inset-top)) 14px max(16px, env(safe-area-inset-bottom)) 14px;
+}
+
+.sim-top-bar {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.sim-top-btn {
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 9px 15px;
+  border-radius: 999px;
+  border: 3px solid #0f172a;
+  background: rgba(255, 255, 255, 0.94);
+  color: #0f172a;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 900;
+  cursor: pointer;
+  box-shadow: 0 4px 0 #0f172a;
+}
+
+.sim-top-btn:active {
+  transform: translateY(2px);
+  box-shadow: 0 2px 0 #0f172a;
+}
+
+.sim-exit-btn {
+  background: #fde047;
+}
+
+.sim-replay-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  pointer-events: none;
+}
+
+.sim-replay-badge {
+  background: #dc2626;
+  color: #ffffff;
+  border: 3px solid #ffffff;
+  border-radius: 14px;
+  padding: 8px 14px;
+  font-size: 15px;
+  font-weight: 900;
+  box-shadow: var(--shadow-strong);
+  animation: blinkBadge 1s ease-in-out infinite alternate;
+}
+
+.sim-skip-btn {
+  position: static;
+}
+
+.sim-panel {
+  pointer-events: auto;
+  width: min(96vw, 560px);
+  margin: 0 auto;
+  background: rgba(255, 255, 255, 0.95);
+  border: 4px solid #0f172a;
+  border-radius: 24px;
+  padding: 14px 14px 16px;
+  box-shadow: 0 14px 36px rgba(15, 23, 42, 0.42);
+}
+
+.sim-header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+.sim-title {
+  font-size: 19px;
+  font-weight: 900;
+  color: #ea580c;
+}
+
+.sim-sub {
+  font-size: 12px;
+  font-weight: 900;
+  color: #475569;
+}
+
+.sim-options-row {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  background: #f8fafc;
+  border: 2px solid #cbd5e1;
+  border-radius: 14px;
+  padding: 8px 10px;
+  margin-bottom: 10px;
+}
+
+.sim-opt-group {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.sim-opt-label {
+  font-size: 12px;
+  font-weight: 900;
+  color: #334155;
+  white-space: nowrap;
+}
+
+.sim-seg {
+  display: flex;
+  gap: 5px;
+  flex: 1;
+  justify-content: flex-end;
+}
+
+.sim-seg-btn {
+  padding: 5px 10px;
+  border-radius: 999px;
+  border: 2px solid #0f172a;
+  background: #e2e8f0;
+  color: #334155;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 900;
+  cursor: pointer;
+}
+
+.sim-seg-btn.active {
+  background: #38bdf8;
+  color: #0f172a;
+}
+
+.sim-team-label {
+  font-size: 12px;
+  font-weight: 900;
+  margin: 6px 0 6px;
+  text-align: left;
+}
+
+.team-home-tag { color: #1d4ed8; }
+.team-away-tag { color: #dc2626; }
+
+.sim-shot-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.sim-shot-grid-3 {
+  grid-template-columns: repeat(3, 1fr);
+  margin-bottom: 0;
+}
+
+.sim-shot-grid-3 .sim-shot-btn {
+  padding: 11px 4px;
+  font-size: clamp(11px, 2.1vw, 12.5px);
+  white-space: nowrap;
+}
+
+.sim-shot-btn {
+  padding: 11px 8px;
+  border-radius: 15px;
+  border: 3px solid #0f172a;
+  color: #ffffff;
+  font-family: inherit;
+  font-size: clamp(12px, 2.6vw, 14px);
+  font-weight: 900;
+  cursor: pointer;
+  text-shadow: 0 1px 3px rgba(15, 23, 42, 0.8);
+  box-shadow: 0 4px 0 #0f172a;
+  line-height: 1.2;
+}
+
+.sim-shot-btn:active {
+  transform: translateY(2px);
+  box-shadow: 0 2px 0 #0f172a;
+}
+
+.sim-shot-btn.shot-dragon    { background: linear-gradient(135deg, #dc2626 0%, #f97316 100%); }
+.sim-shot-btn.shot-thunder   { background: linear-gradient(135deg, #0284c7 0%, #eab308 100%); }
+.sim-shot-btn.shot-rainbow   { background: linear-gradient(135deg, #ec4899 0%, #22c55e 52%, #3b82f6 100%); }
+.sim-shot-btn.shot-meteor    { background: linear-gradient(135deg, #312e81 0%, #9333ea 65%, #f97316 100%); }
+.sim-shot-btn.shot-tiger     { background: linear-gradient(135deg, #27272a 0%, #ea580c 60%, #facc15 100%); }
+.sim-shot-btn.shot-hurricane { background: linear-gradient(135deg, #09090b 0%, #4c1d95 100%); }
+.sim-shot-btn.shot-crimson   { background: linear-gradient(135deg, #7f1d1d 0%, #ef4444 100%); }
 
 /* 横向き画面（デスクトップ検証など）でもHUDが窮屈にならないよう調整 */
 @media (orientation: landscape) and (max-height: 760px) {

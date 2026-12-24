@@ -79,7 +79,22 @@
     const titleFsIconEnter = document.getElementById('title-fs-icon-enter');
     const titleFsIconExit = document.getElementById('title-fs-icon-exit');
     const btnStartMatch = document.getElementById('btn-start-match');
+    const btnOpenSim = document.getElementById('btn-open-sim');
     const btnOpenHowto = document.getElementById('btn-open-howto');
+
+    const simOverlay = document.getElementById('sim-overlay');
+    const simPanel = document.getElementById('sim-panel');
+    const btnSimPick = document.getElementById('btn-sim-pick');
+    const btnSimExit = document.getElementById('btn-sim-exit');
+    const simReplayBar = document.getElementById('sim-replay-bar');
+    const simReplayBadge = document.getElementById('sim-replay-badge');
+    const btnSimSkip = document.getElementById('btn-sim-skip');
+    const simDistBtns = document.querySelectorAll('#sim-dist-seg .sim-seg-btn');
+    const simClashBtns = document.querySelectorAll('#sim-clash-seg .sim-seg-btn');
+    const simShotBtns = document.querySelectorAll('.sim-shot-btn');
+
+    let simDistMode = 'mid';
+    let simClashMode = 'none';
 
     const howtoScreen = document.getElementById('howto-screen');
     const btnCloseHowto = document.getElementById('btn-close-howto');
@@ -266,9 +281,10 @@
       onComicPop: spawnComicPop,
       onBanner: showBanner,
       onBannerHide: hideBanner,
-      onCutin(team, title, sub) {
-        cutinOverlay.classList.remove('hidden', 'away-cutin');
+      onCutin(team, title, sub, theme) {
+        cutinOverlay.className = 'cutin-overlay';
         if (team === 'away') cutinOverlay.classList.add('away-cutin');
+        if (theme) cutinOverlay.classList.add(`theme-${theme}`);
         cutinTeamBadge.textContent = team === 'home' ? '★ ひっさつシュート はつどう!! ★' : '⚠ ライバルの ひっさつシュート!! ⚠';
         cutinTitle.textContent = title;
         cutinSub.textContent = sub;
@@ -277,12 +293,28 @@
         cutinOverlay.classList.add('hidden');
       },
       onReplayState(active, passNum, labelText) {
+        if (engine.simMode) {
+          if (simReplayBar) simReplayBar.classList.toggle('hidden', !active);
+          if (active && simReplayBadge) {
+            simReplayBadge.textContent = labelText || `📺 リプレイ ${passNum} / 2`;
+          }
+          return;
+        }
         hud.classList.toggle('replay-active', active);
         replayHud.classList.toggle('hidden', !active);
         hudBottom.classList.toggle('hidden', active);
         minimapWrap.classList.toggle('hidden', active);
         if (active) {
           replayBadge.textContent = labelText || `📺 リプレイ ${passNum} / 2`;
+        }
+      },
+      onSimState(inSim, isPlaying) {
+        if (!simOverlay) return;
+        simOverlay.classList.toggle('hidden', !inSim);
+        if (simPanel) simPanel.classList.toggle('hidden', !inSim || isPlaying);
+        if (btnSimPick) btnSimPick.classList.toggle('hidden', !inSim || !isPlaying);
+        if (!inSim || !isPlaying) {
+          if (simReplayBar) simReplayBar.classList.add('hidden');
         }
       },
       onHalftime(active, info) {
@@ -474,6 +506,56 @@
         howtoScreen.classList.remove('hidden');
       });
     }
+
+    // ひっさつシュート シミュレーターの起動・技選択・終了
+    if (btnOpenSim && simOverlay) {
+      btnOpenSim.addEventListener('click', () => {
+        SoccerGame.Sound.unlock();
+        titleScreen.classList.add('hidden');
+        if (howtoScreen) howtoScreen.classList.add('hidden');
+        hud.classList.add('hidden');
+        engine.enterSpecialSimMode();
+      });
+    }
+    if (btnSimExit) {
+      btnSimExit.addEventListener('click', () => {
+        SoccerGame.Sound.unlock();
+        engine.exitSpecialSimMode();
+        if (simOverlay) simOverlay.classList.add('hidden');
+        titleScreen.classList.remove('hidden');
+      });
+    }
+    if (btnSimPick) {
+      btnSimPick.addEventListener('click', () => {
+        SoccerGame.Sound.unlock();
+        engine.stopSpecialSimPlayback();
+      });
+    }
+    if (btnSimSkip) {
+      btnSimSkip.addEventListener('click', () => {
+        SoccerGame.Sound.unlock();
+        engine.skipReplay();
+      });
+    }
+    simDistBtns.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        simDistMode = btn.getAttribute('data-dist') || 'mid';
+        simDistBtns.forEach((b) => b.classList.toggle('active', b === btn));
+      });
+    });
+    simClashBtns.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        simClashMode = btn.getAttribute('data-clash') || 'none';
+        simClashBtns.forEach((b) => b.classList.toggle('active', b === btn));
+      });
+    });
+    simShotBtns.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        SoccerGame.Sound.unlock();
+        const shotId = btn.getAttribute('data-shot');
+        if (shotId) engine.runSpecialSim(shotId, simDistMode, simClashMode);
+      });
+    });
     if (btnCloseHowto && howtoScreen) {
       btnCloseHowto.addEventListener('click', () => {
         howtoScreen.classList.add('hidden');
@@ -496,6 +578,8 @@
       SoccerGame.Sound.unlock();
       titleScreen.classList.add('hidden');
       if (howtoScreen) howtoScreen.classList.add('hidden');
+      if (simOverlay) simOverlay.classList.add('hidden');
+      if (simReplayBar) simReplayBar.classList.add('hidden');
       pauseScreen.classList.add('hidden');
       resultScreen.classList.add('hidden');
       replayHud.classList.add('hidden');
@@ -551,6 +635,8 @@
     function goTitle() {
       closeConfirmModal();
       if (howtoScreen) howtoScreen.classList.add('hidden');
+      if (simOverlay) simOverlay.classList.add('hidden');
+      if (simReplayBar) simReplayBar.classList.add('hidden');
       pauseScreen.classList.add('hidden');
       resultScreen.classList.add('hidden');
       halftimeOverlay.classList.add('hidden');
@@ -675,8 +761,38 @@
     } else if (params.get('mode') === 'special') {
       beginNewMatch();
       engine.tension.home = 100;
+      const shotParam = params.get('shot');
+      if (shotParam && SoccerGame.Config.SPECIAL_SHOT_BY_ID[shotParam]) {
+        engine.forceSpecialShotId = shotParam;
+      }
+      if (params.get('noclash') === '1') {
+        // 検証用：対決なしでフル軌道＆ネット破壊を確認
+        engine.cfg.DEFENSE.specialCatchClashChance = 0;
+      }
       engine.phase = 'playing';
       engine._emitHUD(true);
+    } else if (params.get('mode') === 'special_away') {
+      // 検証用：ライバル側の特定ひっさつ技を即時発動して軌道＆エフェクトを確認
+      beginNewMatch();
+      engine.tension.away = 100;
+      const shotParam = params.get('shot');
+      if (shotParam && SoccerGame.Config.SPECIAL_SHOT_BY_ID[shotParam]) {
+        engine.forceSpecialShotId = shotParam;
+      }
+      if (params.get('noclash') === '1') {
+        engine.cfg.DEFENSE.specialCatchClashChance = 0;
+      }
+      const awaySt = engine.awayPlayers.find(p => p.role === 'ST') || engine.awayPlayers[1];
+      awaySt.x = 0;
+      awaySt.z = 8;
+      awaySt.char.root.position.set(awaySt.x, 0, awaySt.z);
+      engine.ballState.mode = 'carried';
+      engine.ballState.carrier = awaySt;
+      engine.ballState.lastTeam = 'away';
+      engine.ball.setPosition(awaySt.x, engine.ball.radius, awaySt.z + 0.7);
+      engine.phase = 'playing';
+      engine._emitHUD(true);
+      engine._initiateShot(awaySt);
     } else if (params.get('mode') === 'special_break') {
       // 検証用：ひっさつシュート → 100%キャッチブルブル対決 → 吹っ飛ばし＆ネット破壊ゴール
       beginNewMatch();

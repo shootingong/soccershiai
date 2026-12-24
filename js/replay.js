@@ -179,6 +179,9 @@
       const bx = fA.ballX + (fB.ballX - fA.ballX) * alpha;
       const by = fA.ballY + (fB.ballY - fA.ballY) * alpha;
       const bz = fA.ballZ + (fB.ballZ - fA.ballZ) * alpha;
+      const dirX = fB.ballX - fA.ballX;
+      const dirY = fB.ballY - fA.ballY;
+      const dirZ = fB.ballZ - fA.ballZ;
       ballObj.setPosition(bx, by, bz);
       ballObj.mesh.rotation.x = fA.ballRx + (fB.ballRx - fA.ballRx) * alpha;
       ballObj.mesh.rotation.y = fA.ballRy + (fB.ballRy - fA.ballRy) * alpha;
@@ -275,7 +278,7 @@
 
       const finished = this.playTime >= this.clipDuration + 0.35;
       if (finished) this.playing = false;
-      return { finished, progress, impactNow, impactX, impactY };
+      return { finished, progress, impactNow, impactX, impactY, bx, by, bz, dirX, dirY, dirZ };
     }
   }
 
