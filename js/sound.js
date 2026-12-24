@@ -163,14 +163,27 @@
     ]
   };
 
-  /** Web Speech API フォールバック時のスタイル別抑揚プリセット */
+  /** Web Speech API 用のスポーツ実況テンション別プリセット（少し速め＆やや高めで元気な抑揚） */
   const SPEECH_STYLE = {
-    special: { rate: 1.22, pitch: 1.28 },
-    excited: { rate: 1.18, pitch: 1.18 },
-    pinch:   { rate: 1.24, pitch: 1.24 },
-    normal:  { rate: 1.12, pitch: 1.08 },
-    calm:    { rate: 1.04, pitch: 1.00 }
+    special: { rate: 1.18, pitch: 1.24 },
+    excited: { rate: 1.16, pitch: 1.18 },
+    pinch:   { rate: 1.21, pitch: 1.20 },
+    normal:  { rate: 1.12, pitch: 1.12 },
+    calm:    { rate: 1.05, pitch: 1.04 }
   };
+
+  const VOICE_MODE_STORAGE_KEY = 'soccer3d_voice_mode';
+
+  /** ブラウザ音声合成で誤読しやすい略語・表記のみ自然な読みへ軽く補正（自然な日本語文の抑揚を維持） */
+  function toNaturalSpeechText(text) {
+    return String(text || '')
+      .replace(/PK戦/g, 'ピーケー戦')
+      .replace(/PK/g, 'ピーケー')
+      .replace(/GK/g, 'キーパー')
+      .replace(/2枚目/g, 'にまいめ')
+      .replace(/一球入魂/g, 'いっきゅうにゅうこん')
+      .replace(/ーっ！/g, 'ー！');
+  }
 
   /** MIDIノート番号を周波数（Hz）へ変換 */
   function midiToFreq(m) {
@@ -384,9 +397,15 @@
       this.bgmStep = 0;
       this.bgmNextTime = 0;
       this.jaVoice = null;
+      this.speechUnlocked = false;
+      this.currentUtterance = null;
+      this.isSpeechPlaying = false;
       this.lastSpeakTime = 0;
       this.lastPriority = 0;
       this.onCommentaryCallback = null;
+
+      // 実況ボイス方式：'speech'（ブラウザ標準 Web Speech API）または 'file'（音声ファイル優先・玄野武宏）
+      this.voiceMode = this._loadSavedVoiceMode();
 
       // 音声ファイル（MP3/WAV等）再生用キャッシュ＆ステート
       this.manifest = (typeof window !== 'undefined' && window.SOCCER_VOICE_MANIFEST)
@@ -401,6 +420,50 @@
 
       this._initVoices();
       this._initVisibilityAutoMute();
+    }
+
+    /** 保存された実況ボイス方式を読み込み（未設定時は 'speech' を既定値にして新方式をお試し可能） */
+    _loadSavedVoiceMode() {
+      try {
+        if (typeof localStorage !== 'undefined') {
+          const saved = localStorage.getItem(VOICE_MODE_STORAGE_KEY);
+          if (saved === 'file' || saved === 'speech') return saved;
+        }
+      } catch (e) {
+        // ストレージ利用不可時は既定値を使用
+      }
+      return 'speech';
+    }
+
+    /** 実況ボイス方式を切り替え（'speech' ⇄ 'file'）し、設定を保存 */
+    setVoiceMode(mode) {
+      const next = mode === 'file' ? 'file' : 'speech';
+      if (this.voiceMode === next) return;
+      this.stopVoice();
+      this.voiceMode = next;
+      try {
+        if (typeof localStorage !== 'undefined') {
+          localStorage.setItem(VOICE_MODE_STORAGE_KEY, next);
+        }
+      } catch (e) {
+        // 無視
+      }
+      if (next === 'file') {
+        this.preloadRegisteredVoices();
+      }
+    }
+
+    getVoiceMode() {
+      return this.voiceMode;
+    }
+
+    /** 実況方式を切り替えた際に聞き比べ用の短いサンプルセリフを即再生 */
+    previewVoiceMode() {
+      if (!this.voiceEnabled || this.tabMuted) return;
+      this.unlock();
+      this.stopVoice();
+      this.lastSpeakTime = 0;
+      this.say('kickoff', { priority: 3, id: 'kickoff_01' });
     }
 
     /** ブラウザのタブ切替・バックグラウンド遷移時に自動ミュート／復帰で自動解除 */
@@ -554,7 +617,27 @@
         // 無視
       }
       this._initVoices();
-      this.preloadRegisteredVoices();
+      this._unlockSpeech();
+      if (this.voiceMode === 'file') {
+        this.preloadRegisteredVoices();
+      }
+    }
+
+    /** Fire HD 8 などのタブレットブラウザ向けに初回ユーザー操作で Web Speech API を無音アンロック */
+    _unlockSpeech() {
+      if (this.speechUnlocked) return;
+      if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+      this.speechUnlocked = true;
+      try {
+        const synth = window.speechSynthesis;
+        if (synth.paused) synth.resume();
+        const primer = new SpeechSynthesisUtterance('');
+        primer.lang = 'ja-JP';
+        primer.volume = 0;
+        synth.speak(primer);
+      } catch (e) {
+        // 非対応環境では無視
+      }
     }
 
     _createNoiseBuffer() {
@@ -791,6 +874,8 @@
         this.currentAudio = null;
       }
       this.isAudioPlaying = false;
+      this.isSpeechPlaying = false;
+      this.currentUtterance = null;
 
       try {
         if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
@@ -799,11 +884,12 @@
       } catch (e) {
         // 無視
       }
+      this._syncBgmScheduler();
     }
 
     /** 現在なにかの実況音声（ファイルまたはTTS）が再生中か */
     _isSpeakingNow() {
-      if (this.isAudioPlaying) return true;
+      if (this.isAudioPlaying || this.isSpeechPlaying) return true;
       try {
         if (typeof window !== 'undefined' && 'speechSynthesis' in window && window.speechSynthesis.speaking) {
           return true;
@@ -836,7 +922,9 @@
     }
 
     /**
-     * 日本語実況を再生（音声ファイルがあれば優先再生、無ければ Web Speech API に自動フォールバック）
+     * 日本語実況を再生
+     * - voiceMode === 'speech'：ブラウザ標準 Web Speech API で感情・抑揚付きリアルタイム実況
+     * - voiceMode === 'file'：音声ファイル（WAV/MP3）優先再生＋未配置のみ Web Speech API フォールバック
      * @param {string} key VOICE_LINES のキーまたは直接テキスト
      * @param {object} opts { priority: 1|2|3, text?: string, id?: string, pitch?: number, rate?: number }
      */
@@ -844,8 +932,8 @@
       const priority = opts.priority !== undefined ? opts.priority : 2;
       const now = performance.now();
 
-      // 連続発声の抑制（重要度3は割り込み許可、重要度1はクールダウン長め）
-      const cooldown = priority >= 3 ? 350 : (priority === 2 ? 1200 : 2800);
+      // 連続発声の間隔制御（ゴール・ひっさつ等の重要度3は即割り込み許可、通常パス等の重要度1は間隔を空ける）
+      const cooldown = priority >= 3 ? 300 : (priority === 2 ? 1100 : 3200);
       if (now - this.lastSpeakTime < cooldown && priority <= this.lastPriority && priority < 3) {
         return;
       }
@@ -858,20 +946,26 @@
           chosen = pool.find(item => item.id === opts.id) || null;
         }
         if (!chosen) {
-          // 音声ファイルが配置されているセリフがあれば優先的に抽選！
-          const withAudio = pool.filter(item => Boolean(this._resolveAudioUrl(item.id)));
-          const candidates = withAudio.length > 0 ? withAudio : pool;
-          chosen = candidates[Math.floor(Math.random() * candidates.length)];
+          if (this.voiceMode === 'file') {
+            const withAudio = pool.filter(item => Boolean(this._resolveAudioUrl(item.id)));
+            const candidates = withAudio.length > 0 ? withAudio : pool;
+            chosen = candidates[Math.floor(Math.random() * candidates.length)];
+          } else {
+            chosen = pool[Math.floor(Math.random() * pool.length)];
+          }
         }
       }
 
       const displayText = opts.text || (chosen ? chosen.text : key);
       if (!displayText) return;
 
-      const speakText = opts.speak || (chosen ? chosen.speak : displayText);
+      // ブラウザ音声合成は自然な日本語文（漢字交じり＋略語のみ読み補正）の方が抑揚・感情が豊かになる
+      const speechText = toNaturalSpeechText(opts.text || (chosen ? chosen.text : displayText));
       const voiceId = opts.id || (chosen ? chosen.id : null);
       const styleName = (chosen && chosen.style) || (priority >= 3 ? 'excited' : 'normal');
 
+      const prevSpeakTime = this.lastSpeakTime;
+      const prevPriority = this.lastPriority;
       this.lastSpeakTime = now;
       this.lastPriority = priority;
 
@@ -882,23 +976,26 @@
 
       if (!this.voiceEnabled || this.tabMuted) return;
 
-      // 再生中の割り込み制御
+      // 再生中の割り込み制御（大事な実況は前の発話を即キャンセルして再生、重要度1は再生中を邪魔しない）
       if (priority >= 3) {
         this.stopVoice();
       } else if (this._isSpeakingNow()) {
         if (priority <= 1) return;
+        if (prevPriority >= 3 && now - prevSpeakTime < 1400) return;
         this.stopVoice();
       }
 
-      // 1. まず音声ファイル（MP3/WAV等）の再生を試行
-      const audio = voiceId ? this._getOrCreateAudio(voiceId) : null;
-      if (audio) {
-        this._playAudioFile(audio, voiceId, speakText, styleName, opts);
-        return;
+      // モードが 'file' のときだけ音声ファイル（玄野武宏WAV等）を優先再生
+      if (this.voiceMode === 'file') {
+        const audio = voiceId ? this._getOrCreateAudio(voiceId) : null;
+        if (audio) {
+          this._playAudioFile(audio, voiceId, speechText, styleName, opts);
+          return;
+        }
       }
 
-      // 2. 音声ファイルが無い場合はチューニング済み Web Speech API にフォールバック
-      this._speakFallback(speakText, styleName, opts);
+      // ブラウザ標準 Web Speech API リアルタイム日本語実況
+      this._speakWebSpeech(speechText, styleName, opts);
     }
 
     /** 音声ファイルを再生（失敗時は即座に Web Speech API へフォールバック） */
@@ -906,6 +1003,7 @@
       try {
         this.currentAudio = audio;
         this.isAudioPlaying = true;
+        this._syncBgmScheduler();
         audio.currentTime = 0;
         const playPromise = audio.play();
         if (playPromise && typeof playPromise.catch === 'function') {
@@ -914,30 +1012,35 @@
             if (this.currentAudio === audio) {
               this.currentAudio = null;
               this.isAudioPlaying = false;
+              this._syncBgmScheduler();
             }
             if (audio.error) {
               this.missingIds[voiceId] = true;
               delete this.audioCache[voiceId];
             }
-            if (this.voiceEnabled) {
-              this._speakFallback(fallbackSpeakText, styleName, opts);
+            if (this.voiceEnabled && !this.tabMuted) {
+              this._speakWebSpeech(fallbackSpeakText, styleName, opts);
             }
           });
         }
       } catch (e) {
         this.currentAudio = null;
         this.isAudioPlaying = false;
-        this._speakFallback(fallbackSpeakText, styleName, opts);
+        this._syncBgmScheduler();
+        this._speakWebSpeech(fallbackSpeakText, styleName, opts);
       }
     }
 
-    /** チューニング済み Web Speech API フォールバック */
-    _speakFallback(speakText, styleName, opts = {}) {
-      if (!this.voiceEnabled) return;
+    /** ブラウザ標準 Web Speech API による感情・テンション調整済み日本語実況 */
+    _speakWebSpeech(speakText, styleName, opts = {}) {
+      if (!this.voiceEnabled || this.tabMuted) return;
       if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
 
       try {
         const synth = window.speechSynthesis;
+        if (synth.paused) synth.resume();
+        if (!this.jaVoice) this._initVoices();
+
         const preset = SPEECH_STYLE[styleName] || SPEECH_STYLE.normal;
         const utter = new SpeechSynthesisUtterance(speakText);
         utter.lang = 'ja-JP';
@@ -945,9 +1048,29 @@
         utter.rate = opts.rate || preset.rate;
         utter.pitch = opts.pitch || preset.pitch;
         utter.volume = 1.0;
+
+        // Chrome / Android Silk の途中切断バグ防止のため参照を保持し、BGMダッキングと連動
+        this.currentUtterance = utter;
+        utter.onstart = () => {
+          if (this.currentUtterance === utter) {
+            this.isSpeechPlaying = true;
+            this._syncBgmScheduler();
+          }
+        };
+        const finish = () => {
+          if (this.currentUtterance === utter) {
+            this.currentUtterance = null;
+            this.isSpeechPlaying = false;
+            this._syncBgmScheduler();
+          }
+        };
+        utter.onend = finish;
+        utter.onerror = finish;
+
         synth.speak(utter);
       } catch (e) {
-        // 端末非対応時はサイレントフォールバック
+        this.currentUtterance = null;
+        this.isSpeechPlaying = false;
       }
     }
 

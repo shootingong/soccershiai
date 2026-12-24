@@ -87,12 +87,14 @@
     const selMyUniform = document.getElementById('sel-my-uniform');
     const selBallType = document.getElementById('sel-ball-type');
     const btnTitleVoice = document.getElementById('btn-title-voice');
+    const btnTitleVoiceMode = document.getElementById('btn-title-voice-mode');
     const btnTitleBgm = document.getElementById('btn-title-bgm');
     const btnTitleFullscreen = document.getElementById('btn-title-fullscreen');
     const btnStartMatch = document.getElementById('btn-start-match');
 
     const pauseScreen = document.getElementById('pause-screen');
     const pauseStats = document.getElementById('pause-stats');
+    const btnPauseVoiceMode = document.getElementById('btn-pause-voice-mode');
     const btnResume = document.getElementById('btn-resume');
     const btnRestart = document.getElementById('btn-restart');
     const btnToTitle = document.getElementById('btn-to-title');
@@ -140,6 +142,19 @@
       voiceText.textContent = on ? 'じっきょうON' : 'じっきょうOFF';
       btnTitleVoice.classList.toggle('active', on);
       btnTitleVoice.textContent = on ? 'ON' : 'OFF';
+    }
+
+    function syncVoiceModeButtons() {
+      const isSpeech = SoccerGame.Sound.getVoiceMode() === 'speech';
+      const label = isSpeech ? 'ブラウザ' : 'ファイル';
+      if (btnTitleVoiceMode) {
+        btnTitleVoiceMode.classList.toggle('active', isSpeech);
+        btnTitleVoiceMode.textContent = label;
+      }
+      if (btnPauseVoiceMode) {
+        btnPauseVoiceMode.classList.toggle('active', isSpeech);
+        btnPauseVoiceMode.textContent = label;
+      }
     }
 
     function syncBgmButtons() {
@@ -456,6 +471,15 @@
     btnVoice.addEventListener('click', toggleVoice);
     btnTitleVoice.addEventListener('click', toggleVoice);
 
+    function toggleVoiceMode() {
+      const next = SoccerGame.Sound.getVoiceMode() === 'speech' ? 'file' : 'speech';
+      SoccerGame.Sound.setVoiceMode(next);
+      syncVoiceModeButtons();
+      SoccerGame.Sound.previewVoiceMode();
+    }
+    if (btnTitleVoiceMode) btnTitleVoiceMode.addEventListener('click', toggleVoiceMode);
+    if (btnPauseVoiceMode) btnPauseVoiceMode.addEventListener('click', toggleVoiceMode);
+
     function toggleBgm() {
       SoccerGame.Sound.unlock();
       SoccerGame.Sound.setBgmEnabled(!SoccerGame.Sound.isBgmEnabled());
@@ -621,6 +645,7 @@
     }
 
     syncVoiceButtons();
+    syncVoiceModeButtons();
     syncBgmButtons();
     syncFullscreenButtons();
     SoccerGame.Sound.setBgm('title');
