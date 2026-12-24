@@ -81,23 +81,24 @@
             <div id="period-label" class="period-label">ぜんはん</div>
             <div id="match-clock" class="match-clock">03:00</div>
           </div>
-          <div class="team-pill team-away">
-            <span id="score-away" class="team-score">0</span>
-            <span class="team-name">ライバル</span>
-            <span class="team-dot"></span>
+          <div class="team-away-col">
+            <div class="team-pill team-away">
+              <span id="score-away" class="team-score">0</span>
+              <span class="team-name">ライバル</span>
+              <span class="team-dot"></span>
+            </div>
+            <!-- 敵チームのテンションゲージ（「ライバル」の得点表示の真下に配置） -->
+            <div class="away-tension-wrap" title="ライバルのテンション">
+              <span class="away-tension-icon" aria-hidden="true">🔥</span>
+              <div class="away-tension-bar">
+                <div id="away-tension-fill" class="away-tension-fill"></div>
+              </div>
+              <span id="away-tension-pct" class="away-tension-pct">0%</span>
+            </div>
           </div>
         </div>
 
         <div class="hud-top-sub">
-          <!-- 敵テンションゲージ -->
-          <div class="away-tension-wrap" title="ライバルのテンション">
-            <span class="away-tension-label">🔥 ライバル</span>
-            <div class="away-tension-bar">
-              <div id="away-tension-fill" class="away-tension-fill"></div>
-            </div>
-            <span id="away-tension-pct" class="away-tension-pct">0%</span>
-          </div>
-
           <div class="top-controls">
             <button id="btn-fullscreen" class="icon-btn icon-only-btn" type="button" aria-label="全画面表示の切り替え" title="ぜんがめん">
               <svg id="fs-icon-enter" class="ctrl-svg" viewBox="0 0 24 24" aria-hidden="true">
@@ -150,47 +151,41 @@
         <button id="btn-skip-replay" class="skip-replay-btn" type="button">⏭️ スキップ</button>
       </div>
 
-      <!-- 下部アクションエリア（縦向き親指操作に最適化） -->
+      <!-- 下部アクションエリア（丸型シュート／ひっさつ切替ボタン＋円周テンションゲージを常時表示） -->
       <footer id="hud-bottom" class="hud-bottom">
-        <!-- 自チームテンションゲージ -->
-        <div class="home-tension-wrap">
-          <div class="home-tension-header">
-            <span id="home-tension-title" class="home-tension-title">⚡ テンション</span>
-            <span id="home-tension-pct" class="home-tension-pct">0%</span>
-          </div>
-          <div id="home-tension-bar" class="home-tension-bar">
-            <div id="home-tension-fill" class="home-tension-fill"></div>
-            <div id="home-tension-ready-text" class="home-tension-ready-text hidden">🔥 ひっさつシュート OK!! 🔥</div>
-          </div>
-        </div>
+        <!-- 敵シュート飛来時のみ表示：GKキャッチボタン（丸型シュートボタンと重ならない左下側へ配置） -->
+        <button id="btn-catch" class="big-btn btn-catch hidden" type="button">
+          <span class="big-btn-icon">🧤</span>
+          <span class="big-btn-label">タップでキャッチ!!</span>
+        </button>
 
-        <!-- 状況ヒント＆大型タップボタン -->
-        <div id="action-hint" class="action-hint">味方をタップでパス！ ゴールタップでシュート！</div>
-
-        <div class="action-buttons">
-          <!-- 攻撃時：シュートボタン（満タン時は必殺シュート！） -->
-          <button id="btn-shoot" class="big-btn btn-shoot" type="button">
-            <span class="big-btn-icon">⚽</span>
-            <span id="btn-shoot-label" class="big-btn-label">シュート！</span>
+        <!-- 常時表示：丸型シュート／ひっさつボタン（外周にSVG円周テンションゲージを配置） -->
+        <div id="shoot-gauge-wrap" class="shoot-ring-wrap">
+          <svg class="shoot-ring-svg" viewBox="0 0 120 120" aria-hidden="true">
+            <defs>
+              <linearGradient id="tension-ring-grad" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stop-color="#38bdf8" />
+                <stop offset="55%" stop-color="#fde047" />
+                <stop offset="100%" stop-color="#f97316" />
+              </linearGradient>
+              <linearGradient id="tension-ring-full-grad" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stop-color="#fde047" />
+                <stop offset="35%" stop-color="#f97316" />
+                <stop offset="70%" stop-color="#ec4899" />
+                <stop offset="100%" stop-color="#38bdf8" />
+              </linearGradient>
+            </defs>
+            <!-- 外枠・背景トラック -->
+            <circle class="shoot-ring-outline" cx="60" cy="60" r="53" />
+            <circle class="shoot-ring-track" cx="60" cy="60" r="53" />
+            <!-- テンションゲージ進捗アーク（12時方向から時計回りに増加） -->
+            <circle id="home-tension-ring" class="shoot-ring-progress" cx="60" cy="60" r="53" />
+          </svg>
+          <button id="btn-shoot" class="shoot-circle-btn" type="button" aria-label="シュート">
+            <span id="btn-shoot-icon" class="shoot-circle-icon">⚽</span>
+            <span id="btn-shoot-label" class="shoot-circle-label">シュート</span>
           </button>
-
-          <!-- 攻撃時補助：おすすめ味方へパス -->
-          <button id="btn-quick-pass" class="big-btn btn-pass" type="button">
-            <span class="big-btn-icon">👟</span>
-            <span class="big-btn-label">味方へパス</span>
-          </button>
-
-          <!-- 守備時：一番近い味方にスライディング指令 -->
-          <button id="btn-slide" class="big-btn btn-slide hidden" type="button">
-            <span class="big-btn-icon">💨</span>
-            <span class="big-btn-label">スライディング！</span>
-          </button>
-
-          <!-- 敵シュート飛来時：GKキャッチボタン -->
-          <button id="btn-catch" class="big-btn btn-catch hidden" type="button">
-            <span class="big-btn-icon">🧤</span>
-            <span class="big-btn-label">タップでキャッチ!!</span>
-          </button>
+          <div id="home-tension-pct" class="shoot-ring-pct">0%</div>
         </div>
       </footer>
     </div>

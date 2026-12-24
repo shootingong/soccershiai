@@ -1662,9 +1662,8 @@
       this.sound.setBgm('pk');
       this.sound.sfx('whistle');
       this.sound.say('pkStart', { priority: 3 });
-      if (this.cb.onBanner) {
-        this.cb.onBanner('PKせん とつにゅう!!', '5ほんしょうぶで けっちゃくだ！', 'info', 2.0);
-      }
+      // 前のイベントバナーが残っていれば消し、PKパネル自体だけで視界をクリアに保つ
+      if (this.cb.onBannerHide) this.cb.onBannerHide();
       if (this.cb.onPKUpdate) this.cb.onPKUpdate(true, this.pk, 'まもなく PKせん スタート！');
       this._setupPKPositions('home');
     }

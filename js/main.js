@@ -27,20 +27,17 @@
     const awayTensionFill = document.getElementById('away-tension-fill');
     const awayTensionPct = document.getElementById('away-tension-pct');
 
-    const homeTensionWrap = document.querySelector('.home-tension-wrap');
-    const homeTensionFill = document.getElementById('home-tension-fill');
+    const shootGaugeWrap = document.getElementById('shoot-gauge-wrap');
+    const homeTensionRing = document.getElementById('home-tension-ring');
     const homeTensionPct = document.getElementById('home-tension-pct');
-    const homeTensionReady = document.getElementById('home-tension-ready-text');
+    const RING_CIRC = 2 * Math.PI * 53; // SVG円周ゲージ(r=53)の円周長
 
     const commentaryBar = document.getElementById('commentary-bar');
     const commentaryText = document.getElementById('commentary-text');
 
-    const actionHint = document.getElementById('action-hint');
-
     const btnShoot = document.getElementById('btn-shoot');
+    const btnShootIcon = document.getElementById('btn-shoot-icon');
     const btnShootLabel = document.getElementById('btn-shoot-label');
-    const btnQuickPass = document.getElementById('btn-quick-pass');
-    const btnSlide = document.getElementById('btn-slide');
     const btnCatch = document.getElementById('btn-catch');
 
     const btnFullscreen = document.getElementById('btn-fullscreen');
@@ -242,13 +239,13 @@
       }
     }
 
-    // 擬音コミックポップアップ
+    // 擬音コミックポップアップ（キャラの頭上へ少しオフセットして顔と被らないように表示）
     function spawnComicPop(text, x, y, type) {
       const el = document.createElement('div');
       el.className = 'comic-pop' + (type ? ` type-${type}` : '');
       el.textContent = text;
-      el.style.left = `${Math.max(48, Math.min(window.innerWidth - 48, x))}px`;
-      el.style.top = `${Math.max(96, Math.min(window.innerHeight - 140, y))}px`;
+      el.style.left = `${Math.max(54, Math.min(window.innerWidth - 54, x))}px`;
+      el.style.top = `${Math.max(146, Math.min(window.innerHeight - 150, y - 34))}px`;
       fxLayer.appendChild(el);
       setTimeout(() => {
         if (el.parentNode) el.parentNode.removeChild(el);
@@ -342,15 +339,37 @@
 
         const ht = Math.round(state.homeTension);
         const isPKAim = state.uiMode === 'pkAim';
+        const isPKPeriod = state.periodLabel === 'PKせん';
+        const isAttack = state.uiMode === 'attack' || state.uiMode === 'freeKickHome';
+        const canShoot = isAttack || isPKAim;
         if (ht !== lastHomeTension || state.uiMode !== lastUiMode || state.force) {
           lastHomeTension = ht;
-          homeTensionFill.style.width = `${ht}%`;
-          homeTensionPct.textContent = `${ht}%`;
-          const full = ht >= 100;
-          homeTensionWrap.classList.toggle('full', full);
-          homeTensionReady.classList.toggle('hidden', !full);
-          btnShoot.classList.toggle('special-ready', full && !isPKAim);
-          btnShootLabel.textContent = isPKAim ? 'PKシュート！' : (full ? '🔥 ひっさつシュート!!' : 'シュート！');
+          const full = ht >= 100 && !isPKPeriod;
+          if (homeTensionRing) {
+            const offset = RING_CIRC * (1 - Math.max(0, Math.min(100, ht)) / 100);
+            homeTensionRing.style.strokeDashoffset = offset.toFixed(2);
+          }
+          if (homeTensionPct) {
+            homeTensionPct.textContent = full ? 'MAX!' : `${ht}%`;
+          }
+          if (shootGaugeWrap) {
+            shootGaugeWrap.classList.toggle('special-ready', full && !isPKAim);
+            shootGaugeWrap.classList.toggle('pk-mode', isPKPeriod);
+          }
+          btnShoot.classList.toggle('standby', !canShoot);
+          if (isPKAim) {
+            btnShootIcon.textContent = '⚽';
+            btnShootLabel.textContent = 'PK';
+            btnShoot.setAttribute('aria-label', 'PKシュート');
+          } else if (full) {
+            btnShootIcon.textContent = '🔥';
+            btnShootLabel.textContent = 'ひっさつ';
+            btnShoot.setAttribute('aria-label', 'ひっさつシュート');
+          } else {
+            btnShootIcon.textContent = '⚽';
+            btnShootLabel.textContent = 'シュート';
+            btnShoot.setAttribute('aria-label', 'シュート');
+          }
         }
 
         const at = Math.round(state.awayTension);
@@ -361,39 +380,11 @@
           awayTensionWrap.classList.toggle('full', at >= 100);
         }
 
-        // 操作モード別の大型ボタン切り替え
+        // 操作モード別のボタン表示制御（丸型シュート／ひっさつボタンは常時表示、キャッチボタンのみ敵シュート時に表示）
         if (state.uiMode !== lastUiMode || state.force) {
           lastUiMode = state.uiMode;
-          const isAttack = state.uiMode === 'attack' || state.uiMode === 'freeKickHome';
-          const isDefense = state.uiMode === 'defense';
           const isCatch = state.uiMode === 'catch';
-
-          btnShoot.classList.toggle('hidden', !(isAttack || isPKAim));
-          btnQuickPass.classList.toggle('hidden', !isAttack);
-          btnSlide.classList.toggle('hidden', !isDefense);
           btnCatch.classList.toggle('hidden', !isCatch);
-
-          if (isCatch) {
-            actionHint.textContent = '🧤 飛んでくるボール か ボタンをタップでキャッチ!!';
-          } else if (isPKAim) {
-            actionHint.textContent = '⚽ PK！ ゴールのねらうばしょ か ボタンをタップでシュート！';
-          } else if (state.uiMode === 'pkEnemyAim') {
-            actionHint.textContent = '⚠️ ライバルのPK！ 飛んでくるボールかボタンでキャッチしよう！';
-          } else if (state.uiMode === 'specialClash') {
-            actionHint.textContent = '⚡ ボールがブルブルしてる!! 耐えられるか…!? 吹っ飛ばされるか…!?';
-          } else if (state.uiMode === 'specialClashSave') {
-            actionHint.textContent = '🧤 ミラクルセーブ!! ひっさつシュートを とめたーっ!!';
-          } else if (state.uiMode === 'freeKickHome') {
-            actionHint.textContent = '⚽ フリーキック！ 味方タップでパス / 芝Wタップで浮き球 / ゴールでシュート！';
-          } else if (state.uiMode === 'freeKickAway') {
-            actionHint.textContent = '⚠️ ライバルの フリーキック！ じゅんびしよう！';
-          } else if (isAttack) {
-            actionHint.textContent = '👟 味方でパス / 芝タップ移動（長押しダッシュ・Wタップ浮き球！）';
-          } else if (isDefense) {
-            actionHint.textContent = '💨 味方をタップで 走ってスライディング！';
-          } else {
-            actionHint.textContent = '⚽ ボールのゆくえを みまもろう！';
-          }
         }
       },
       onMatchEnd(res) {
@@ -433,18 +424,6 @@
       e.preventDefault();
       SoccerGame.Sound.unlock();
       engine.triggerShootButton();
-    });
-
-    btnQuickPass.addEventListener('pointerdown', (e) => {
-      e.preventDefault();
-      SoccerGame.Sound.unlock();
-      engine.triggerQuickPassButton();
-    });
-
-    btnSlide.addEventListener('pointerdown', (e) => {
-      e.preventDefault();
-      SoccerGame.Sound.unlock();
-      engine.triggerSlideButton();
     });
 
     btnCatch.addEventListener('pointerdown', (e) => {
