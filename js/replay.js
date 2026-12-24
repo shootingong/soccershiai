@@ -1,0 +1,272 @@
+/**
+ * ゴールシーン録画＆スローモーションリプレイ再生（別角度×2回・スキップ対応）
+ * GCゼロのリングバッファ方式で直近約3.3秒間の全22選手＋ボールの動きを記録・補間再生する
+ */
+(function (root) {
+  'use strict';
+
+  const SoccerGame = (root.SoccerGame = root.SoccerGame || {});
+
+  const SAMPLE_INTERVAL = 1 / 30; // 30fps でサンプリング
+  const MAX_FRAMES = 105;         // 最大約3.5秒分保持
+  const REPLAY_SPEED = 0.44;      // スローモーション倍率（0.44倍速）
+  const REPLAY_SPAN_SEC = 2.45;   // 再生する直前の長さ（秒）
+
+  class ReplaySystem {
+    constructor(playerCount) {
+      this.playerCount = playerCount;
+      this.buffer = new Array(MAX_FRAMES);
+      for (let i = 0; i < MAX_FRAMES; i++) {
+        this.buffer[i] = {
+          time: 0,
+          ballX: 0, ballY: 0.36, ballZ: 0,
+          ballRx: 0, ballRy: 0,
+          specialKind: null,
+          // 各選手の [x, z, rotY, bodyY, bodyRx, bodyRz, leftLegX, rightLegX, leftArmZ, rightArmZ]
+          pData: new Float32Array(playerCount * 10)
+        };
+      }
+      this.head = 0;
+      this.count = 0;
+      this.sampleAccum = 0;
+      this.recordedClock = 0;
+
+      // 再生状態
+      this.playing = false;
+      this.passIndex = 0; // 0: 1回目（サイドローアングル）, 1: 2回目（ゴール裏アングル）
+      this.clipFrames = [];
+      this.playTime = 0;
+      this.clipDuration = 0;
+      this.goalZ = -44;
+      this.goalX = 0;
+      this.outSign = -1;
+      this.impactTriggerZ = -46.08;
+      this.triggeredImpact = false;
+      this.firstFrame = true;
+      this._camVec = new THREE.Vector3();
+    }
+
+    /** バッファを初期化（キックオフ時など） */
+    clear() {
+      this.head = 0;
+      this.count = 0;
+      this.sampleAccum = 0;
+      this.recordedClock = 0;
+    }
+
+    /** 毎フレーム呼び出してリングバッファへ状態記録（force=true で即時1フレーム追加） */
+    record(dt, players, ballObj, force = false) {
+      if (this.playing) return;
+      this.recordedClock += dt;
+      this.sampleAccum += dt;
+      if (!force && this.sampleAccum < SAMPLE_INTERVAL) return;
+      if (!force) {
+        this.sampleAccum -= SAMPLE_INTERVAL;
+      } else {
+        this.sampleAccum = 0;
+      }
+
+      const slot = this.buffer[this.head];
+      slot.time = this.recordedClock;
+      slot.ballX = ballObj.group.position.x;
+      slot.ballY = ballObj.group.position.y;
+      slot.ballZ = ballObj.group.position.z;
+      slot.ballRx = ballObj.mesh.rotation.x;
+      slot.ballRy = ballObj.mesh.rotation.y;
+      slot.specialKind = (ballObj.specialPersistent || ballObj.specialTimer > 0) ? ballObj.specialKind : null;
+
+      const arr = slot.pData;
+      for (let i = 0; i < players.length; i++) {
+        const ch = players[i].char;
+        const base = i * 10;
+        arr[base]     = ch.root.position.x;
+        arr[base + 1] = ch.root.position.z;
+        arr[base + 2] = ch.root.rotation.y;
+        arr[base + 3] = ch.bodyRoot.position.y;
+        arr[base + 4] = ch.bodyRoot.rotation.x;
+        arr[base + 5] = ch.bodyRoot.rotation.z;
+        arr[base + 6] = ch.leftLeg.pivot.rotation.x;
+        arr[base + 7] = ch.rightLeg.pivot.rotation.x;
+        arr[base + 8] = ch.leftArm.rotation.z;
+        arr[base + 9] = ch.rightArm.rotation.z;
+      }
+
+      this.head = (this.head + 1) % MAX_FRAMES;
+      if (this.count < MAX_FRAMES) this.count++;
+    }
+
+    /**
+     * リプレイ再生を開始（passIndex: 0 = 1回目、1 = 2回目）
+     * triggerZ: ボールがネットへ接触するZ座標（指定された実座標到達の瞬間に impactNow を発火）
+     */
+    startPass(passIndex, goalX, goalZ, isSpecialBreakthrough = false, triggerZ = null) {
+      this.passIndex = passIndex;
+      this.goalX = goalX;
+      this.goalZ = goalZ;
+      this.outSign = goalZ < 0 ? -1 : 1;
+      this.impactTriggerZ = (triggerZ !== null && triggerZ !== undefined)
+        ? triggerZ
+        : (goalZ + this.outSign * (isSpecialBreakthrough ? 2.08 : 1.4));
+      this.triggeredImpact = false;
+
+      // 初回のみリングバッファから時系列順にクリップを切り出す
+      if (passIndex === 0 || this.clipFrames.length === 0) {
+        const ordered = [];
+        const startIdx = (this.head - this.count + MAX_FRAMES) % MAX_FRAMES;
+        for (let i = 0; i < this.count; i++) {
+          ordered.push(this.buffer[(startIdx + i) % MAX_FRAMES]);
+        }
+        if (ordered.length >= 2) {
+          const endTime = ordered[ordered.length - 1].time;
+          const minTime = endTime - REPLAY_SPAN_SEC;
+          this.clipFrames = ordered.filter(f => f.time >= minTime);
+          if (this.clipFrames.length < 2) this.clipFrames = ordered.slice(-Math.min(ordered.length, 30));
+        } else {
+          this.clipFrames = ordered;
+        }
+      }
+
+      if (this.clipFrames.length < 2) {
+        this.playing = false;
+        return false;
+      }
+
+      this.playing = true;
+      this.playTime = 0;
+      this.firstFrame = true;
+      const t0 = this.clipFrames[0].time;
+      const t1 = this.clipFrames[this.clipFrames.length - 1].time;
+      this.clipDuration = Math.max(0.8, t1 - t0);
+      return true;
+    }
+
+    stop() {
+      this.playing = false;
+    }
+
+    /**
+     * スローモーション再生を1フレーム進め、全選手・ボール・カメラへ適用する
+     * @returns {{ finished: boolean, progress: number, impactNow: boolean }}
+     */
+    update(dt, players, ballObj, camera, particles) {
+      if (!this.playing || this.clipFrames.length < 2) {
+        return { finished: true, progress: 1, impactNow: false };
+      }
+
+      this.playTime += dt * REPLAY_SPEED;
+      const t0 = this.clipFrames[0].time;
+      const targetTime = t0 + this.playTime;
+      const progress = Math.min(1, this.playTime / this.clipDuration);
+
+      // 二分探索代わりに線形探索（高々90要素なので超高速）
+      let idx = 0;
+      const last = this.clipFrames.length - 1;
+      while (idx < last - 1 && this.clipFrames[idx + 1].time < targetTime) {
+        idx++;
+      }
+      const fA = this.clipFrames[idx];
+      const fB = this.clipFrames[Math.min(last, idx + 1)];
+      const span = Math.max(0.0001, fB.time - fA.time);
+      const alpha = Math.max(0, Math.min(1, (targetTime - fA.time) / span));
+
+      // ボール補間反映
+      const bx = fA.ballX + (fB.ballX - fA.ballX) * alpha;
+      const by = fA.ballY + (fB.ballY - fA.ballY) * alpha;
+      const bz = fA.ballZ + (fB.ballZ - fA.ballZ) * alpha;
+      ballObj.setPosition(bx, by, bz);
+      ballObj.mesh.rotation.x = fA.ballRx + (fB.ballRx - fA.ballRx) * alpha;
+      ballObj.mesh.rotation.y = fA.ballRy + (fB.ballRy - fA.ballRy) * alpha;
+
+      if (this.firstFrame) {
+        ballObj.clearSpecialAura();
+      }
+      if (fA.specialKind) {
+        if (!ballObj.specialPersistent && ballObj.specialTimer <= 0) {
+          ballObj.setSpecialAura(fA.specialKind, 0.6);
+        }
+      } else if (!this.firstFrame && (ballObj.specialPersistent || ballObj.specialTimer > 0)) {
+        ballObj.clearSpecialAura();
+      }
+      ballObj.update(dt * REPLAY_SPEED, targetTime, particles);
+
+      // 22選手を補間反映
+      const aA = fA.pData;
+      const aB = fB.pData;
+      for (let i = 0; i < players.length; i++) {
+        const ch = players[i].char;
+        const base = i * 10;
+        ch.root.position.x = aA[base] + (aB[base] - aA[base]) * alpha;
+        ch.root.position.z = aA[base + 1] + (aB[base + 1] - aA[base + 1]) * alpha;
+
+        // 角度の最短補間
+        let dRot = aB[base + 2] - aA[base + 2];
+        while (dRot > Math.PI) dRot -= Math.PI * 2;
+        while (dRot < -Math.PI) dRot += Math.PI * 2;
+        ch.root.rotation.y = aA[base + 2] + dRot * alpha;
+
+        ch.bodyRoot.position.x = 0;
+        ch.bodyRoot.position.y = aA[base + 3] + (aB[base + 3] - aA[base + 3]) * alpha;
+        ch.bodyRoot.rotation.x = aA[base + 4] + (aB[base + 4] - aA[base + 4]) * alpha;
+        ch.bodyRoot.rotation.y = 0;
+        ch.bodyRoot.rotation.z = aA[base + 5] + (aB[base + 5] - aA[base + 5]) * alpha;
+        ch.leftLeg.pivot.rotation.x = aA[base + 6] + (aB[base + 6] - aA[base + 6]) * alpha;
+        ch.rightLeg.pivot.rotation.x = aA[base + 7] + (aB[base + 7] - aA[base + 7]) * alpha;
+        ch.leftArm.rotation.set(0, 0, aA[base + 8] + (aB[base + 8] - aA[base + 8]) * alpha);
+        ch.rightArm.rotation.set(0, 0, aA[base + 9] + (aB[base + 9] - aA[base + 9]) * alpha);
+        ch.leftArm.scale.set(1, 1, 1);
+        ch.rightArm.scale.set(1, 1, 1);
+        Soccer3D.updateCharacterShadow(ch);
+      }
+
+      // 別角度カメラワーク（passIndex 0 と 1 でまったく違う迫力アングル！初フレームは即時カット切替）
+      const sideSign = this.goalZ < 0 ? 1 : -1;
+      if (this.passIndex === 0) {
+        // 角度1：ゴール斜め横からのドラマチック・ローアングル追従
+        const camX = 13.5 * sideSign + Math.sin(progress * 1.4) * 3.0;
+        const camY = 4.6 + progress * 1.2;
+        const camZ = this.goalZ + sideSign * (11.5 - progress * 4.5);
+        this._camVec.set(camX, camY, camZ);
+        if (this.firstFrame) camera.position.copy(this._camVec);
+        else camera.position.lerp(this._camVec, Math.min(1, dt * 8));
+        camera.lookAt(bx * 0.75, Math.max(1.2, by), bz * 0.8 + this.goalZ * 0.2);
+      } else {
+        // 角度2：ゴール裏（ネット越し）からボールが飛び込んでくる超迫力視点！
+        // （ひっさつでネット突き破り後もカメラが反転せず、破れたネットと飛び抜けるボールを美しく収める）
+        const camX = -5.8 * sideSign + progress * 7.8 * sideSign;
+        const camY = 3.0 + progress * 1.4;
+        const camZ = this.goalZ - sideSign * 8.6;
+        this._camVec.set(camX, camY, camZ);
+        if (this.firstFrame) camera.position.copy(this._camVec);
+        else camera.position.lerp(this._camVec, Math.min(1, dt * 8));
+        const rawLookZ = bz * 0.85 + this.goalZ * 0.15;
+        const clampedLookZ = sideSign > 0
+          ? Math.max(this.goalZ - 2.6, rawLookZ)
+          : Math.min(this.goalZ + 2.6, rawLookZ);
+        camera.lookAt(bx * 0.55, Math.max(1.2, by * 0.85 + 0.35), clampedLookZ);
+      }
+      this.firstFrame = false;
+
+      // ボールの実座標がネット接触面（impactTriggerZ）へ到達した瞬間にインパクトを発火（固定進捗ズレを完全解消！）
+      let impactNow = false;
+      let impactX = bx;
+      let impactY = by;
+      const reachedNet = (bz - this.impactTriggerZ) * this.outSign >= 0;
+      if (!this.triggeredImpact && (reachedNet || progress >= 0.99)) {
+        this.triggeredImpact = true;
+        impactNow = true;
+        // 直前フレームとの線分補間でネット接触面の正確な (x, y) を求める
+        if (reachedNet && Math.abs(fB.ballZ - fA.ballZ) > 0.0001) {
+          const tHit = Math.max(0, Math.min(1, (this.impactTriggerZ - fA.ballZ) / (fB.ballZ - fA.ballZ)));
+          impactX = fA.ballX + (fB.ballX - fA.ballX) * tHit;
+          impactY = fA.ballY + (fB.ballY - fA.ballY) * tHit;
+        }
+      }
+
+      const finished = this.playTime >= this.clipDuration + 0.35;
+      if (finished) this.playing = false;
+      return { finished, progress, impactNow, impactX, impactY };
+    }
+  }
+
+  SoccerGame.ReplaySystem = ReplaySystem;
+})(window);

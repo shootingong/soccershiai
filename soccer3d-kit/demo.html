@@ -1,0 +1,579 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Soccer3D アセット ショーケース</title>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
+  <script src="./soccer3d-assets.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%;
+      height: 100dvh;
+      overflow: hidden;
+      font-family: 'Hiragino Maru Gothic ProN', 'Yu Gothic UI', 'Meiryo', sans-serif;
+      background: #5ec8f8;
+      color: #0f172a;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    #stage {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      touch-action: none;
+      cursor: grab;
+    }
+    #stage:active { cursor: grabbing; }
+
+    /* ヘッダー */
+    .topbar {
+      position: fixed;
+      top: 10px;
+      left: 10px;
+      right: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      pointer-events: none;
+      z-index: 10;
+    }
+    .badge {
+      pointer-events: auto;
+      background: rgba(255, 255, 255, 0.92);
+      border: 2px solid #0284c7;
+      border-radius: 14px;
+      padding: 6px 12px;
+      font-size: 13px;
+      font-weight: 800;
+      box-shadow: 0 4px 12px rgba(15, 23, 42, 0.18);
+    }
+    .toggle-btn {
+      pointer-events: auto;
+      border: 2px solid #0f172a;
+      background: #fde047;
+      color: #0f172a;
+      font-weight: 900;
+      font-size: 12px;
+      padding: 7px 12px;
+      border-radius: 12px;
+      cursor: pointer;
+      box-shadow: 0 3px 0 #b45309;
+    }
+    .toggle-btn:active { transform: translateY(2px); box-shadow: 0 1px 0 #b45309; }
+
+    /* 操作パネル */
+    .panel {
+      position: fixed;
+      right: 10px;
+      bottom: 10px;
+      width: min(360px, calc(100vw - 20px));
+      max-height: min(62dvh, 520px);
+      overflow-y: auto;
+      background: rgba(255, 255, 255, 0.94);
+      border: 2px solid #0284c7;
+      border-radius: 18px;
+      padding: 12px;
+      box-shadow: 0 10px 28px rgba(15, 23, 42, 0.25);
+      z-index: 10;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .panel.collapsed { display: none; }
+    .sec-title {
+      font-size: 11px;
+      font-weight: 900;
+      color: #0369a1;
+      margin-bottom: 4px;
+      letter-spacing: 0.03em;
+    }
+    .btn-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+    }
+    .chip {
+      border: 1.5px solid #cbd5e1;
+      background: #f8fafc;
+      color: #1e293b;
+      font-size: 11px;
+      font-weight: 800;
+      padding: 5px 8px;
+      border-radius: 9px;
+      cursor: pointer;
+    }
+    .chip.active {
+      background: #0284c7;
+      color: #ffffff;
+      border-color: #0369a1;
+    }
+    .chip.accent {
+      background: #fef3c7;
+      border-color: #f59e0b;
+      color: #92400e;
+    }
+    .chip.accent:active { background: #fde68a; }
+    .row-inline {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    select, input[type="text"] {
+      border: 1.5px solid #cbd5e1;
+      border-radius: 8px;
+      padding: 4px 8px;
+      font-size: 12px;
+      font-weight: 700;
+      background: #ffffff;
+      color: #0f172a;
+    }
+    .toast {
+      position: fixed;
+      left: 10px;
+      bottom: 10px;
+      background: rgba(15, 23, 42, 0.85);
+      color: #ffffff;
+      font-size: 12px;
+      font-weight: 800;
+      padding: 7px 12px;
+      border-radius: 10px;
+      z-index: 10;
+      pointer-events: none;
+      max-width: 260px;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="stage"></canvas>
+
+  <div class="topbar">
+    <div class="badge">⚽ Soccer3D アセット ショーケース（ドラッグで視点回転 / タップで反応）</div>
+    <button id="btn-toggle-panel" class="toggle-btn" type="button">⚙️ パネル開閉</button>
+  </div>
+
+  <div id="toast" class="toast">キャラやコーンをタップしてみてね！</div>
+
+  <aside id="panel" class="panel">
+    <div>
+      <div class="sec-title">📷 カメラ視点</div>
+      <div class="btn-row" id="cam-buttons"></div>
+    </div>
+
+    <div>
+      <div class="sec-title">👕 きせかえ（全選手・ボールへ即反映）</div>
+      <div class="row-inline">
+        <select id="sel-uniform" aria-label="ユニフォーム"></select>
+        <select id="sel-spike" aria-label="スパイク"></select>
+        <select id="sel-ball" aria-label="ボール"></select>
+        <input id="inp-num" type="text" value="10" maxlength="2" style="width:48px;text-align:center;" aria-label="背番号" />
+      </div>
+    </div>
+
+    <div>
+      <div class="sec-title">🏃 キャラ モーション</div>
+      <div class="btn-row" id="action-buttons"></div>
+    </div>
+
+    <div>
+      <div class="sec-title">🏟️ スタジアム豪華度（Lv.1〜Lv.6）</div>
+      <div class="btn-row" id="level-buttons"></div>
+    </div>
+
+    <div>
+      <div class="sec-title">🔥 ボール必殺オーラ</div>
+      <div class="btn-row" id="aura-buttons"></div>
+    </div>
+
+    <div>
+      <div class="sec-title">✨ ギミック ＆ パーティクル確認</div>
+      <div class="btn-row">
+        <button id="btn-shatter" class="chip accent" type="button">💥 的を割る</button>
+        <button id="btn-reset-tgt" class="chip accent" type="button">🔄 的を復活</button>
+        <button id="btn-net" class="chip accent" type="button">🥅 ネット揺れ</button>
+        <button id="btn-cone" class="chip accent" type="button">🔶 コーン揺れ</button>
+        <button id="btn-dive-top" class="chip accent" type="button">🧤 GK左上ダイブ</button>
+        <button id="btn-dive-bot" class="chip accent" type="button">🧤 GK左下ダイブ</button>
+        <button id="btn-burst" class="chip accent" type="button">⭐ キラキラ爆発</button>
+      </div>
+    </div>
+  </aside>
+
+  <script>
+    (function () {
+      'use strict';
+
+      if (typeof THREE === 'undefined' || typeof Soccer3D === 'undefined') {
+        document.getElementById('toast').textContent = 'Three.js の読み込みに失敗しました（ネットワーク接続をご確認ください）';
+        return;
+      }
+
+      const canvas = document.getElementById('stage');
+      const toastEl = document.getElementById('toast');
+      const showToast = (msg) => { toastEl.textContent = msg; };
+
+      // 1. シーン・カメラ・レンダラー・3点ライティングを初期化
+      const setup = Soccer3D.createSceneSetup(canvas, { mobileLightweight: false });
+      const { scene, camera, renderer } = setup;
+
+      // 2. 使える3D要素をすべてシーンへ配置
+      const stadium = Soccer3D.createStadium({
+        withUpgrades: true,
+        level: 6,
+        scoreboardTitle: '★ SOCCER 3D KIT ★',
+        scoreboardSub: 'ALL ASSETS READY!'
+      });
+      scene.add(stadium.root);
+
+      const goal = Soccer3D.createGoal();
+      goal.root.position.set(0, 0, -4.6);
+      scene.add(goal.root);
+
+      const shootTargets = Soccer3D.createShootTargets({ values: [7, 12, 5, 10] });
+      scene.add(shootTargets.root);
+
+      const cones = Soccer3D.createCones([
+        { x: -3.6, z: 0.4 },
+        { x: -2.4, z: -2.2 },
+        { x:  2.8, z: -2.2 }
+      ]);
+      cones.forEach(c => scene.add(c.root));
+
+      const liftingRings = Soccer3D.createLiftingRings();
+      liftingRings.root.position.set(1.45, 0, 1.85);
+      scene.add(liftingRings.root);
+
+      const particles = Soccer3D.createParticlePool(64);
+      scene.add(particles.root);
+
+      // 主人公（variant 0）＋ 味方3人（variant 1〜3）＋ キーパー
+      const hero = Soccer3D.createCharacter({
+        uniform: 'u_japan',
+        spike: 's_gold',
+        number: '10',
+        variant: 0
+      });
+      hero.root.position.set(0, 0, 1.35);
+      scene.add(hero.root);
+
+      const teammates = [1, 2, 3].map((v, i) => {
+        const mate = Soccer3D.createCharacter({
+          uniform: 'u_japan',
+          spike: 's_gold',
+          number: String(i + 7),
+          variant: v
+        });
+        const xs = [-2.55, -1.35, 1.35];
+        const zs = [0.2, -0.7, -0.7];
+        mate.root.position.set(xs[i], 0, zs[i]);
+        mate.playAction('wave');
+        scene.add(mate.root);
+        return mate;
+      });
+
+      const keeper = Soccer3D.createCharacter({ isKeeper: true, number: '1' });
+      keeper.root.position.set(0, 0, -3.95);
+      scene.add(keeper.root);
+
+      // サッカーボール（リフティングリング中央に配置）
+      const ball = Soccer3D.createBall({ ball: 'b_normal' });
+      ball.setPosition(1.45, 0.36, 1.85);
+      scene.add(ball.root);
+
+      // タップ判定対象（pickObject のサンプル）
+      const pickables = [
+        { label: '主人公（#10）', obj: hero, onPick: () => { hero.playAction('happy', { loop: false, dur: 1.0 }); particles.spawnBurst(hero.root.position.x, 1.8, hero.root.position.z, 24); } },
+        ...teammates.map((m, i) => ({
+          label: `味方 #${i + 7}（variant ${i + 1}）`,
+          obj: m,
+          onPick: () => { m.playAction('happy', { loop: false, dur: 0.9 }); particles.spawnBurst(m.root.position.x, 1.7, m.root.position.z, 18); }
+        })),
+        { label: 'キーパー（GK）', obj: keeper, onPick: () => {
+          const isLeft = Math.random() < 0.5;
+          const isTop = Math.random() < 0.5;
+          keeper.playAction('keeperDive', { hitX: isLeft ? -2.28 : 2.28, hitY: isTop ? 2.38 : 0.86, loop: false, dur: 0.45 });
+        } },
+        ...shootTargets.getGroups().map((g, i) => ({
+          label: `3D数字パネル #${i + 1}`,
+          obj: g,
+          onPick: () => {
+            shootTargets.shatter(i, particles);
+            goal.triggerShake(0.75);
+          }
+        })),
+        ...cones.map((c, i) => ({
+          label: `トレーニングコーン ${i + 1}`,
+          obj: c,
+          onPick: () => { c.triggerWobble(0.75); particles.spawnBurst(c.root.position.x, 1.0, c.root.position.z, 12); }
+        }))
+      ];
+
+      // 3. 軽量オービットカメラ（ドラッグ回転＋視点プリセット）
+      const camState = {
+        yaw: 0.14,
+        pitch: 0.25,
+        dist: 10.6,
+        target: new THREE.Vector3(1.15, 1.65, -1.1),
+        dragging: false,
+        moved: false,
+        lastX: 0,
+        lastY: 0
+      };
+
+      const CAM_VIEWS = [
+        { id: 'showcase', label: '全体',       yaw: 0.14,  pitch: 0.25, dist: 10.6, look: [1.15, 1.65, -1.1] },
+        { id: 'shoot',    label: 'シュート視点', yaw: 0.0,  pitch: 0.22, dist: 11.8, look: [0.6, 1.45, -2.5] },
+        { id: 'hero',     label: 'キャラ拡大', yaw: 0.25,  pitch: 0.18, dist: 4.4,  look: [0.35, 1.15, 1.35] },
+        { id: 'goal',     label: 'ゴール&的',  yaw: 0.0,   pitch: 0.16, dist: 7.4,  look: [0.6, 1.5, -4.3] },
+        { id: 'stadium',  label: 'スタジアム', yaw: 0.0,   pitch: 0.12, dist: 13.5, look: [0.8, 3.0, -9.2] },
+        { id: 'back',     label: '背番号側',   yaw: Math.PI - 0.35, pitch: 0.22, dist: 4.8, look: [0, 1.15, 1.35] }
+      ];
+
+      function applyCameraView(view) {
+        camState.yaw = view.yaw;
+        camState.pitch = view.pitch;
+        camState.dist = view.dist;
+        camState.target.set(view.look[0], view.look[1], view.look[2]);
+      }
+
+      canvas.addEventListener('pointerdown', (e) => {
+        camState.dragging = true;
+        camState.moved = false;
+        camState.lastX = e.clientX;
+        camState.lastY = e.clientY;
+        canvas.setPointerCapture(e.pointerId);
+      });
+      canvas.addEventListener('pointermove', (e) => {
+        if (!camState.dragging) return;
+        const dx = e.clientX - camState.lastX;
+        const dy = e.clientY - camState.lastY;
+        if (Math.abs(dx) + Math.abs(dy) > 3) camState.moved = true;
+        camState.lastX = e.clientX;
+        camState.lastY = e.clientY;
+        camState.yaw -= dx * 0.008;
+        camState.pitch = Math.max(0.05, Math.min(1.25, camState.pitch + dy * 0.006));
+      });
+      canvas.addEventListener('pointerup', (e) => {
+        camState.dragging = false;
+        if (!camState.moved) {
+          const hitIdx = Soccer3D.pickObject(camera, e.clientX, e.clientY, pickables.map(p => p.obj), canvas);
+          if (hitIdx >= 0) {
+            pickables[hitIdx].onPick();
+            showToast(`${pickables[hitIdx].label} をタップ！`);
+          }
+        }
+      });
+      canvas.addEventListener('wheel', (e) => {
+        e.preventDefault();
+        camState.dist = Math.max(3.2, Math.min(20, camState.dist + e.deltaY * 0.01));
+      }, { passive: false });
+
+      // 4. UI コントロール構築
+      const panelEl = document.getElementById('panel');
+      document.getElementById('btn-toggle-panel').addEventListener('click', () => {
+        panelEl.classList.toggle('collapsed');
+      });
+
+      function buildChipGroup(containerId, items, initialId, onSelect) {
+        const wrap = document.getElementById(containerId);
+        let activeId = initialId;
+        const render = () => {
+          wrap.innerHTML = '';
+          items.forEach(item => {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'chip' + (item.id === activeId ? ' active' : '');
+            btn.textContent = item.label;
+            btn.addEventListener('click', () => {
+              activeId = item.id;
+              render();
+              onSelect(item);
+            });
+            wrap.appendChild(btn);
+          });
+        };
+        render();
+      }
+
+      buildChipGroup('cam-buttons', CAM_VIEWS, 'showcase', (v) => {
+        applyCameraView(v);
+        showToast(`カメラ：${v.label}`);
+      });
+
+      // きせかえセレクト
+      const selUniform = document.getElementById('sel-uniform');
+      const selSpike = document.getElementById('sel-spike');
+      const selBall = document.getElementById('sel-ball');
+      const inpNum = document.getElementById('inp-num');
+
+      Soccer3D.UNIFORMS.forEach(u => {
+        const opt = document.createElement('option');
+        opt.value = u.id; opt.textContent = u.name;
+        if (u.id === 'u_japan') opt.selected = true;
+        selUniform.appendChild(opt);
+      });
+      Soccer3D.SPIKES.forEach(s => {
+        const opt = document.createElement('option');
+        opt.value = s.id; opt.textContent = s.name;
+        if (s.id === 's_gold') opt.selected = true;
+        selSpike.appendChild(opt);
+      });
+      Soccer3D.BALLS.forEach(b => {
+        const opt = document.createElement('option');
+        opt.value = b.id; opt.textContent = b.name;
+        selBall.appendChild(opt);
+      });
+
+      function syncEquipment() {
+        const u = selUniform.value;
+        const s = selSpike.value;
+        const num = (inpNum.value || '10').trim();
+        hero.setEquipment({ uniform: u, spike: s, number: num });
+        teammates.forEach((m, i) => m.setEquipment({ uniform: u, spike: s, number: String(i + 7) }));
+        ball.setAppearance(selBall.value);
+      }
+      selUniform.addEventListener('change', syncEquipment);
+      selSpike.addEventListener('change', syncEquipment);
+      selBall.addEventListener('change', syncEquipment);
+      inpNum.addEventListener('input', syncEquipment);
+
+      // キャラモーション
+      const ACTIONS = [
+        { id: 'idle', label: 'たいき' },
+        { id: 'wave', label: 'てをふる' },
+        { id: 'run', label: 'ドリブル走' },
+        { id: 'kick', label: 'キック' },
+        { id: 'happy', label: 'よろこぶ' },
+        { id: 'liftKick', label: 'リフティング' },
+        { id: 'headJump', label: 'ヘディング' },
+        { id: 'throwReady', label: 'スロー構え' },
+        { id: 'throwMotion', label: 'スロー投げ' }
+      ];
+      buildChipGroup('action-buttons', ACTIONS, 'idle', (a) => {
+        hero.playAction(a.id, { loop: true, dur: 0.85 });
+        showToast(`モーション：${a.label}`);
+      });
+
+      // スタジアムLv
+      buildChipGroup(
+        'level-buttons',
+        [1, 2, 3, 4, 5, 6].map(n => ({ id: n, label: `Lv.${n}` })),
+        6,
+        (item) => {
+          stadium.setLevel(item.id);
+          showToast(`スタジアム Lv.${item.id}`);
+        }
+      );
+
+      // 必殺オーラ
+      const AURAS = [
+        { id: 'off', label: 'OFF' },
+        { id: 'shoot', label: 'シュート' },
+        { id: 'pass', label: 'パス(虹)' },
+        { id: 'dribble', label: 'ドリブル' },
+        { id: 'lifting', label: 'リフティング(虹)' },
+        { id: 'heading', label: 'ヘディング' },
+        { id: 'throwin', label: 'スローイン' }
+      ];
+      buildChipGroup('aura-buttons', AURAS, 'off', (item) => {
+        if (item.id === 'off') {
+          ball.clearSpecialAura();
+          showToast('必殺オーラ：OFF');
+        } else {
+          ball.setSpecialAura(item.id, Infinity);
+          showToast(`必殺オーラ：${item.label}`);
+        }
+      });
+
+      // ギミックボタン
+      document.getElementById('btn-shatter').addEventListener('click', () => {
+        const alive = shootTargets.targets.map((t, i) => t.broken ? -1 : i).filter(i => i >= 0);
+        if (!alive.length) {
+          shootTargets.reset();
+          showToast('全部割れていたので復活したよ！');
+          return;
+        }
+        const pick = alive[Math.floor(Math.random() * alive.length)];
+        shootTargets.shatter(pick, particles);
+        goal.triggerShake(0.8);
+        showToast(`3D数字パネル #${pick + 1} が割れた！`);
+      });
+      document.getElementById('btn-reset-tgt').addEventListener('click', () => {
+        const nums = [0, 1, 2, 3].map(() => 1 + Math.floor(Math.random() * 15));
+        shootTargets.setValues(nums);
+        showToast(`的を復活（${nums.join(', ')}）`);
+      });
+      document.getElementById('btn-net').addEventListener('click', () => {
+        goal.triggerShake(0.9);
+        particles.spawnBurst(0, 1.8, -4.6, 26);
+        showToast('ゴールネット揺れ！');
+      });
+      document.getElementById('btn-cone').addEventListener('click', () => {
+        cones.forEach(c => c.triggerWobble(0.8));
+        showToast('コーン揺れ！');
+      });
+      document.getElementById('btn-dive-top').addEventListener('click', () => {
+        keeper.playAction('keeperDive', { hitX: -2.28, hitY: 2.38, loop: false, dur: 0.45 });
+        shootTargets.triggerWobble(0, 0.4);
+        showToast('GK 左上ハイセーブ（両手伸ばし逆算）！');
+      });
+      document.getElementById('btn-dive-bot').addEventListener('click', () => {
+        keeper.playAction('keeperDive', { hitX: -2.28, hitY: 0.86, loop: false, dur: 0.45 });
+        shootTargets.triggerWobble(2, 0.4);
+        showToast('GK 左下横っ飛びセーブ（両手伸ばし逆算）！');
+      });
+      document.getElementById('btn-burst').addEventListener('click', () => {
+        particles.spawnBurst(0, 2.0, 1.35, 36);
+        showToast('キラキラパーティクル爆発！');
+      });
+
+      window.addEventListener('resize', () => setup.resize());
+
+      // 5. メインループ
+      let lastTime = performance.now();
+      let clockTime = 0;
+
+      function animate(now) {
+        requestAnimationFrame(animate);
+        const dt = Math.min(0.05, (now - lastTime) / 1000 || 0.016);
+        lastTime = now;
+        clockTime += dt;
+
+        // 各種3Dオブジェクト更新
+        stadium.update(dt, clockTime);
+        goal.update(dt);
+        shootTargets.update(dt, clockTime);
+        cones.forEach(c => c.update(dt));
+        hero.update(dt, clockTime);
+        teammates.forEach((m, i) => m.update(dt, clockTime + i * 0.7));
+        keeper.update(dt, clockTime);
+
+        // ボールのふわふわ回転（リフティングリング中央）
+        ball.mesh.rotation.y += dt * 1.6;
+        ball.setPosition(1.45, 0.36 + Math.abs(Math.sin(clockTime * 3.0)) * 0.22, 1.85);
+        ball.update(dt, clockTime, particles);
+        particles.update(dt);
+
+        // オービットカメラ反映
+        const cx = camState.target.x + Math.sin(camState.yaw) * Math.cos(camState.pitch) * camState.dist;
+        const cy = camState.target.y + Math.sin(camState.pitch) * camState.dist;
+        const cz = camState.target.z + Math.cos(camState.yaw) * Math.cos(camState.pitch) * camState.dist;
+        camera.position.set(cx, cy, cz);
+        camera.lookAt(camState.target);
+
+        renderer.render(scene, camera);
+      }
+
+      // 検証・デバッグ用に参照を公開
+      window.__SOCCER3D_DEMO__ = { setup, stadium, goal, shootTargets, cones, liftingRings, particles, hero, teammates, keeper, ball };
+
+      requestAnimationFrame(animate);
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,95 @@
+[
+  { "id": "kickoff_01", "key": "kickoff", "core": true, "style": "excited", "text": "さあ、キックオフです！熱戦のスタートだ！", "speak": "さあ、キックオフです！ねっせんの、スタートだ！" },
+  { "id": "kickoff_02", "key": "kickoff", "core": false, "style": "excited", "text": "ホイッスルが鳴りました！試合開始だー！", "speak": "ホイッスルが、なりました！しあい、かいしだー！" },
+
+  { "id": "second_half_01", "key": "secondHalf", "core": true, "style": "excited", "text": "後半戦キックオフ！勝負はここからだ！", "speak": "こうはんせん、キックオフ！しょうぶは、ここからだ！" },
+  { "id": "second_half_02", "key": "secondHalf", "core": false, "style": "excited", "text": "さあ後半スタート！ゴールを目指せー！", "speak": "さあ、こうはんスタート！ゴールを、めざせー！" },
+
+  { "id": "extra_time_01", "key": "extraTime", "core": false, "style": "excited", "text": "なんと同点！勝負は延長戦に突入です！", "speak": "なんと、どうてん！しょうぶは、えんちょうせんに、とつにゅうです！" },
+  { "id": "extra_time_02", "key": "extraTime", "core": false, "style": "excited", "text": "決着がつかない！熱い延長戦のスタートだ！", "speak": "けっちゃくが、つかない！あつい、えんちょうせんの、スタートだ！" },
+
+  { "id": "pk_start_01", "key": "pkStart", "core": true, "style": "excited", "text": "運命のPK戦スタート！一球入魂だー！", "speak": "うんめいの、ピーケーせん、スタート！いっきゅう、にゅうこんだー！" },
+  { "id": "pk_start_02", "key": "pkStart", "core": false, "style": "excited", "text": "勝負はPK戦へ！ドキドキの瞬間です！", "speak": "しょうぶは、ピーケーせんへ！ドキドキの、しゅんかんです！" },
+
+  { "id": "pass_01", "key": "pass", "core": true, "style": "normal", "text": "ナイスパス！", "speak": "ナイス、パス！" },
+  { "id": "pass_02", "key": "pass", "core": false, "style": "normal", "text": "おっと、うまいパスがつながった！", "speak": "おっと、うまいパスが、つながった！" },
+  { "id": "pass_03", "key": "pass", "core": false, "style": "normal", "text": "いいぞ、味方へパスだ！", "speak": "いいぞ！みかたへ、パスだ！" },
+  { "id": "pass_04", "key": "pass", "core": false, "style": "normal", "text": "テンポよくつないでいく！", "speak": "テンポよく、つないでいく！" },
+
+  { "id": "lob_pass_01", "key": "lobPass", "core": false, "style": "excited", "text": "フワッと浮き球パス！スペースへ出したー！", "speak": "フワッと、うきだまパス！スペースへ、だしたー！" },
+  { "id": "free_kick_01", "key": "freeKick", "core": false, "style": "excited", "text": "さあ、フリーキックだ！パスかシュートを狙おう！", "speak": "さあ、フリーキックだ！パスか、シュートを、ねらおう！" },
+
+  { "id": "intercept_home_01", "key": "interceptHome", "core": false, "style": "excited", "text": "ナイスカット！パスを奪ったー！", "speak": "ナイス、カット！パスを、うばったー！" },
+  { "id": "intercept_home_02", "key": "interceptHome", "core": false, "style": "excited", "text": "見事なインターセプトだ！", "speak": "みごとな、インターセプトだ！" },
+
+  { "id": "intercept_away_01", "key": "interceptAway", "core": false, "style": "pinch", "text": "あーっと！パスをカットされた！", "speak": "あーっと！パスを、カットされた！" },
+  { "id": "intercept_away_02", "key": "interceptAway", "core": false, "style": "pinch", "text": "おっと、ライバルに読まれたか！", "speak": "おっと！ライバルに、よまれたか！" },
+
+  { "id": "slide_steal_home_01", "key": "slideStealHome", "core": true, "style": "excited", "text": "ズバッとスライディング！見事にボールを奪ったー！", "speak": "ズバッと、スライディング！みごとに、ボールを、うばったー！" },
+  { "id": "slide_steal_home_02", "key": "slideStealHome", "core": false, "style": "excited", "text": "ナイススライディング！ナイスディフェンス！", "speak": "ナイス、スライディング！ナイス、ディフェンス！" },
+
+  { "id": "slide_steal_away_01", "key": "slideStealAway", "core": false, "style": "pinch", "text": "あーっと！スライディングで奪われた！", "speak": "あーっと！スライディングで、うばわれた！" },
+  { "id": "slide_steal_away_02", "key": "slideStealAway", "core": false, "style": "pinch", "text": "くぅー、ライバルのタックルが決まった！", "speak": "くぅー！ライバルのタックルが、きまった！" },
+
+  { "id": "slide_miss_01", "key": "slideMiss", "core": false, "style": "normal", "text": "おっと、かわされたー！", "speak": "おっと！かわされたー！" },
+  { "id": "slide_miss_02", "key": "slideMiss", "core": false, "style": "normal", "text": "スライディング空振りだー！", "speak": "スライディング、からぶりだー！" },
+
+  { "id": "foul_01", "key": "foul", "core": false, "style": "pinch", "text": "ピーッ！後ろからのスライディング！ファウルだー！", "speak": "ピーッ！うしろからの、スライディング！ファウルだー！" },
+  { "id": "foul_pk_01", "key": "foulPK", "core": false, "style": "special", "text": "ピーッ！ペナルティエリア内のファウル！PKだーっ！", "speak": "ピーッ！ペナルティエリアないの、ファウル！ピーケーだーっ！" },
+  { "id": "yellow_card_01", "key": "yellowCard", "core": false, "style": "pinch", "text": "あーっと！イエローカードが出たー！気をつけて！", "speak": "あーっと！イエローカードが、でたー！きをつけて！" },
+  { "id": "red_card_01", "key": "redCard", "core": false, "style": "special", "text": "なんとレッドカード！一発退場だーっ！", "speak": "なんと、レッドカード！いっぱつ、たいじょうだーっ！" },
+  { "id": "second_yellow_01", "key": "secondYellow", "core": false, "style": "special", "text": "イエローカード2枚目！退場になってしまったーっ！", "speak": "イエローカード、にまいめ！たいじょうに、なってしまったーっ！" },
+
+  { "id": "shoot_normal_01", "key": "shootNormal", "core": true, "style": "excited", "text": "シュートだー！", "speak": "シュートだー！" },
+  { "id": "shoot_normal_02", "key": "shootNormal", "core": false, "style": "excited", "text": "思い切って狙ったー！", "speak": "おもいきって、ねらったー！" },
+  { "id": "shoot_normal_03", "key": "shootNormal", "core": false, "style": "excited", "text": "ゴールへシュート！決まるかー！？", "speak": "ゴールへ、シュート！きまるかー！？" },
+
+  { "id": "shoot_long_01", "key": "shootLong", "core": false, "style": "excited", "text": "おおっと！超ロングシュートだー！", "speak": "おおっと！ちょう、ロングシュートだー！" },
+  { "id": "shoot_long_02", "key": "shootLong", "core": false, "style": "excited", "text": "ハーフウェイライン手前から狙ったー！", "speak": "ハーフウェイライン、てまえから、ねらったー！" },
+
+  { "id": "shoot_enemy_01", "key": "shootEnemy", "core": true, "style": "pinch", "text": "あぶない！ライバルのシュートだ！キャッチしよう！", "speak": "あぶない！ライバルのシュートだ！キャッチしよう！" },
+  { "id": "shoot_enemy_02", "key": "shootEnemy", "core": false, "style": "pinch", "text": "シュートが来るぞ！ボールをタップでキャッチだ！", "speak": "シュートが、くるぞ！ボールをタップで、キャッチだ！" },
+
+  { "id": "special_home_01", "key": "specialHome", "core": true, "style": "special", "text": "きたーっ！ひっさつシュート発動だーっ！誰も止められない！", "speak": "きたーっ！ひっさつシュート、はつどうだーっ！だれも、とめられない！" },
+  { "id": "special_home_02", "key": "specialHome", "core": false, "style": "special", "text": "テンション満タン！スーパーひっさつシュートだーっ！", "speak": "テンション、まんたん！スーパー、ひっさつシュートだーっ！" },
+
+  { "id": "special_away_01", "key": "specialAway", "core": true, "style": "pinch", "text": "うわーっ！ライバルのひっさつシュートが来たーっ！", "speak": "うわーっ！ライバルの、ひっさつシュートが、きたーっ！" },
+  { "id": "special_away_02", "key": "specialAway", "core": false, "style": "pinch", "text": "大変だ！ライバルがスーパーシュートを放ったー！", "speak": "たいへんだ！ライバルが、スーパーシュートを、はなったー！" },
+
+  { "id": "gk_catch_home_01", "key": "gkCatchHome", "core": true, "style": "excited", "text": "ナイスキャッチ！スーパーセーブだー！", "speak": "ナイス、キャッチ！スーパーセーブだー！" },
+  { "id": "gk_catch_home_02", "key": "gkCatchHome", "core": false, "style": "excited", "text": "やったー！キーパーがしっかり止めた！", "speak": "やったー！キーパーが、しっかり、とめた！" },
+
+  { "id": "gk_catch_away_01", "key": "gkCatchAway", "core": false, "style": "normal", "text": "おしい！相手キーパーがナイスセーブ！", "speak": "おしい！あいてキーパーが、ナイスセーブ！" },
+  { "id": "gk_catch_away_02", "key": "gkCatchAway", "core": false, "style": "normal", "text": "うーん、キーパーに止められたー！", "speak": "うーん、キーパーに、とめられたー！" },
+
+  { "id": "gk_throw_01", "key": "gkThrow", "core": false, "style": "normal", "text": "キーパー、すかさず味方へスロー！", "speak": "キーパー、すかさず、みかたへスロー！" },
+  { "id": "gk_throw_02", "key": "gkThrow", "core": false, "style": "normal", "text": "ナイススローで反撃開始だ！", "speak": "ナイススローで、はんげき、かいしだ！" },
+
+  { "id": "post_hit_01", "key": "postHit", "core": false, "style": "excited", "text": "カーン！なんとポストにはじかれたー！", "speak": "カーン！なんと、ポストに、はじかれたー！" },
+  { "id": "post_hit_02", "key": "postHit", "core": false, "style": "normal", "text": "おしい！あとちょっとだったー！", "speak": "おしい！あと、ちょっとだったー！" },
+
+  { "id": "side_net_01", "key": "sideNet", "core": false, "style": "normal", "text": "おっと、外側のネットに当たった！わくの外だ！", "speak": "おっと、そとがわのネットに、あたった！わくの、そとだ！" },
+  { "id": "side_net_02", "key": "sideNet", "core": false, "style": "normal", "text": "おしい！ゴールの外だー！", "speak": "おしい！ゴールの、そとだー！" },
+
+  { "id": "goal_home_01", "key": "goalHome", "core": true, "style": "special", "text": "ゴーーール！やったー！見事に決まったーっ！", "speak": "ゴール！やったー！みごとに、きまったーっ！" },
+  { "id": "goal_home_02", "key": "goalHome", "core": false, "style": "special", "text": "入ったーっ！スタジアムが大歓声だー！", "speak": "はいったーっ！スタジアムが、だいかんせいだー！" },
+  { "id": "goal_home_03", "key": "goalHome", "core": false, "style": "special", "text": "スーパーゴーーール！すばらしいシュートだ！", "speak": "スーパーゴール！すばらしい、シュートだ！" },
+
+  { "id": "goal_away_01", "key": "goalAway", "core": true, "style": "pinch", "text": "あーっと、決められた！でもまだまだこれからだ！", "speak": "あーっと、きめられた！でも、まだまだ、これからだ！" },
+  { "id": "goal_away_02", "key": "goalAway", "core": false, "style": "pinch", "text": "ゴールを許した！反撃のチャンスを狙おう！", "speak": "ゴールを、ゆるした！はんげきのチャンスを、ねらおう！" },
+
+  { "id": "tension_full_home_01", "key": "tensionFullHome", "core": true, "style": "excited", "text": "テンション満タン！ひっさつシュートが打てるぞ！", "speak": "テンション、まんたん！ひっさつシュートが、うてるぞ！" },
+
+  { "id": "halftime_01", "key": "halftime", "core": false, "style": "calm", "text": "ここで前半終了！後半もがんばろう！", "speak": "ここで、ぜんはん、しゅうりょう！こうはんも、がんばろう！" },
+
+  { "id": "replay_01", "key": "replay", "core": false, "style": "calm", "text": "もういちどスローリプレイで見てみよう！", "speak": "もういちど、スローリプレイで、みてみよう！" },
+  { "id": "replay_02", "key": "replay", "core": false, "style": "calm", "text": "別アングルからのリプレイです！", "speak": "べつアングルからの、リプレイです！" },
+
+  { "id": "pk_goal_home_01", "key": "pkGoalHome", "core": false, "style": "special", "text": "決まったー！ナイスPKゴール！", "speak": "きまったー！ナイス、ピーケーゴール！" },
+  { "id": "pk_miss_home_01", "key": "pkMissHome", "core": false, "style": "normal", "text": "あーっと、止められた！次こそ決めるぞ！", "speak": "あーっと、とめられた！つぎこそ、きめるぞ！" },
+  { "id": "pk_save_home_01", "key": "pkSaveHome", "core": false, "style": "special", "text": "止めたーっ！ビッグセーブだーっ！", "speak": "とめたーっ！ビッグセーブだーっ！" },
+  { "id": "pk_goal_away_01", "key": "pkGoalAway", "core": false, "style": "pinch", "text": "決められた！でも落ち着いていこう！", "speak": "きめられた！でも、おちついて、いこう！" },
+
+  { "id": "win_01", "key": "win", "core": true, "style": "special", "text": "試合終了ーっ！やったー！キミのチームの優勝だー！", "speak": "しあい、しゅうりょうーっ！やったー！キミのチームの、ゆうしょうだー！" },
+  { "id": "lose_01", "key": "lose", "core": false, "style": "calm", "text": "試合終了！惜しかったー！次は絶対に勝とう！", "speak": "しあい、しゅうりょう！おしかったー！つぎは、ぜったいに、かとう！" }
+]
