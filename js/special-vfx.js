@@ -214,18 +214,18 @@
     lowerJaw.rotation.x = 0.28;
     group.add(lowerJaw);
 
-    // つり上がった鋭い龍の瞳＆眉
-    const eyeGeo = new THREE.BoxGeometry(0.24, 0.13, 0.36);
-    const browGeo = new THREE.BoxGeometry(0.32, 0.10, 0.46);
+    // つり上がった鋭い龍の瞳＆眉（+Z正面視で外上がりの吊り目にするため rotation.z = +s）
+    const eyeGeo = new THREE.BoxGeometry(0.26, 0.12, 0.38);
+    const browGeo = new THREE.BoxGeometry(0.36, 0.11, 0.48);
     [-1, 1].forEach((s) => {
       const eye = new THREE.Mesh(eyeGeo, matEye);
       eye.position.set(s * 0.44, 0.24, 0.58);
-      eye.rotation.z = -s * 0.35;
+      eye.rotation.z = s * 0.42;
       group.add(eye);
 
       const brow = new THREE.Mesh(browGeo, matBrow);
       brow.position.set(s * 0.45, 0.36, 0.54);
-      brow.rotation.z = -s * 0.4;
+      brow.rotation.z = s * 0.46;
       group.add(brow);
     });
 
@@ -257,115 +257,161 @@
   }
 
   /**
-   * 5. 炎の虎ヘッド（ドラゴンと明確に区別できる丸耳・幅広い顔・黒しま模様・牙）
+   * 5. 炎の猛虎ヘッド（鋭い吊り目・くっきり黒眉＆しま模様・尖り耳・長い牙・燃え盛るたてがみ）
    */
   function buildTigerHead() {
     const group = new THREE.Group();
 
-    const matCore = new THREE.MeshBasicMaterial({ color: '#fde047', transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending, depthWrite: false });
-    const matFur = new THREE.MeshBasicMaterial({ color: '#ff7b00', transparent: true, opacity: 0.94 });
-    const matMuzzle = new THREE.MeshBasicMaterial({ color: '#fde047', transparent: true, opacity: 0.94 });
-    const matStripe = new THREE.MeshBasicMaterial({ color: '#1c0909' });
-    const matEye = new THREE.MeshBasicMaterial({ color: '#fef08a' });
-    const matEyeRim = new THREE.MeshBasicMaterial({ color: '#b91c1c' });
+    const matCore = new THREE.MeshBasicMaterial({ color: '#fde047', transparent: true, opacity: 0.72, blending: THREE.AdditiveBlending, depthWrite: false });
+    const matFur = new THREE.MeshBasicMaterial({ color: '#ff6a00' });
+    const matFurBright = new THREE.MeshBasicMaterial({ color: '#fb923c' });
+    const matCheek = new THREE.MeshBasicMaterial({ color: '#fef08a' });
+    const matStripe = new THREE.MeshBasicMaterial({ color: '#140707' });
+    const matEyeGlow = new THREE.MeshBasicMaterial({ color: '#fffbeb' });
+    const matEyeIris = new THREE.MeshBasicMaterial({ color: '#ef4444' });
+    const matNose = new THREE.MeshBasicMaterial({ color: '#2b0909' });
+    const matMouthIn = new THREE.MeshBasicMaterial({ color: '#7f1d1d' });
     const matFang = new THREE.MeshBasicMaterial({ color: '#ffffff' });
 
-    const coreAura = new THREE.Mesh(new THREE.SphereGeometry(0.68, 10, 8), matCore);
+    const coreAura = new THREE.Mesh(new THREE.SphereGeometry(0.72, 10, 8), matCore);
     group.add(coreAura);
 
-    // 虎の力強い丸顔ヘッド
-    const head = new THREE.Mesh(new THREE.SphereGeometry(0.76, 12, 10), matFur);
-    head.scale.set(1.12, 0.94, 1.05);
-    head.position.set(0, 0.08, 0.12);
-    group.add(head);
+    // 精悍な猛虎の頭蓋（やや前傾・引き締まったシャープな輪郭）
+    const cranium = new THREE.Mesh(new THREE.SphereGeometry(0.76, 12, 10), matFur);
+    cranium.scale.set(1.16, 0.88, 1.12);
+    cranium.position.set(0, 0.14, 0.08);
+    group.add(cranium);
 
-    // 幅広のネコ科マズル＆赤い鼻
-    const muzzle = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.44, 0.56), matMuzzle);
-    muzzle.position.set(0, -0.04, 0.78);
-    group.add(muzzle);
+    // 筋張った鼻筋〜シャープなマズル（角張った箱っぽさをなくし精悍に造形）
+    const noseBridge = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.34, 0.72), matFurBright);
+    noseBridge.position.set(0, 0.16, 0.72);
+    noseBridge.rotation.x = 0.22;
+    group.add(noseBridge);
 
-    const nose = new THREE.Mesh(new THREE.BoxGeometry(0.30, 0.18, 0.16), matEyeRim);
-    nose.position.set(0, 0.10, 1.08);
+    // 左右の力強いヒゲ袋（ウィスカーパッド）＋鋭い逆三角の黒い鼻先
+    [-1, 1].forEach((s) => {
+      const pad = new THREE.Mesh(new THREE.SphereGeometry(0.27, 8, 7), matCheek);
+      pad.scale.set(1.05, 0.78, 1.15);
+      pad.position.set(s * 0.26, -0.02, 0.88);
+      group.add(pad);
+    });
+    const nose = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.22, 3), matNose);
+    nose.rotation.set(Math.PI * 0.55, 0, Math.PI);
+    nose.position.set(0, 0.10, 1.14);
     group.add(nose);
 
-    // 虎の額「王」風くっきり黒しま模様（3本）＋ 頬のしま模様（左右各2本）
-    [-0.24, 0, 0.24].forEach((sx, idx) => {
-      const st = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.12, idx === 1 ? 0.62 : 0.48), matStripe);
-      st.position.set(sx, 0.72, 0.28);
-      st.rotation.x = 0.25;
-      group.add(st);
-    });
+    // 鋭く吊り上がった猛虎の目＆極太の怒り黒眉（+Z正面視で外上がりの吊り目 \ / → rotation.z = +s）
     [-1, 1].forEach((s) => {
-      [0.08, -0.14].forEach((cy, idx) => {
-        const chSt = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.09, 0.46), matStripe);
-        chSt.position.set(s * 0.82, cy, 0.28 - idx * 0.08);
-        chSt.rotation.y = s * 0.22;
+      // 目の奥の黒アイライン（鋭い切れ長シルエット）
+      const eyeSocket = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.18, 0.22), matStripe);
+      eyeSocket.position.set(s * 0.42, 0.30, 0.74);
+      eyeSocket.rotation.set(0.08, s * 0.24, s * 0.46);
+      group.add(eyeSocket);
+
+      // 灼熱の赤い虹彩＋白く光る鋭い瞳孔
+      const iris = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.11, 0.24), matEyeIris);
+      iris.position.set(s * 0.42, 0.29, 0.76);
+      iris.rotation.set(0.08, s * 0.24, s * 0.46);
+      group.add(iris);
+
+      const pupil = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.08, 0.26), matEyeGlow);
+      pupil.position.set(s * 0.38, 0.28, 0.78);
+      pupil.rotation.set(0.08, s * 0.24, s * 0.46);
+      group.add(pupil);
+
+      // 眉間へグッと落ち込む精悍な黒眉＆炎の眉骨
+      const brow = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.12, 0.30), matStripe);
+      brow.position.set(s * 0.40, 0.44, 0.70);
+      brow.rotation.set(0.12, s * 0.22, s * 0.52);
+      group.add(brow);
+    });
+
+    // 額のシャープな虎しま模様（中央の太い1本＋左右V字に流れる2本）
+    const centerStripe = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.10, 0.64), matStripe);
+    centerStripe.position.set(0, 0.74, 0.26);
+    centerStripe.rotation.x = 0.28;
+    group.add(centerStripe);
+    [-1, 1].forEach((s) => {
+      const sideCrown = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.10, 0.56), matStripe);
+      sideCrown.position.set(s * 0.28, 0.71, 0.22);
+      sideCrown.rotation.set(0.25, -s * 0.26, -s * 0.18);
+      group.add(sideCrown);
+
+      // 頬を鋭く切り裂くワイルドな虎しま模様（左右各3本）
+      [0.20, 0.02, -0.16].forEach((cy, idx) => {
+        const chSt = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.08, 0.56), matStripe);
+        chSt.position.set(s * (0.84 - idx * 0.04), cy, 0.22 - idx * 0.06);
+        chSt.rotation.set(0.05, s * 0.28, s * 0.22);
         group.add(chSt);
       });
     });
 
-    // 虎の丸みのある三角耳（龍の角とは完全に異なるシルエット！）
-    const earGeo = new THREE.ConeGeometry(0.28, 0.46, 4);
-    const earTipGeo = new THREE.ConeGeometry(0.15, 0.22, 4);
+    // 後ろへシャープに寝かせた猛虎の尖り耳（黒耳先＋金の内耳）
+    const earGeo = new THREE.ConeGeometry(0.27, 0.54, 4);
+    const earTipGeo = new THREE.ConeGeometry(0.14, 0.26, 4);
+    const innerEarGeo = new THREE.ConeGeometry(0.15, 0.32, 4);
     [-1, 1].forEach((s) => {
       const ear = new THREE.Mesh(earGeo, matFur);
-      ear.position.set(s * 0.58, 0.74, -0.05);
-      ear.rotation.set(-0.18, 0, -s * 0.42);
+      ear.position.set(s * 0.62, 0.76, -0.10);
+      ear.rotation.set(-0.42, s * 0.15, -s * 0.48);
       group.add(ear);
 
       const earTip = new THREE.Mesh(earTipGeo, matStripe);
-      earTip.position.set(s * 0.66, 0.90, -0.08);
-      earTip.rotation.set(-0.18, 0, -s * 0.42);
+      earTip.position.set(s * 0.74, 0.94, -0.20);
+      earTip.rotation.set(-0.42, s * 0.15, -s * 0.48);
       group.add(earTip);
+
+      const innerEar = new THREE.Mesh(innerEarGeo, matCheek);
+      innerEar.position.set(s * 0.59, 0.73, -0.02);
+      innerEar.rotation.set(-0.38, s * 0.15, -s * 0.48);
+      group.add(innerEar);
     });
 
-    // 鋭い虎の目（赤フチ＋金色瞳）
-    [-1, 1].forEach((s) => {
-      const rim = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.16, 0.24), matEyeRim);
-      rim.position.set(s * 0.40, 0.28, 0.76);
-      rim.rotation.z = -s * 0.28;
-      group.add(rim);
+    // 咆哮する赤い口内＆ガバッと開いた下顎＋長いサーベル犬歯！
+    const mouthInner = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.34, 0.46), matMouthIn);
+    mouthInner.position.set(0, -0.22, 0.72);
+    group.add(mouthInner);
 
-      const eye = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.10, 0.26), matEye);
-      eye.position.set(s * 0.40, 0.28, 0.78);
-      eye.rotation.z = -s * 0.28;
-      group.add(eye);
-    });
-
-    // ガオーッと開いた虎の下顎＋鋭い犬歯
     const lowerJaw = new THREE.Group();
-    lowerJaw.position.set(0, -0.24, 0.35);
-    const jawMesh = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.20, 0.68), matMuzzle);
-    jawMesh.position.set(0, -0.06, 0.32);
+    lowerJaw.position.set(0, -0.28, 0.36);
+    const jawMesh = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.18, 0.72), matCheek);
+    jawMesh.position.set(0, -0.08, 0.34);
     lowerJaw.add(jawMesh);
-    const fangGeo = new THREE.ConeGeometry(0.09, 0.32, 5);
-    [-0.24, 0.24].forEach((fx) => {
-      const topF = new THREE.Mesh(fangGeo, matFang);
-      topF.rotation.x = Math.PI;
-      topF.position.set(fx, -0.24, 0.94);
+    const chinFur = new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.45, 4), matFur);
+    chinFur.rotation.x = -Math.PI * 0.68;
+    chinFur.position.set(0, -0.20, 0.38);
+    lowerJaw.add(chinFur);
+
+    // 鋭い長いサーベル牙（上2本＋下2本）
+    const topFangGeo = new THREE.ConeGeometry(0.085, 0.42, 5);
+    const botFangGeo = new THREE.ConeGeometry(0.07, 0.30, 5);
+    [-0.23, 0.23].forEach((fx) => {
+      const topF = new THREE.Mesh(topFangGeo, matFang);
+      topF.rotation.x = Math.PI + 0.12;
+      topF.position.set(fx, -0.24, 0.96);
       group.add(topF);
 
-      const botF = new THREE.Mesh(fangGeo, matFang);
-      botF.position.set(fx * 0.88, 0.10, 0.56);
+      const botF = new THREE.Mesh(botFangGeo, matFang);
+      botF.rotation.x = -0.12;
+      botF.position.set(fx * 0.84, 0.10, 0.62);
       lowerJaw.add(botF);
     });
-    lowerJaw.rotation.x = 0.28;
+    lowerJaw.rotation.x = 0.30;
     group.add(lowerJaw);
 
-    // 頬の炎たてがみ
+    // 顔の周囲から炎のように逆立つワイルドな猛虎たてがみ（10本）
     const maneGroup = new THREE.Group();
-    const maneGeo = new THREE.ConeGeometry(0.22, 0.95, 5);
-    for (let i = 0; i < 6; i++) {
-      const side = i < 3 ? -1 : 1;
-      const row = i % 3;
-      const sp = new THREE.Mesh(maneGeo, row === 1 ? matMuzzle : matFur);
-      sp.position.set(side * 0.78, 0.22 - row * 0.24, -0.24);
-      sp.rotation.set(-1.25, 0, -side * (0.65 + row * 0.12));
+    const maneGeo = new THREE.ConeGeometry(0.22, 1.18, 5);
+    for (let i = 0; i < 10; i++) {
+      const ang = (i / 10) * Math.PI * 2;
+      const sp = new THREE.Mesh(maneGeo, i % 2 === 0 ? matFur : matCheek);
+      sp.position.set(Math.cos(ang) * 0.82, 0.10 + Math.sin(ang) * 0.66, -0.34);
+      sp.rotation.set(-1.28, 0, -Math.cos(ang) * 0.72);
       maneGroup.add(sp);
     }
     group.add(maneGroup);
 
-    group.scale.setScalar(1.16);
+    group.scale.setScalar(1.26);
     group.visible = false;
     return { group, lowerJaw, coreAura, maneGroup };
   }

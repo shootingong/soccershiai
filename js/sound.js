@@ -455,6 +455,9 @@
       this.speechUnlocked = false;
       this.currentUtterance = null;
       this.isSpeechPlaying = false;
+      this.voiceStartAt = 0;
+      this.htmlAudioStartAt = 0;
+      this.speechFallbackTimer = null;
       this.lastSpeakTime = 0;
       this.lastPriority = 0;
       this.onCommentaryCallback = null;
@@ -643,7 +646,7 @@
           }
         });
         audio.addEventListener('ended', () => {
-          if (this.currentAudio === audio) {
+          if (this.currentAudio === audio && (performance.now() - this.htmlAudioStartAt) > 250) {
             this.currentAudio = null;
             this.isAudioPlaying = false;
             this._syncBgmScheduler();
@@ -957,6 +960,10 @@
       this.isAudioPlaying = false;
       this.isSpeechPlaying = false;
       this.currentUtterance = null;
+      if (this.speechFallbackTimer) {
+        clearTimeout(this.speechFallbackTimer);
+        this.speechFallbackTimer = null;
+      }
 
       try {
         if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
@@ -970,13 +977,18 @@
 
     /** 現在なにかの実況音声（ファイルまたはTTS）が再生中か */
     _isSpeakingNow() {
-      if (this.currentAudio && (this.currentAudio.ended || this.currentAudio.error)) {
-        this.currentAudio = null;
-        this.isAudioPlaying = false;
+      const now = performance.now();
+      // キャッシュ済み HTMLAudioElement の再再生直後は前回の ended=true が一瞬残るため、起動猶予450ms内は終了扱いしない！
+      if (this.currentAudio) {
+        const pastGrace = (now - this.htmlAudioStartAt) > 450;
+        if (this.currentAudio.error || (pastGrace && this.currentAudio.ended)) {
+          this.currentAudio = null;
+          this.isAudioPlaying = false;
+        }
       }
       if (this.isAudioPlaying || this.isSpeechPlaying) return true;
       try {
-        if (typeof window !== 'undefined' && 'speechSynthesis' in window && window.speechSynthesis.speaking) {
+        if (typeof window !== 'undefined' && 'speechSynthesis' in window && (window.speechSynthesis.speaking || window.speechSynthesis.pending)) {
           return true;
         }
       } catch (e) {
@@ -989,8 +1001,10 @@
     isSpeaking() {
       if (!this.voiceEnabled || this.tabMuted) return false;
       if (this.queuedSpeech) return true;
-      // AudioContext が未再開（サスペンド）で Web Audio 発音が進まない場合は待機ロックを防ぐ
-      if (this.activeVoiceSource && this.ctx && this.ctx.state !== 'running') return false;
+      // AudioContext が自動再生ブロック等で600ms以上 suspended のまま進まない場合だけ待機ロックを回避
+      if (this.ctx && this.ctx.state !== 'running' && this.isAudioPlaying && !this.currentAudio) {
+        if (performance.now() - this.voiceStartAt > 650) return false;
+      }
       return this._isSpeakingNow();
     }
 
@@ -1127,49 +1141,62 @@
 
       // HTTP/HTTPS で AudioContext が有効なら Web Audio API（AudioBufferSourceNode）で遅延ゼロ再生！
       if (!isFileProto && this.ctx && this.voiceGain) {
-        if (this.ctx.state === 'suspended') {
-          this.ctx.resume().catch(() => {});
-        }
+        this.voiceStartAt = performance.now();
         this.isAudioPlaying = true;
         this._syncBgmScheduler();
 
         const startBuffer = (buf) => {
-          if (token !== this.voicePlayToken || !this.ctx || !this.voiceGain || !this.voiceEnabled || this.tabMuted) {
-            if (token === this.voicePlayToken) {
-              this.isAudioPlaying = false;
-              this._syncBgmScheduler();
-            }
-            return;
-          }
-          try {
-            // 二重発声を物理的に防ぐため、直前に残っているソースがあれば必ず停止
-            if (this.activeVoiceSource) {
-              try {
-                this.activeVoiceSource.onended = null;
-                this.activeVoiceSource.stop();
-                this.activeVoiceSource.disconnect();
-              } catch (e) {}
-              this.activeVoiceSource = null;
-            }
-            const source = this.ctx.createBufferSource();
-            source.buffer = buf;
-            source.connect(this.voiceGain);
-            this.activeVoiceSource = source;
-            this.isAudioPlaying = true;
-            this._syncBgmScheduler();
-            source.onended = () => {
-              if (this.activeVoiceSource === source) {
-                this.activeVoiceSource = null;
+          const launchNode = () => {
+            if (token !== this.voicePlayToken || !this.ctx || !this.voiceGain || !this.voiceEnabled || this.tabMuted) {
+              if (token === this.voicePlayToken) {
                 this.isAudioPlaying = false;
                 this._syncBgmScheduler();
-                this._flushQueuedSpeech();
               }
-            };
-            source.start(0);
-          } catch (e) {
-            this.isAudioPlaying = false;
-            this._syncBgmScheduler();
-            this._playHtmlAudio(url, token, tryFallback);
+              return;
+            }
+            try {
+              // 二重発声を物理的に防ぐため、直前に残っているソースがあれば必ず停止
+              if (this.activeVoiceSource) {
+                try {
+                  this.activeVoiceSource.onended = null;
+                  this.activeVoiceSource.stop();
+                  this.activeVoiceSource.disconnect();
+                } catch (e) {}
+                this.activeVoiceSource = null;
+              }
+              const source = this.ctx.createBufferSource();
+              source.buffer = buf;
+              source.connect(this.voiceGain);
+              this.activeVoiceSource = source;
+              this.voiceStartAt = performance.now();
+              this.isAudioPlaying = true;
+              this._syncBgmScheduler();
+              source.onended = () => {
+                if (this.activeVoiceSource === source) {
+                  this.activeVoiceSource = null;
+                  this.isAudioPlaying = false;
+                  this._syncBgmScheduler();
+                  this._flushQueuedSpeech();
+                }
+              };
+              source.start(0);
+            } catch (e) {
+              this.isAudioPlaying = false;
+              this._syncBgmScheduler();
+              this._playHtmlAudio(url, token, tryFallback);
+            }
+          };
+
+          if (this.ctx.state === 'suspended') {
+            this.ctx.resume().then(launchNode).catch(() => {
+              if (token === this.voicePlayToken) {
+                this.isAudioPlaying = false;
+                this._syncBgmScheduler();
+                this._playHtmlAudio(url, token, tryFallback);
+              }
+            });
+          } else {
+            launchNode();
           }
         };
 
@@ -1202,10 +1229,14 @@
         return;
       }
       try {
+        // 前回再生時の ended 状態を確実にリセットしてから再生開始する
+        audio.pause();
+        try { audio.currentTime = 0; } catch (e) {}
         this.currentAudio = audio;
+        this.htmlAudioStartAt = performance.now();
+        this.voiceStartAt = this.htmlAudioStartAt;
         this.isAudioPlaying = true;
         this._syncBgmScheduler();
-        audio.currentTime = 0;
         const playPromise = audio.play();
         if (playPromise && typeof playPromise.catch === 'function') {
           playPromise.catch(() => {
@@ -1247,8 +1278,16 @@
         utter.pitch = opts.pitch || preset.pitch;
         utter.volume = 1.0;
 
-        // Chrome / Android Silk の途中切断バグ防止のため参照を保持し、BGMダッキングと連動
+        // Chrome / Android Silk の途中切断バグ防止のため参照を保持し、即座に発話中フラグを立てる
         this.currentUtterance = utter;
+        this.isSpeechPlaying = true;
+        this._syncBgmScheduler();
+        if (this.speechFallbackTimer) clearTimeout(this.speechFallbackTimer);
+        this.speechFallbackTimer = setTimeout(() => {
+          if (this.currentUtterance === utter) {
+            finish();
+          }
+        }, Math.max(3500, speakText.length * 260));
         utter.onstart = () => {
           if (this.currentUtterance === utter) {
             this.isSpeechPlaying = true;
@@ -1257,6 +1296,10 @@
         };
         const finish = () => {
           if (this.currentUtterance === utter) {
+            if (this.speechFallbackTimer) {
+              clearTimeout(this.speechFallbackTimer);
+              this.speechFallbackTimer = null;
+            }
             this.currentUtterance = null;
             this.isSpeechPlaying = false;
             this._syncBgmScheduler();

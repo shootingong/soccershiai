@@ -1458,8 +1458,8 @@
         this.pendingSpecialShot = { shooter, team, targetGoalZ, shotDef, moveName };
         this.phase = 'cutin';
         this.phaseTimer = 0.95;
-        this.phaseMaxWait = 5.4; // ひっさつシュート発動音声（約3.1〜4.4秒）を最後まで鳴らし切る上限
-        this.voiceDoneDelay = 0.12;
+        this.phaseMaxWait = 9.5; // ひっさつシュート発動音声（敵4.4秒・味方3.1秒＋読込余裕）を確実に鳴らし切る上限
+        this.voiceDoneDelay = 0.16;
         shooter.char.playAction('kick', { loop: false, dur: 1.2 });
         this._setPlayerMood(shooter, 'shoot', 6.4);
 
@@ -1998,10 +1998,10 @@
         this.specialVfx.setHeadOnly(true);
       }
 
-      // ゴールパフォーマンス開始（最低2.25秒、シュート＋ゴール実況音声がすべて鳴り終えてからリプレイへ進む！）
+      // ゴールパフォーマンス開始（最低2.25秒、シュート＋ゴール／吹っ飛ばし実況音声がすべて鳴り終えてからリプレイへ進む！）
       this.phase = 'goalPerf';
       this.phaseTimer = 2.25;
-      this.phaseMaxWait = 8.8;
+      this.phaseMaxWait = 12.5;
       this.voiceDoneDelay = 0.25;
 
       // 得点チームは全員キラキラ大喜び表情＆喜びダンス、失点チームはガーン表情！
@@ -3745,7 +3745,7 @@
 
       this.phase = 'specialClash';
       this.phaseTimer = 2.8;     // 最低焦らし時間
-      this.phaseMaxWait = 7.6;   // 安全上限
+      this.phaseMaxWait = 12.5;  // 7.4秒の焦らし実況を絶対に途中で切らない安全上限
       this.voiceDoneDelay = 0.45;// 焦らし実況が終わってからのドキドキ静寂タメ！
       this._emitHUD(true);
     }
@@ -3883,8 +3883,8 @@
 
           this.phase = 'specialClashSave';
           this.phaseTimer = 1.9;
-          this.phaseMaxWait = 7.0;
-          this.voiceDoneDelay = 0.25;
+          this.phaseMaxWait = 12.5; // 7.3秒のミラクルセーブ実況を最後まで確実に鳴らし切る安全上限
+          this.voiceDoneDelay = 0.28;
           this._emitHUD(true);
         }
       }
@@ -4095,7 +4095,7 @@
 
       this.phase = 'foulPause';
       this.phaseTimer = 1.9;
-      this.phaseMaxWait = 6.5;
+      this.phaseMaxWait = 9.5; // 約4秒のファウル／カード実況を確実に鳴らし切る上限
       this.voiceDoneDelay = 0.25;
       this._emitHUD(true);
     }
