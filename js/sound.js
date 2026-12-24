@@ -1,11 +1,11 @@
 /**
- * 日本語音声実況（MP3/WAV等 音声ファイル優先再生 ＋ Web Speech API 自動フォールバック）
- * ＋ プロシージャル効果音（Web Audio API）
+ * 日本語音声実況（audio/voices-announcer/ の熱血アナウンサー音声を Web Audio API で優先再生
+ * ＋ 未配置時のみ Web Speech API 非常用フォールバック）
+ * ＋ 6シーン別プロシージャルBGM・効果音（Web Audio API）
  *
- * 【音声ファイルの差し替え手順】
- *   1. audio/voices/ にセリフID名の音声ファイル（例: goal_home_01.mp3）を配置
- *   2. tools/generate-voicevox.ps1 または tools/scan-voices.ps1 を実行（voice-manifest.js を自動更新）
- *   3. 配置済みのセリフは音声ファイルで即再生、未配置のセリフはチューニング済み Web Speech API で再生
+ * 【新しい実況音声を追加する手順】
+ *   1. audio/voices-announcer/ に vo_〇〇.wav（または .mp3）を配置
+ *   2. tools/scan-voices.ps1 を実行（announcer-manifest.js を自動更新）
  */
 (function (root) {
   'use strict';
@@ -172,7 +172,50 @@
     calm:    { rate: 1.05, pitch: 1.04 }
   };
 
-  const VOICE_MODE_STORAGE_KEY = 'soccer3d_voice_mode';
+  /**
+   * 熱血アナウンサー実況マッピング（audio/voices-announcer/ の vo_*.mp3 / vo_*.wav に対応）
+   * 全31スロットすべて感情豊かな音声ファイルを Web Audio API で低遅延再生（未配置時のみ Web Speech API）
+   */
+  const ANNOUNCER_MAP = {
+    kickoff:         { id: 'vo_kickoff',        text: 'キックオフ！試合スタートです！' },
+    secondHalf:      { id: 'vo_second_half',    text: '後半キックオフ！さあ勝負だー！' },
+    extraTime:       { id: 'vo_extratime',      text: '同点！延長戦に突入です！' },
+    pkStart:         { id: 'vo_pk',             text: 'PK戦で決着だー！' },
+    pass:            { id: 'vo_pass',           text: 'ナイスパス！つながったー！' },
+    lobPass:         { id: 'vo_lob_pass',       text: 'フワッと浮き球パス！スペースへ出したー！' },
+    freeKick:        { id: 'vo_free_kick',      text: 'さあ、フリーキックだ！パスかシュートを狙おう！' },
+    interceptHome:   { id: 'vo_steal_player',   text: 'ナイスディフェンス！ボールを奪ったー！' },
+    interceptAway:   { id: 'vo_steal_enemy',    text: 'あーっと！ボールを奪われたー！' },
+    slideStealHome:  { id: 'vo_steal_player',   text: 'ナイススライディング！ボールを奪ったー！' },
+    slideStealAway:  { id: 'vo_steal_enemy',    text: 'あーっと！ライバルのスライディング！奪われたー！' },
+    slideMiss:       { id: 'vo_dodge',          text: 'かわしたー！ナイスドリブル！' },
+    foul:            { id: 'vo_foul',           text: 'ピーッ！後ろからのスライディング！ファウルだー！' },
+    foulPK:          { id: 'vo_foul_pk',        text: 'ピーッ！ペナルティエリア内のファウル！PKだーっ！' },
+    yellowCard:      { id: 'vo_yellow_card',    text: 'あーっと！イエローカードが出たー！気をつけて！' },
+    redCard:         { id: 'vo_red_card',       text: 'なんとレッドカード！一発退場だーっ！' },
+    secondYellow:    { id: 'vo_second_yellow',  text: 'イエローカード2枚目！退場になってしまったーっ！' },
+    shootNormal:     { id: 'vo_shot_player',    text: 'シュートを打ったー！' },
+    shootLong:       { id: 'vo_shot_player',    text: 'ロングシュートを打ったー！' },
+    shootEnemy:      { id: 'vo_shot_enemy',     text: 'ライバルのシュートだ！キーパー守れー！' },
+    specialHome:     { id: 'vo_special_player', text: 'きたーっ！ひっさつミラクルシュートだー！' },
+    specialAway:     { id: 'vo_special_enemy',  text: 'うわーっ！ライバルのひっさつシュート！' },
+    gkCatchHome:     { id: 'vo_save_player',    text: 'スーパーキャッチ！ナイスキーパー！' },
+    gkCatchAway:     { id: 'vo_save_enemy',     text: 'おしいっ！相手キーパーに止められたー！' },
+    gkThrow:         { id: 'vo_gk_throw',       text: 'キーパー、すかさず味方へスロー！' },
+    postHit:         { id: 'vo_post_hit',       text: 'カーン！なんとポストにはじかれたー！' },
+    sideNet:         { id: 'vo_side_net',       text: 'おっと、外側のネットに当たった！わくの外だ！' },
+    goalHome:        { id: 'vo_goal_player',    text: 'ゴーーール！決まったー！素晴らしいシュートです！' },
+    goalAway:        { id: 'vo_goal_enemy',     text: 'あーっと！ゴールを決められた！まだまだこれからだ！' },
+    tensionFullHome: { id: 'vo_tension_max',    text: 'テンションマックス！ひっさつシュートが打てるぞー！' },
+    halftime:        { id: 'vo_halftime',       text: '前半終了！ハーフタイムです！' },
+    replay:          { id: 'vo_replay',         text: 'もういちどスローリプレイで見てみよう！' },
+    pkGoalHome:      { id: 'vo_goal_player',    text: 'ゴーーール！ナイスPKゴール！' },
+    pkMissHome:      { id: 'vo_save_enemy',     text: 'おしいっ！相手キーパーに止められたー！' },
+    pkSaveHome:      { id: 'vo_save_player',    text: 'スーパーキャッチ！ナイスキーパー！' },
+    pkGoalAway:      { id: 'vo_goal_enemy',     text: 'あーっと！決められた！落ち着いていこう！' },
+    win:             { id: 'vo_win',            text: '試合終了！キミのチームの大勝利だー！' },
+    lose:            { id: 'vo_lose',           text: '試合終了！惜しくも負けた！次はリベンジだ！' }
+  };
 
   /** ブラウザ音声合成で誤読しやすい略語・表記のみ自然な読みへ軽く補正（自然な日本語文の抑揚を維持） */
   function toNaturalSpeechText(text) {
@@ -404,66 +447,28 @@
       this.lastPriority = 0;
       this.onCommentaryCallback = null;
 
-      // 実況ボイス方式：'speech'（ブラウザ標準 Web Speech API）または 'file'（音声ファイル優先・玄野武宏）
-      this.voiceMode = this._loadSavedVoiceMode();
+      // 熱血アナウンサー音声（MP3/WAV）再生用キャッシュ＆Web Audio バッファ管理
+      this.announcerManifest = (typeof window !== 'undefined' && window.SOCCER_ANNOUNCER_MANIFEST)
+        ? window.SOCCER_ANNOUNCER_MANIFEST
+        : { basePath: './audio/voices-announcer/', files: {} };
 
-      // 音声ファイル（MP3/WAV等）再生用キャッシュ＆ステート
-      this.manifest = (typeof window !== 'undefined' && window.SOCCER_VOICE_MANIFEST)
-        ? window.SOCCER_VOICE_MANIFEST
-        : { basePath: './audio/voices/', autoProbe: false, autoProbeExt: 'mp3', files: {} };
-      this.audioCache = Object.create(null);    // id -> HTMLAudioElement
-      this.missingIds = Object.create(null);    // 読み込み失敗したIDを記憶（無駄な再試行を防止）
+      this.audioCache = Object.create(null);    // url -> HTMLAudioElement
+      this.missingUrls = Object.create(null);   // 読み込み失敗したURLを記憶
+      this.rawBuffers = new Map();              // url -> ArrayBuffer
+      this.decodedBuffers = new Map();          // url -> AudioBuffer
+      this.pendingDecodes = new Map();          // url -> Promise<AudioBuffer|null>
+      this.voiceGain = null;
+      this.activeVoiceSource = null;
+      this.voicePlayToken = 0;
+
       this.currentAudio = null;
       this.isAudioPlaying = false;
-      this.preloaded = false;
+      this.announcerPreloaded = false;
       this.VOICE_LINES = VOICE_LINES;
+      this.ANNOUNCER_MAP = ANNOUNCER_MAP;
 
       this._initVoices();
       this._initVisibilityAutoMute();
-    }
-
-    /** 保存された実況ボイス方式を読み込み（未設定時は 'speech' を既定値にして新方式をお試し可能） */
-    _loadSavedVoiceMode() {
-      try {
-        if (typeof localStorage !== 'undefined') {
-          const saved = localStorage.getItem(VOICE_MODE_STORAGE_KEY);
-          if (saved === 'file' || saved === 'speech') return saved;
-        }
-      } catch (e) {
-        // ストレージ利用不可時は既定値を使用
-      }
-      return 'speech';
-    }
-
-    /** 実況ボイス方式を切り替え（'speech' ⇄ 'file'）し、設定を保存 */
-    setVoiceMode(mode) {
-      const next = mode === 'file' ? 'file' : 'speech';
-      if (this.voiceMode === next) return;
-      this.stopVoice();
-      this.voiceMode = next;
-      try {
-        if (typeof localStorage !== 'undefined') {
-          localStorage.setItem(VOICE_MODE_STORAGE_KEY, next);
-        }
-      } catch (e) {
-        // 無視
-      }
-      if (next === 'file') {
-        this.preloadRegisteredVoices();
-      }
-    }
-
-    getVoiceMode() {
-      return this.voiceMode;
-    }
-
-    /** 実況方式を切り替えた際に聞き比べ用の短いサンプルセリフを即再生 */
-    previewVoiceMode() {
-      if (!this.voiceEnabled || this.tabMuted) return;
-      this.unlock();
-      this.stopVoice();
-      this.lastSpeakTime = 0;
-      this.say('kickoff', { priority: 3, id: 'kickoff_01' });
     }
 
     /** ブラウザのタブ切替・バックグラウンド遷移時に自動ミュート／復帰で自動解除 */
@@ -534,40 +539,80 @@
       }
     }
 
-    /** 登録済み音声ファイルをプリロードして再生遅延をなくす */
-    preloadRegisteredVoices() {
-      if (this.preloaded) return;
-      this.preloaded = true;
-      const files = (this.manifest && this.manifest.files) || {};
+    /** 熱血アナウンサー音声（audio/voices-announcer/）を Web Audio 用に事前フェッチ */
+    preloadAnnouncerVoices() {
+      if (this.announcerPreloaded) return;
+      this.announcerPreloaded = true;
+      const files = (this.announcerManifest && this.announcerManifest.files) || {};
       const ids = Object.keys(files);
       for (let i = 0; i < ids.length; i++) {
-        this._getOrCreateAudio(ids[i]);
+        const url = this._resolveAnnouncerUrl(ids[i]);
+        if (url) this._prefetchBuffer(url);
       }
     }
 
-    /** 指定IDに紐づく音声ファイルURLを解決（未配置なら null） */
-    _resolveAudioUrl(id) {
-      if (!id || this.missingIds[id]) return null;
-      const m = this.manifest || {};
-      const base = m.basePath || './audio/voices/';
+    /** 熱血アナウンサー音声のURLを解決（未配置なら null） */
+    _resolveAnnouncerUrl(id) {
+      if (!id) return null;
+      const m = this.announcerManifest || {};
+      const base = m.basePath || './audio/voices-announcer/';
       if (m.files && m.files[id]) {
         const fileName = m.files[id];
-        return /^(https?:|\/|\.\/|\.\.\/)/.test(fileName) ? fileName : (base + fileName);
-      }
-      if (m.autoProbe) {
-        const ext = m.autoProbeExt || 'mp3';
-        return `${base}${id}.${ext}`;
+        const url = /^(https?:|\/|\.\/|\.\.\/)/.test(fileName) ? fileName : (base + fileName);
+        return this.missingUrls[url] ? null : url;
       }
       return null;
     }
 
-    /** HTMLAudioElement をキャッシュ取得 */
-    _getOrCreateAudio(id) {
-      if (this.missingIds[id]) return null;
-      if (this.audioCache[id]) return this.audioCache[id];
+    /** fetch 経由でバイナリを先読み（HTTP/GitHub Pages 環境で遅延ゼロの Web Audio 再生を実現） */
+    _prefetchBuffer(url) {
+      if (!url || this.missingUrls[url] || this.rawBuffers.has(url) || this.decodedBuffers.has(url)) return;
+      if (typeof fetch !== 'function') return;
+      // file:// では CORS 制約で fetch できないことがあるため HTMLAudioElement へ任せる
+      if (typeof window !== 'undefined' && window.location && window.location.protocol === 'file:') return;
+      fetch(url)
+        .then(res => (res.ok ? res.arrayBuffer() : null))
+        .then(buf => {
+          if (buf) this.rawBuffers.set(url, buf);
+        })
+        .catch(() => {});
+    }
 
-      const url = this._resolveAudioUrl(id);
-      if (!url || typeof Audio === 'undefined') return null;
+    /** バイナリを AudioBuffer へデコードしてキャッシュ */
+    _decodeBuffer(url) {
+      if (this.decodedBuffers.has(url)) return Promise.resolve(this.decodedBuffers.get(url));
+      if (this.pendingDecodes.has(url)) return this.pendingDecodes.get(url);
+      if (!this.ctx) return Promise.resolve(null);
+
+      const loadRaw = this.rawBuffers.has(url)
+        ? Promise.resolve(this.rawBuffers.get(url))
+        : (typeof fetch === 'function' && !(typeof window !== 'undefined' && window.location && window.location.protocol === 'file:')
+          ? fetch(url).then(r => (r.ok ? r.arrayBuffer() : null)).then(b => { if (b) this.rawBuffers.set(url, b); return b; }).catch(() => null)
+          : Promise.resolve(null));
+
+      const task = loadRaw
+        .then(raw => {
+          if (!raw || !this.ctx) return null;
+          return this.ctx.decodeAudioData(raw.slice(0));
+        })
+        .then(audioBuf => {
+          if (audioBuf) this.decodedBuffers.set(url, audioBuf);
+          this.pendingDecodes.delete(url);
+          return audioBuf || null;
+        })
+        .catch(() => {
+          this.pendingDecodes.delete(url);
+          return null;
+        });
+
+      this.pendingDecodes.set(url, task);
+      return task;
+    }
+
+    /** HTMLAudioElement を URL キーでキャッシュ取得（file:// やデコード失敗時の確実フォールバック） */
+    _getOrCreateAudioByUrl(url) {
+      if (!url || this.missingUrls[url] || typeof Audio === 'undefined') return null;
+      if (this.audioCache[url]) return this.audioCache[url];
 
       try {
         const audio = new Audio();
@@ -575,23 +620,25 @@
         audio.volume = 1.0;
         audio.src = url;
         audio.addEventListener('error', () => {
-          this.missingIds[id] = true;
-          delete this.audioCache[id];
+          this.missingUrls[url] = true;
+          delete this.audioCache[url];
           if (this.currentAudio === audio) {
             this.currentAudio = null;
             this.isAudioPlaying = false;
+            this._syncBgmScheduler();
           }
         });
         audio.addEventListener('ended', () => {
           if (this.currentAudio === audio) {
             this.currentAudio = null;
             this.isAudioPlaying = false;
+            this._syncBgmScheduler();
           }
         });
-        this.audioCache[id] = audio;
+        this.audioCache[url] = audio;
         return audio;
       } catch (e) {
-        this.missingIds[id] = true;
+        this.missingUrls[url] = true;
         return null;
       }
     }
@@ -607,6 +654,11 @@
             this.bgmMasterGain = this.ctx.createGain();
             this.bgmMasterGain.gain.value = this.bgmEnabled ? 0.16 : 0.0001;
             this.bgmMasterGain.connect(this.ctx.destination);
+
+            // 実況ボイス専用 GainNode（BGMよりクリアに際立たせる音量バランス）
+            this.voiceGain = this.ctx.createGain();
+            this.voiceGain.gain.value = 1.08;
+            this.voiceGain.connect(this.ctx.destination);
           }
         }
         if (this.ctx && this.ctx.state === 'suspended') {
@@ -618,9 +670,7 @@
       }
       this._initVoices();
       this._unlockSpeech();
-      if (this.voiceMode === 'file') {
-        this.preloadRegisteredVoices();
-      }
+      this.preloadAnnouncerVoices();
     }
 
     /** Fire HD 8 などのタブレットブラウザ向けに初回ユーザー操作で Web Speech API を無音アンロック */
@@ -862,8 +912,23 @@
       src.stop(startTime + 0.05);
     }
 
-    /** 再生中の音声ファイルおよび読み上げを即停止 */
+    /** 再生中の音声ファイル（Web Audio / HTMLAudio）および読み上げを即停止 */
     stopVoice() {
+      this.voicePlayToken++;
+      if (this.activeVoiceSource) {
+        try {
+          this.activeVoiceSource.onended = null;
+          this.activeVoiceSource.stop();
+        } catch (e) {
+          // 無視
+        }
+        try {
+          this.activeVoiceSource.disconnect();
+        } catch (e) {
+          // 無視
+        }
+        this.activeVoiceSource = null;
+      }
       if (this.currentAudio) {
         try {
           this.currentAudio.pause();
@@ -902,67 +967,48 @@
 
     /** 登録済みファイル数などのステータスを返す（デバッグ・確認用） */
     getVoiceStatus() {
-      let total = 0;
+      const seen = new Set();
       let withFile = 0;
-      const keys = Object.keys(VOICE_LINES);
+      const keys = Object.keys(ANNOUNCER_MAP);
       for (let i = 0; i < keys.length; i++) {
-        const list = VOICE_LINES[keys[i]];
-        for (let j = 0; j < list.length; j++) {
-          total++;
-          if (this._resolveAudioUrl(list[j].id)) withFile++;
-        }
+        const id = ANNOUNCER_MAP[keys[i]].id;
+        if (seen.has(id)) continue;
+        seen.add(id);
+        if (this._resolveAnnouncerUrl(id)) withFile++;
       }
       return {
-        totalLines: total,
+        totalSlots: seen.size,
         audioFileCount: withFile,
-        fallbackCount: total - withFile,
-        autoProbe: Boolean(this.manifest && this.manifest.autoProbe),
+        fallbackCount: seen.size - withFile,
         speechVoiceName: this.jaVoice ? this.jaVoice.name : null
       };
     }
 
     /**
-     * 日本語実況を再生
-     * - voiceMode === 'speech'：ブラウザ標準 Web Speech API で感情・抑揚付きリアルタイム実況
-     * - voiceMode === 'file'：音声ファイル（WAV/MP3）優先再生＋未配置のみ Web Speech API フォールバック
-     * @param {string} key VOICE_LINES のキーまたは直接テキスト
-     * @param {object} opts { priority: 1|2|3, text?: string, id?: string, pitch?: number, rate?: number }
+     * 日本語実況を再生（audio/voices-announcer/ の熱血アナウンサー音声を Web Audio で優先再生）
+     * @param {string} key ANNOUNCER_MAP のキーまたは直接テキスト
+     * @param {object} opts { priority: 1|2|3, text?: string, pitch?: number, rate?: number }
      */
     say(key, opts = {}) {
       const priority = opts.priority !== undefined ? opts.priority : 2;
       const now = performance.now();
 
       // 連続発声の間隔制御（ゴール・ひっさつ等の重要度3は即割り込み許可、通常パス等の重要度1は間隔を空ける）
-      const cooldown = priority >= 3 ? 300 : (priority === 2 ? 1100 : 3200);
+      const cooldown = priority >= 3 ? 300 : (priority === 2 ? 1100 : 2800);
       if (now - this.lastSpeakTime < cooldown && priority <= this.lastPriority && priority < 3) {
         return;
       }
 
+      const announcerEntry = ANNOUNCER_MAP[key] || null;
+      const announcerUrl = announcerEntry ? this._resolveAnnouncerUrl(announcerEntry.id) : null;
       const pool = VOICE_LINES[key];
-      let chosen = null;
+      const fallbackItem = (pool && pool.length > 0) ? pool[0] : null;
 
-      if (pool && pool.length > 0) {
-        if (opts.id) {
-          chosen = pool.find(item => item.id === opts.id) || null;
-        }
-        if (!chosen) {
-          if (this.voiceMode === 'file') {
-            const withAudio = pool.filter(item => Boolean(this._resolveAudioUrl(item.id)));
-            const candidates = withAudio.length > 0 ? withAudio : pool;
-            chosen = candidates[Math.floor(Math.random() * candidates.length)];
-          } else {
-            chosen = pool[Math.floor(Math.random() * pool.length)];
-          }
-        }
-      }
-
-      const displayText = opts.text || (chosen ? chosen.text : key);
+      const displayText = opts.text || (announcerEntry ? announcerEntry.text : (fallbackItem ? fallbackItem.text : key));
       if (!displayText) return;
 
-      // ブラウザ音声合成は自然な日本語文（漢字交じり＋略語のみ読み補正）の方が抑揚・感情が豊かになる
-      const speechText = toNaturalSpeechText(opts.text || (chosen ? chosen.text : displayText));
-      const voiceId = opts.id || (chosen ? chosen.id : null);
-      const styleName = (chosen && chosen.style) || (priority >= 3 ? 'excited' : 'normal');
+      const speechText = toNaturalSpeechText(displayText);
+      const styleName = (fallbackItem && fallbackItem.style) || (priority >= 3 ? 'excited' : 'normal');
 
       const prevSpeakTime = this.lastSpeakTime;
       const prevPriority = this.lastPriority;
@@ -985,21 +1031,97 @@
         this.stopVoice();
       }
 
-      // モードが 'file' のときだけ音声ファイル（玄野武宏WAV等）を優先再生
-      if (this.voiceMode === 'file') {
-        const audio = voiceId ? this._getOrCreateAudio(voiceId) : null;
-        if (audio) {
-          this._playAudioFile(audio, voiceId, speechText, styleName, opts);
-          return;
-        }
+      if (announcerUrl) {
+        this._playVoiceUrl(announcerUrl, null, speechText, styleName, opts);
+        return;
       }
 
-      // ブラウザ標準 Web Speech API リアルタイム日本語実況
       this._speakWebSpeech(speechText, styleName, opts);
     }
 
-    /** 音声ファイルを再生（失敗時は即座に Web Speech API へフォールバック） */
-    _playAudioFile(audio, voiceId, fallbackSpeakText, styleName, opts) {
+    /**
+     * 音声ファイルを Web Audio API（pillowfort方式：低遅延・高音質・自動BGMダッキング）で再生
+     * HTTP でない環境（file://）やデコード不可時は自動的に HTMLAudioElement へフォールバック
+     */
+    _playVoiceUrl(url, fallbackUrl, fallbackSpeakText, styleName, opts) {
+      const token = ++this.voicePlayToken;
+      const isFileProto = (typeof window !== 'undefined' && window.location && window.location.protocol === 'file:');
+
+      const tryFallback = () => {
+        if (token !== this.voicePlayToken || !this.voiceEnabled || this.tabMuted) return;
+        if (fallbackUrl && !this.missingUrls[fallbackUrl]) {
+          this._playVoiceUrl(fallbackUrl, null, fallbackSpeakText, styleName, opts);
+        } else {
+          this._speakWebSpeech(fallbackSpeakText, styleName, opts);
+        }
+      };
+
+      // HTTP/HTTPS で AudioContext が有効なら Web Audio API（AudioBufferSourceNode）で遅延ゼロ再生！
+      if (!isFileProto && this.ctx && this.voiceGain) {
+        if (this.ctx.state === 'suspended') {
+          this.ctx.resume().catch(() => {});
+        }
+        this.isAudioPlaying = true;
+        this._syncBgmScheduler();
+
+        const startBuffer = (buf) => {
+          if (token !== this.voicePlayToken || !this.ctx || !this.voiceGain || !this.voiceEnabled || this.tabMuted) {
+            if (token === this.voicePlayToken) {
+              this.isAudioPlaying = false;
+              this._syncBgmScheduler();
+            }
+            return;
+          }
+          try {
+            const source = this.ctx.createBufferSource();
+            source.buffer = buf;
+            source.connect(this.voiceGain);
+            this.activeVoiceSource = source;
+            this.isAudioPlaying = true;
+            this._syncBgmScheduler();
+            source.onended = () => {
+              if (this.activeVoiceSource === source) {
+                this.activeVoiceSource = null;
+                this.isAudioPlaying = false;
+                this._syncBgmScheduler();
+              }
+            };
+            source.start(0);
+          } catch (e) {
+            this.isAudioPlaying = false;
+            this._syncBgmScheduler();
+            this._playHtmlAudio(url, token, tryFallback);
+          }
+        };
+
+        const cached = this.decodedBuffers.get(url);
+        if (cached) {
+          startBuffer(cached);
+          return;
+        }
+        this._decodeBuffer(url).then((buf) => {
+          if (buf) {
+            startBuffer(buf);
+          } else if (token === this.voicePlayToken) {
+            this.isAudioPlaying = false;
+            this._syncBgmScheduler();
+            this._playHtmlAudio(url, token, tryFallback);
+          }
+        });
+        return;
+      }
+
+      // file:// 等は HTMLAudioElement で再生
+      this._playHtmlAudio(url, token, tryFallback);
+    }
+
+    /** HTMLAudioElement 再生（file:// 互換および Web Audio 失敗時の安全網） */
+    _playHtmlAudio(url, token, onFail) {
+      const audio = this._getOrCreateAudioByUrl(url);
+      if (!audio) {
+        onFail();
+        return;
+      }
       try {
         this.currentAudio = audio;
         this.isAudioPlaying = true;
@@ -1008,26 +1130,23 @@
         const playPromise = audio.play();
         if (playPromise && typeof playPromise.catch === 'function') {
           playPromise.catch(() => {
-            // ファイル破損・404・自動再生制限などで失敗した場合は即フォールバック
             if (this.currentAudio === audio) {
               this.currentAudio = null;
               this.isAudioPlaying = false;
               this._syncBgmScheduler();
             }
             if (audio.error) {
-              this.missingIds[voiceId] = true;
-              delete this.audioCache[voiceId];
+              this.missingUrls[url] = true;
+              delete this.audioCache[url];
             }
-            if (this.voiceEnabled && !this.tabMuted) {
-              this._speakWebSpeech(fallbackSpeakText, styleName, opts);
-            }
+            if (token === this.voicePlayToken) onFail();
           });
         }
       } catch (e) {
         this.currentAudio = null;
         this.isAudioPlaying = false;
         this._syncBgmScheduler();
-        this._speakWebSpeech(fallbackSpeakText, styleName, opts);
+        onFail();
       }
     }
 

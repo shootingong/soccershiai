@@ -1184,21 +1184,7 @@ body {
   font-size: 18px;
   font-weight: 900;
   color: #0284c7;
-  margin-bottom: 12px;
-}
-
-.pause-voice-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  background: #f8fafc;
-  border: 2px solid #cbd5e1;
-  border-radius: 14px;
-  padding: 8px 14px;
-  margin-bottom: 14px;
-  font-size: 14px;
-  font-weight: 900;
-  color: #0f172a;
+  margin-bottom: 16px;
 }
 
 .modal-actions {
