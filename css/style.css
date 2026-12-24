@@ -1,5 +1,5 @@
 /* ==========================================================================
-   ミラクル！3Dサッカー 11vs11
+   ミラクル！タップサッカー
    ターゲット: Fire HD 8（1280×800 縦向き = 800×1280 ポートレート）最適化CSS
    アニメ調・コミカル・子供向け大きなタップ領域
    ========================================================================== */
@@ -266,11 +266,6 @@ body {
   align-items: flex-start;
   justify-content: center;
   padding: max(138px, calc(env(safe-area-inset-top) + 132px)) 16px 16px 16px;
-}
-
-.banner-overlay.banner-top {
-  align-items: flex-start;
-  padding-top: max(138px, calc(env(safe-area-inset-top) + 132px));
 }
 
 .banner-box {
@@ -632,15 +627,6 @@ body {
 .icon-btn:active {
   transform: translateY(2px);
   box-shadow: 0 1px 0 #0f172a;
-}
-
-.icon-btn.voice-on {
-  background: #fde047;
-}
-
-.icon-btn.voice-off {
-  background: #cbd5e1;
-  color: #475569;
 }
 
 .icon-btn.fs-active {
@@ -1098,107 +1084,6 @@ body {
   padding: 20px 18px;
   text-align: center;
   box-shadow: 0 16px 40px rgba(15, 23, 42, 0.4);
-}
-
-.title-ribbon {
-  display: inline-block;
-  background: #fde047;
-  color: #0f172a;
-  border: 2.5px solid #0f172a;
-  border-radius: 999px;
-  padding: 4px 14px;
-  font-size: 13px;
-  font-weight: 900;
-  margin-bottom: 8px;
-}
-
-.title-logo {
-  display: flex;
-  flex-direction: column;
-  line-height: 1.05;
-  margin-bottom: 10px;
-}
-
-.logo-top {
-  font-size: clamp(20px, 4.5vw, 28px);
-  font-weight: 900;
-  color: #f97316;
-  text-shadow: 0 2px 0 #0f172a;
-}
-
-.logo-main {
-  font-size: clamp(36px, 8.6vw, 54px);
-  font-weight: 900;
-  color: #2563eb;
-  text-shadow:
-    -2px -2px 0 #ffffff,
-     2px -2px 0 #ffffff,
-    -2px  2px 0 #ffffff,
-     2px  2px 0 #ffffff,
-     0px  5px 0 #0f172a;
-}
-
-.title-desc {
-  font-size: 14px;
-  font-weight: 800;
-  color: #334155;
-  line-height: 1.5;
-  margin-bottom: 12px;
-}
-
-.howto-grid {
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 8px;
-  margin-bottom: 14px;
-}
-
-.howto-item {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  background: #f0f9ff;
-  border: 2px solid #bae6fd;
-  border-radius: 14px;
-  padding: 8px 10px;
-  text-align: left;
-  font-size: 12px;
-  font-weight: 800;
-  line-height: 1.3;
-}
-
-.howto-emoji {
-  font-size: 24px;
-}
-
-.title-options {
-  background: #f8fafc;
-  border: 2px solid #cbd5e1;
-  border-radius: 16px;
-  padding: 10px 12px;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  margin-bottom: 16px;
-}
-
-.option-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  font-size: 14px;
-  font-weight: 900;
-}
-
-.option-row select {
-  font-family: inherit;
-  font-size: 14px;
-  font-weight: 800;
-  padding: 6px 10px;
-  border-radius: 10px;
-  border: 2px solid #0284c7;
-  background: #ffffff;
-  color: #0f172a;
 }
 
 .pill-toggle {

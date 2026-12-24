@@ -220,8 +220,6 @@
       bannerMain.textContent = main;
       bannerSub.textContent = sub || '';
       bannerBox.className = 'banner-box';
-      const isTop = (kind === 'clashTop' || kind === 'saveTop');
-      bannerOverlay.classList.toggle('banner-top', isTop);
       if (kind === 'away') bannerBox.classList.add('away-goal');
       if (kind === 'info' || kind === 'clashTop') bannerBox.classList.add('info-banner');
       if (kind === 'yellow') bannerBox.classList.add('yellow-card');
@@ -741,123 +739,114 @@
     // デバッグ・検証用ハンドル公開
     window.__SOCCER_MATCH__ = { engine, sound: SoccerGame.Sound };
 
-    // 検証用URLパラメータ対応（通常プレイでは指定されないためデフォルト前後半3分動作に影響なし）
-    const params = new URLSearchParams(window.location.search);
-    const halfSecParam = parseFloat(params.get('halfSec'));
-    if (halfSecParam > 0 && halfSecParam <= 600) {
-      SoccerGame.Config.MATCH.halfDurationSec = halfSecParam;
-    }
-    const htSecParam = parseFloat(params.get('htSec'));
-    if (htSecParam > 0 && htSecParam <= 30) {
-      engine.halftimeTotalSec = htSecParam;
-    }
-    const extraSecParam = parseFloat(params.get('extraSec'));
-    if (extraSecParam > 0 && extraSecParam <= 300) {
-      SoccerGame.Config.MATCH.extraHalfDurationSec = extraSecParam;
-    }
-    if (params.get('mode') === 'pk') {
-      beginNewMatch();
-      engine._startPKShootout();
-    } else if (params.get('mode') === 'special') {
-      beginNewMatch();
-      engine.tension.home = 100;
+    /** 検証用URLパラメータの適用（通常プレイ時は何もしない） */
+    function applyDebugUrlParams() {
+      const params = new URLSearchParams(window.location.search);
+      const halfSecParam = parseFloat(params.get('halfSec'));
+      if (halfSecParam > 0 && halfSecParam <= 600) {
+        SoccerGame.Config.MATCH.halfDurationSec = halfSecParam;
+      }
+      const htSecParam = parseFloat(params.get('htSec'));
+      if (htSecParam > 0 && htSecParam <= 30) {
+        engine.halftimeTotalSec = htSecParam;
+      }
+      const extraSecParam = parseFloat(params.get('extraSec'));
+      if (extraSecParam > 0 && extraSecParam <= 300) {
+        SoccerGame.Config.MATCH.extraHalfDurationSec = extraSecParam;
+      }
+
+      const mode = params.get('mode');
+      if (!mode) return;
+
       const shotParam = params.get('shot');
-      if (shotParam && SoccerGame.Config.SPECIAL_SHOT_BY_ID[shotParam]) {
-        engine.forceSpecialShotId = shotParam;
+      const applyShotFlags = () => {
+        if (shotParam && SoccerGame.Config.SPECIAL_SHOT_BY_ID[shotParam]) {
+          engine.forceSpecialShotId = shotParam;
+        }
+        if (params.get('noclash') === '1') {
+          engine.cfg.DEFENSE.specialCatchClashChance = 0;
+        }
+      };
+
+      if (mode === 'pk') {
+        beginNewMatch();
+        engine._startPKShootout();
+      } else if (mode === 'special') {
+        beginNewMatch();
+        engine.tension.home = 100;
+        applyShotFlags();
+        engine.phase = 'playing';
+        engine._emitHUD(true);
+      } else if (mode === 'special_away') {
+        beginNewMatch();
+        engine.tension.away = 100;
+        applyShotFlags();
+        const awaySt = engine.awayPlayers.find(p => p.role === 'ST') || engine.awayPlayers[1];
+        awaySt.x = 0;
+        awaySt.z = 8;
+        awaySt.char.root.position.set(awaySt.x, 0, awaySt.z);
+        engine.ballState.mode = 'carried';
+        engine.ballState.carrier = awaySt;
+        engine.ballState.lastTeam = 'away';
+        engine.ball.setPosition(awaySt.x, engine.ball.radius, awaySt.z + 0.7);
+        engine.phase = 'playing';
+        engine._emitHUD(true);
+        engine._initiateShot(awaySt);
+      } else if (mode === 'special_break' || mode === 'special_save') {
+        beginNewMatch();
+        engine.tension.home = 100;
+        engine.forceSpecialClashMode = mode === 'special_break' ? 'break' : 'save';
+        engine.phase = 'playing';
+        engine._emitHUD(true);
+      } else if (mode === 'freekick') {
+        beginNewMatch();
+        const st = engine.homePlayers.find(p => p.role === 'ST');
+        const fkZ = parseFloat(params.get('fkz'));
+        st.x = 4;
+        st.z = isFinite(fkZ) ? fkZ : -10;
+        engine._setupFreeKick(st);
+      } else if (mode === 'pafoul') {
+        beginNewMatch();
+        const st = engine.homePlayers.find(p => p.role === 'ST');
+        const cb = engine.awayPlayers.find(p => p.role === 'LCB') || engine.awayPlayers[2];
+        st.x = 3.5;
+        st.z = -34.5;
+        cb.x = 3.5;
+        cb.z = -33.2;
+        engine._handleRearSlideFoul(cb, st);
+      } else if (mode === 'matchpk_away') {
+        beginNewMatch();
+        const enemySt = engine.awayPlayers.find(p => p.role === 'ST');
+        const homeCb = engine.homePlayers.find(p => p.role === 'LCB') || engine.homePlayers[2];
+        enemySt.x = -2.5;
+        enemySt.z = 35.0;
+        homeCb.x = -2.5;
+        homeCb.z = 33.8;
+        engine._handleRearSlideFoul(homeCb, enemySt);
+      } else if (mode === 'halftime') {
+        beginNewMatch();
+        const setParam = params.get('set');
+        const forcedSet = setParam !== null ? parseInt(setParam, 10) : null;
+        engine._startHalftimeBreak('secondHalf', isFinite(forcedSet) ? forcedSet : null);
+      } else if (mode === 'yellowcard') {
+        beginNewMatch();
+        engine.phase = 'playing';
+        const st = engine.homePlayers.find(p => p.role === 'ST');
+        const lw = engine.homePlayers.find(p => p.role === 'LW');
+        const rw = engine.homePlayers.find(p => p.role === 'RW');
+        const eSt = engine.awayPlayers.find(p => p.role === 'ST');
+        st.yellowCards = 1;
+        st.yellowBadge.group.visible = true;
+        eSt.yellowCards = 1;
+        eSt.yellowBadge.group.visible = true;
+        engine._setPlayerMood(st, 'shoot', 30);
+        engine._setPlayerMood(lw, 'steal', 30);
+        engine._setPlayerMood(rw, 'happy', 30);
+        engine._setPlayerMood(eSt, 'shock', 30);
       }
-      if (params.get('noclash') === '1') {
-        // 検証用：対決なしでフル軌道＆ネット破壊を確認
-        engine.cfg.DEFENSE.specialCatchClashChance = 0;
-      }
-      engine.phase = 'playing';
-      engine._emitHUD(true);
-    } else if (params.get('mode') === 'special_away') {
-      // 検証用：ライバル側の特定ひっさつ技を即時発動して軌道＆エフェクトを確認
-      beginNewMatch();
-      engine.tension.away = 100;
-      const shotParam = params.get('shot');
-      if (shotParam && SoccerGame.Config.SPECIAL_SHOT_BY_ID[shotParam]) {
-        engine.forceSpecialShotId = shotParam;
-      }
-      if (params.get('noclash') === '1') {
-        engine.cfg.DEFENSE.specialCatchClashChance = 0;
-      }
-      const awaySt = engine.awayPlayers.find(p => p.role === 'ST') || engine.awayPlayers[1];
-      awaySt.x = 0;
-      awaySt.z = 8;
-      awaySt.char.root.position.set(awaySt.x, 0, awaySt.z);
-      engine.ballState.mode = 'carried';
-      engine.ballState.carrier = awaySt;
-      engine.ballState.lastTeam = 'away';
-      engine.ball.setPosition(awaySt.x, engine.ball.radius, awaySt.z + 0.7);
-      engine.phase = 'playing';
-      engine._emitHUD(true);
-      engine._initiateShot(awaySt);
-    } else if (params.get('mode') === 'special_break') {
-      // 検証用：ひっさつシュート → 100%キャッチブルブル対決 → 吹っ飛ばし＆ネット破壊ゴール
-      beginNewMatch();
-      engine.tension.home = 100;
-      engine.forceSpecialClashMode = 'break';
-      engine.phase = 'playing';
-      engine._emitHUD(true);
-    } else if (params.get('mode') === 'special_save') {
-      // 検証用：ひっさつシュート → 100%キャッチブルブル対決 → 奇跡の完全キャッチ
-      beginNewMatch();
-      engine.tension.home = 100;
-      engine.forceSpecialClashMode = 'save';
-      engine.phase = 'playing';
-      engine._emitHUD(true);
-    } else if (params.get('mode') === 'freekick') {
-      beginNewMatch();
-      const st = engine.homePlayers.find(p => p.role === 'ST');
-      const fkZ = parseFloat(params.get('fkz'));
-      st.x = 4;
-      st.z = isFinite(fkZ) ? fkZ : -10;
-      engine._setupFreeKick(st);
-    } else if (params.get('mode') === 'pafoul') {
-      // 検証用：相手ペナルティエリア内ファウル発生 → 自動で試合中PKへ移行
-      beginNewMatch();
-      const st = engine.homePlayers.find(p => p.role === 'ST');
-      const cb = engine.awayPlayers.find(p => p.role === 'LCB') || engine.awayPlayers[2];
-      st.x = 3.5;
-      st.z = -34.5;
-      cb.x = 3.5;
-      cb.z = -33.2;
-      engine._handleRearSlideFoul(cb, st);
-    } else if (params.get('mode') === 'matchpk_away') {
-      // 検証用：自陣ペナルティエリア内ファウル → ライバルの試合中PK（南ゴール）
-      beginNewMatch();
-      const enemySt = engine.awayPlayers.find(p => p.role === 'ST');
-      const homeCb = engine.homePlayers.find(p => p.role === 'LCB') || engine.homePlayers[2];
-      enemySt.x = -2.5;
-      enemySt.z = 35.0;
-      homeCb.x = -2.5;
-      homeCb.z = 33.8;
-      engine._handleRearSlideFoul(homeCb, enemySt);
-    } else if (params.get('mode') === 'halftime') {
-      // 検証用：指定したハーフタイム演出セット（set=0..5、省略時はランダム）を即時表示
-      beginNewMatch();
-      const setParam = params.get('set');
-      const forcedSet = setParam !== null ? parseInt(setParam, 10) : null;
-      engine._startHalftimeBreak('secondHalf', isFinite(forcedSet) ? forcedSet : null);
-    } else if (params.get('mode') === 'yellowcard') {
-      // 検証用：イエローカード所持選手の表裏＆各表情を間近に確認
-      beginNewMatch();
-      engine.phase = 'playing';
-      const st = engine.homePlayers.find(p => p.role === 'ST');
-      const lw = engine.homePlayers.find(p => p.role === 'LW');
-      const rw = engine.homePlayers.find(p => p.role === 'RW');
-      const eSt = engine.awayPlayers.find(p => p.role === 'ST');
-      st.yellowCards = 1;
-      st.yellowBadge.group.visible = true;
-      eSt.yellowCards = 1;
-      eSt.yellowBadge.group.visible = true;
-      engine._setPlayerMood(st, 'shoot', 30);
-      engine._setPlayerMood(lw, 'steal', 30);
-      engine._setPlayerMood(rw, 'happy', 30);
-      engine._setPlayerMood(eSt, 'shock', 30);
     }
 
+    applyDebugUrlParams();
     requestAnimationFrame(loop);
   });
 })(window);
