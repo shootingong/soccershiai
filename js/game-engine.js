@@ -1308,7 +1308,7 @@
       let crossY = 0.85 + Math.random() * (goalH - 1.65);
 
       if (isSpecial) {
-        // ひっさつシュートは敵味方とも10%でGKが受け止めるブルブル対決へ突入！
+        // ひっさつシュートは敵味方とも20%でGKが受け止めるブルブル対決へ突入！
         const clashTriggered = (this.forceSpecialClashMode !== null)
           ? true
           : (Math.random() < this.cfg.DEFENSE.specialCatchClashChance);
@@ -2102,7 +2102,7 @@
         return;
       }
 
-      // ひっさつシュート 10% キーパーキャッチ＆ブルブル焦らし対決フェーズ
+      // ひっさつシュート 20% キーパーキャッチ＆ブルブル焦らし対決フェーズ
       if (this.phase === 'specialClash') {
         this._updateSpecialClash(dt);
         this.renderer.render(this.scene, this.camera);
