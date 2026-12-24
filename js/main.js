@@ -49,6 +49,9 @@
     const btnVoice = document.getElementById('btn-voice');
     const voiceIcon = document.getElementById('voice-icon');
     const voiceText = document.getElementById('voice-text');
+    const btnFullscreen = document.getElementById('btn-fullscreen');
+    const fsIcon = document.getElementById('fs-icon');
+    const fsText = document.getElementById('fs-text');
     const btnPause = document.getElementById('btn-pause');
 
     const cutinOverlay = document.getElementById('cutin-overlay');
@@ -85,6 +88,7 @@
     const selBallType = document.getElementById('sel-ball-type');
     const btnTitleVoice = document.getElementById('btn-title-voice');
     const btnTitleBgm = document.getElementById('btn-title-bgm');
+    const btnTitleFullscreen = document.getElementById('btn-title-fullscreen');
     const btnStartMatch = document.getElementById('btn-start-match');
 
     const pauseScreen = document.getElementById('pause-screen');
@@ -92,6 +96,12 @@
     const btnResume = document.getElementById('btn-resume');
     const btnRestart = document.getElementById('btn-restart');
     const btnToTitle = document.getElementById('btn-to-title');
+
+    const confirmScreen = document.getElementById('confirm-screen');
+    const confirmTitle = document.getElementById('confirm-title');
+    const confirmMsg = document.getElementById('confirm-msg');
+    const btnConfirmYes = document.getElementById('btn-confirm-yes');
+    const btnConfirmNo = document.getElementById('btn-confirm-no');
 
     const resultScreen = document.getElementById('result-screen');
     const resultTrophy = document.getElementById('result-trophy');
@@ -140,6 +150,49 @@
       bgmText.textContent = 'BGM';
       btnTitleBgm.classList.toggle('active', on);
       btnTitleBgm.textContent = on ? 'ON' : 'OFF';
+    }
+
+    function isFullscreenActive() {
+      return Boolean(
+        document.fullscreenElement ||
+        document.webkitFullscreenElement ||
+        document.msFullscreenElement
+      );
+    }
+
+    function syncFullscreenButtons() {
+      const on = isFullscreenActive();
+      if (btnFullscreen) {
+        btnFullscreen.classList.toggle('fs-active', on);
+        if (fsIcon) fsIcon.textContent = on ? '✕' : '⛶';
+        if (fsText) fsText.textContent = on ? 'もどす' : 'ぜんがめん';
+      }
+      if (btnTitleFullscreen) {
+        btnTitleFullscreen.classList.toggle('active', on);
+        btnTitleFullscreen.textContent = on ? 'ON' : 'OFF';
+      }
+    }
+
+    function toggleFullscreen() {
+      SoccerGame.Sound.unlock();
+      try {
+        if (!isFullscreenActive()) {
+          const el = document.documentElement;
+          const req = el.requestFullscreen || el.webkitRequestFullscreen || el.msRequestFullscreen;
+          if (req) {
+            const p = req.call(el);
+            if (p && typeof p.catch === 'function') p.catch(() => {});
+          }
+        } else {
+          const ex = document.exitFullscreen || document.webkitExitFullscreen || document.msExitFullscreen;
+          if (ex) {
+            const p = ex.call(document);
+            if (p && typeof p.catch === 'function') p.catch(() => {});
+          }
+        }
+      } catch (e) {
+        // フルスクリーン非対応ブラウザでは無視
+      }
     }
 
     function showBanner(main, sub, kind, durationSec) {
@@ -411,6 +464,17 @@
     btnBgm.addEventListener('click', toggleBgm);
     btnTitleBgm.addEventListener('click', toggleBgm);
 
+    if (btnFullscreen) btnFullscreen.addEventListener('click', toggleFullscreen);
+    if (btnTitleFullscreen) btnTitleFullscreen.addEventListener('click', toggleFullscreen);
+    document.addEventListener('fullscreenchange', () => {
+      syncFullscreenButtons();
+      engine.resize();
+    });
+    document.addEventListener('webkitfullscreenchange', () => {
+      syncFullscreenButtons();
+      engine.resize();
+    });
+
     // タイトル画面上の最初のタップで自動的にタイトルBGMを解禁再生する
     document.addEventListener('pointerdown', () => {
       SoccerGame.Sound.unlock();
@@ -434,23 +498,47 @@
       engine.startMatch();
     }
 
+    // 一時停止画面からの確認モーダル管理（さいしょからやりなおす／タイトルへもどる）
+    let pendingConfirmAction = null;
+    function openConfirmModal(action) {
+      pendingConfirmAction = action;
+      if (action === 'restart') {
+        confirmTitle.textContent = '🔄 さいしょから やりなおす？';
+        confirmMsg.textContent = 'いまの しあいを やめて、さいしょから はじめるよ！ いいかな？';
+        btnConfirmYes.textContent = 'はい、やりなおす！';
+      } else {
+        confirmTitle.textContent = '🏠 タイトルへ もどる？';
+        confirmMsg.textContent = 'いまの しあいを やめて、タイトルがめんへ もどるよ！ いいかな？';
+        btnConfirmYes.textContent = 'はい、もどる！';
+      }
+      confirmScreen.classList.remove('hidden');
+    }
+
+    function closeConfirmModal() {
+      pendingConfirmAction = null;
+      confirmScreen.classList.add('hidden');
+    }
+
     btnStartMatch.addEventListener('click', beginNewMatch);
     btnRematch.addEventListener('click', beginNewMatch);
-    btnRestart.addEventListener('click', beginNewMatch);
+    btnRestart.addEventListener('click', () => openConfirmModal('restart'));
 
     btnPause.addEventListener('click', () => {
       if (engine.phase === 'title' || engine.phase === 'finished') return;
       engine.setPaused(true);
       pauseStats.textContent = `スコア：キミ ${engine.scores.home} - ${engine.scores.away} ライバル`;
+      closeConfirmModal();
       pauseScreen.classList.remove('hidden');
     });
 
     btnResume.addEventListener('click', () => {
+      closeConfirmModal();
       pauseScreen.classList.add('hidden');
       engine.setPaused(false);
     });
 
     function goTitle() {
+      closeConfirmModal();
       pauseScreen.classList.add('hidden');
       resultScreen.classList.add('hidden');
       halftimeOverlay.classList.add('hidden');
@@ -461,8 +549,19 @@
       engine.returnToTitle();
       titleScreen.classList.remove('hidden');
     }
-    btnToTitle.addEventListener('click', goTitle);
+    btnToTitle.addEventListener('click', () => openConfirmModal('title'));
     btnResultTitle.addEventListener('click', goTitle);
+
+    btnConfirmNo.addEventListener('click', closeConfirmModal);
+    btnConfirmYes.addEventListener('click', () => {
+      const act = pendingConfirmAction;
+      closeConfirmModal();
+      if (act === 'restart') {
+        beginNewMatch();
+      } else if (act === 'title') {
+        goTitle();
+      }
+    });
 
     window.addEventListener('resize', () => engine.resize());
 
@@ -523,6 +622,7 @@
 
     syncVoiceButtons();
     syncBgmButtons();
+    syncFullscreenButtons();
     SoccerGame.Sound.setBgm('title');
 
     /* =====================================================================
@@ -592,6 +692,22 @@
       homeCb.x = -2.5;
       homeCb.z = 33.8;
       engine._handleRearSlideFoul(homeCb, enemySt);
+    } else if (params.get('mode') === 'yellowcard') {
+      // 検証用：イエローカード所持選手の表裏＆各表情を間近に確認
+      beginNewMatch();
+      engine.phase = 'playing';
+      const st = engine.homePlayers.find(p => p.role === 'ST');
+      const lw = engine.homePlayers.find(p => p.role === 'LW');
+      const rw = engine.homePlayers.find(p => p.role === 'RW');
+      const eSt = engine.awayPlayers.find(p => p.role === 'ST');
+      st.yellowCards = 1;
+      st.yellowBadge.group.visible = true;
+      eSt.yellowCards = 1;
+      eSt.yellowBadge.group.visible = true;
+      engine._setPlayerMood(st, 'shoot', 30);
+      engine._setPlayerMood(lw, 'steal', 30);
+      engine._setPlayerMood(rw, 'happy', 30);
+      engine._setPlayerMood(eSt, 'shock', 30);
     }
 
     requestAnimationFrame(loop);

@@ -11,6 +11,7 @@
   const MAX_FRAMES = 105;         // 最大約3.5秒分保持
   const REPLAY_SPEED = 0.44;      // スローモーション倍率（0.44倍速）
   const REPLAY_SPAN_SEC = 2.45;   // 再生する直前の長さ（秒）
+  const EXPR_LIST = ['normal', 'shoot', 'steal', 'shock', 'happy', 'angry'];
 
   class ReplaySystem {
     constructor(playerCount) {
@@ -23,7 +24,9 @@
           ballRx: 0, ballRy: 0,
           specialKind: null,
           // 各選手の [x, z, rotY, bodyY, bodyRx, bodyRz, leftLegX, rightLegX, leftArmZ, rightArmZ]
-          pData: new Float32Array(playerCount * 10)
+          pData: new Float32Array(playerCount * 10),
+          // 各選手の表情コード（EXPR_LIST のインデックス）
+          pExpr: new Uint8Array(playerCount)
         };
       }
       this.head = 0;
@@ -76,6 +79,7 @@
       slot.specialKind = (ballObj.specialPersistent || ballObj.specialTimer > 0) ? ballObj.specialKind : null;
 
       const arr = slot.pData;
+      const exprArr = slot.pExpr;
       for (let i = 0; i < players.length; i++) {
         const ch = players[i].char;
         const base = i * 10;
@@ -89,6 +93,8 @@
         arr[base + 7] = ch.rightLeg.pivot.rotation.x;
         arr[base + 8] = ch.leftArm.rotation.z;
         arr[base + 9] = ch.rightArm.rotation.z;
+        const eIdx = EXPR_LIST.indexOf(players[i].exprMood || 'normal');
+        exprArr[i] = eIdx >= 0 ? eIdx : 0;
       }
 
       this.head = (this.head + 1) % MAX_FRAMES;
@@ -189,9 +195,11 @@
       }
       ballObj.update(dt * REPLAY_SPEED, targetTime, particles);
 
-      // 22選手を補間反映
+      // 22選手を補間反映（表情もフレーム通りに復元！）
       const aA = fA.pData;
       const aB = fB.pData;
+      const exprSrc = alpha < 0.5 ? fA.pExpr : fB.pExpr;
+      const setExpr = SoccerGame.MatchAssets && SoccerGame.MatchAssets.setCharacterExpression;
       for (let i = 0; i < players.length; i++) {
         const ch = players[i].char;
         const base = i * 10;
@@ -215,6 +223,9 @@
         ch.rightArm.rotation.set(0, 0, aA[base + 9] + (aB[base + 9] - aA[base + 9]) * alpha);
         ch.leftArm.scale.set(1, 1, 1);
         ch.rightArm.scale.set(1, 1, 1);
+        if (setExpr && exprSrc) {
+          setExpr(ch, EXPR_LIST[exprSrc[i]] || 'normal');
+        }
         Soccer3D.updateCharacterShadow(ch);
       }
 

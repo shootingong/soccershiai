@@ -611,6 +611,307 @@
     return ch;
   }
 
+  /* =========================================================================
+     キャラクター表情テクスチャキャッシュ＆リアルタイム切り替え
+     mood: 'normal' | 'shoot' | 'steal' | 'shock' | 'happy' | 'angry'
+     ========================================================================= */
+  const FACE_EXPR_CACHE = new Map();
+
+  function makeExpressionFaceTexture(variant = 0, isKeeper = false, mood = 'normal') {
+    const key = `${variant}_${isKeeper ? 1 : 0}_${mood}`;
+    if (FACE_EXPR_CACHE.has(key)) return FACE_EXPR_CACHE.get(key);
+
+    const c = document.createElement('canvas');
+    c.width = 256;
+    c.height = 128;
+    const ctx = c.getContext('2d');
+    ctx.scale(0.5, 0.5);
+
+    // ベース肌グラデーション（soccer3d-kit の makeFaceTexture と完全一致）
+    const sg = ctx.createLinearGradient(0, 0, 0, 256);
+    sg.addColorStop(0, '#ffeed9');
+    sg.addColorStop(0.75, '#ffd4a8');
+    sg.addColorStop(1, '#f4b57e');
+    ctx.fillStyle = sg;
+    ctx.fillRect(0, 0, 512, 256);
+
+    const cx = 256;
+    const eyeGlows = ['#38bdf8', '#4ade80', '#fb923c', '#f472b6'];
+    const eyeColor = isKeeper ? '#fb923c' : eyeGlows[Math.abs(variant) % eyeGlows.length];
+    const outline = '#2b1d1a';
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+
+    // 共通の大きなアニメ瞳を描くヘルパー
+    const drawNormalEye = (ex, ey, intense = false) => {
+      ctx.fillStyle = '#1e1b4b';
+      ctx.beginPath();
+      ctx.ellipse(ex, ey, intense ? 19 : 18, intense ? 20 : 22, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = eyeColor;
+      ctx.beginPath();
+      ctx.ellipse(ex, ey + 8, 12, 9, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#0f172a';
+      ctx.beginPath();
+      ctx.arc(ex, ey + 1, intense ? 7.5 : 8.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(ex - 7, ey - 8, intense ? 8 : 7, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(ex + 7, ey + 8, 3.8, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = outline;
+      ctx.lineWidth = 6.5;
+      ctx.beginPath();
+      ctx.arc(ex, ey + 3, 21, 1.12 * Math.PI, 1.88 * Math.PI);
+      ctx.stroke();
+    };
+
+    // 水色の冷や汗しずくを描くヘルパー
+    const drawSweatDrop = (sx, sy) => {
+      ctx.fillStyle = '#38bdf8';
+      ctx.strokeStyle = '#0284c7';
+      ctx.lineWidth = 3.5;
+      ctx.beginPath();
+      ctx.moveTo(sx, sy - 16);
+      ctx.quadraticCurveTo(sx + 13, sy + 2, sx, sy + 14);
+      ctx.quadraticCurveTo(sx - 13, sy + 2, sx, sy - 16);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(sx - 3, sy + 1, 3, 0, Math.PI * 2);
+      ctx.fill();
+    };
+
+    // ほっぺを描くヘルパー
+    const drawCheeks = (alpha = 0.55) => {
+      [-64, 64].forEach(dx => {
+        ctx.fillStyle = `rgba(251, 113, 133, ${alpha})`;
+        ctx.beginPath();
+        ctx.ellipse(cx + dx, 160, 17, 10, 0, 0, Math.PI * 2);
+        ctx.fill();
+      });
+    };
+
+    if (mood === 'shoot') {
+      // 気合い・シュート・ダッシュ・PK：キリッとつり上がった眉＆歯を食いしばる叫び口！
+      ctx.strokeStyle = outline;
+      ctx.lineWidth = 8.5;
+      ctx.beginPath(); ctx.moveTo(cx - 60, 96); ctx.lineTo(cx - 18, 114); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(cx + 60, 96); ctx.lineTo(cx + 18, 114); ctx.stroke();
+
+      drawNormalEye(cx - 38, 136, true);
+      drawNormalEye(cx + 38, 136, true);
+      drawCheeks(0.62);
+
+      // 気合いの大きな叫び口（上下の白い歯がくっきり！）
+      ctx.fillStyle = '#be123c';
+      ctx.strokeStyle = outline;
+      ctx.lineWidth = 6;
+      ctx.beginPath();
+      ctx.moveTo(cx - 30, 166);
+      ctx.quadraticCurveTo(cx, 158, cx + 30, 166);
+      ctx.quadraticCurveTo(cx + 34, 198, cx, 198);
+      ctx.quadraticCurveTo(cx - 34, 198, cx - 30, 166);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(cx - 24, 165, 48, 9);
+      ctx.fillRect(cx - 20, 188, 40, 7);
+    } else if (mood === 'steal') {
+      // ボール奪取・ナイスセーブ：ドヤウインク＆自信たっぷりのニカッ笑顔！
+      ctx.strokeStyle = outline;
+      ctx.lineWidth = 7.5;
+      ctx.beginPath(); ctx.moveTo(cx - 58, 100); ctx.quadraticCurveTo(cx - 38, 86, cx - 20, 100); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(cx + 20, 102); ctx.quadraticCurveTo(cx + 40, 92, cx + 58, 104); ctx.stroke();
+
+      // 左目：元気なアーチウインク（＾）
+      ctx.strokeStyle = outline;
+      ctx.lineWidth = 8.5;
+      ctx.beginPath();
+      ctx.moveTo(cx - 56, 142);
+      ctx.quadraticCurveTo(cx - 38, 114, cx - 20, 142);
+      ctx.stroke();
+      // 右目：キラッと大きな瞳
+      drawNormalEye(cx + 38, 136, true);
+      drawCheeks(0.65);
+
+      // 得意げスマイル（ニカッと白い歯）
+      ctx.fillStyle = '#ffffff';
+      ctx.strokeStyle = outline;
+      ctx.lineWidth = 6;
+      ctx.beginPath();
+      ctx.moveTo(cx - 32, 165);
+      ctx.quadraticCurveTo(cx, 174, cx + 32, 161);
+      ctx.quadraticCurveTo(cx + 26, 194, cx, 194);
+      ctx.quadraticCurveTo(cx - 26, 194, cx - 32, 165);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    } else if (mood === 'shock') {
+      // 奪われた・転倒・吹っ飛び・失点：＞＜のコミカルショック目＋冷や汗＋あわわ口！
+      ctx.strokeStyle = outline;
+      ctx.lineWidth = 7.5;
+      // ハの字困り眉
+      ctx.beginPath(); ctx.moveTo(cx - 58, 114); ctx.lineTo(cx - 22, 98); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(cx + 58, 114); ctx.lineTo(cx + 22, 98); ctx.stroke();
+
+      // 左目：＞、右目：＜
+      ctx.lineWidth = 9;
+      ctx.beginPath();
+      ctx.moveTo(cx - 54, 120);
+      ctx.lineTo(cx - 24, 136);
+      ctx.lineTo(cx - 54, 152);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(cx + 54, 120);
+      ctx.lineTo(cx + 24, 136);
+      ctx.lineTo(cx + 54, 152);
+      ctx.stroke();
+
+      drawSweatDrop(cx + 72, 108);
+      drawCheeks(0.35);
+
+      // あわわの縦長ショック口
+      ctx.fillStyle = '#9f1239';
+      ctx.strokeStyle = outline;
+      ctx.lineWidth = 6;
+      ctx.beginPath();
+      ctx.ellipse(cx, 182, 22, 17, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#fb7185';
+      ctx.beginPath();
+      ctx.ellipse(cx, 191, 12, 6, 0, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (mood === 'happy') {
+      // ゴール・勝利：満面の⌒⌒スマイル＋ピンクほっぺ＋キラキラ星！
+      ctx.strokeStyle = outline;
+      ctx.lineWidth = 7;
+      ctx.beginPath(); ctx.moveTo(cx - 58, 98); ctx.quadraticCurveTo(cx - 38, 84, cx - 20, 98); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(cx + 20, 98); ctx.quadraticCurveTo(cx + 38, 84, cx + 58, 98); ctx.stroke();
+
+      // 両目とも大きく弧を描くニッコリ笑顔目
+      ctx.lineWidth = 9;
+      [-38, 38].forEach(dx => {
+        ctx.beginPath();
+        ctx.moveTo(cx + dx - 18, 144);
+        ctx.quadraticCurveTo(cx + dx, 114, cx + dx + 18, 144);
+        ctx.stroke();
+      });
+
+      drawCheeks(0.78);
+      // 目の横にキラッと光る星アクセント
+      ctx.fillStyle = '#facc15';
+      [-74, 74].forEach(dx => {
+        const sx = cx + dx, sy = 122;
+        ctx.beginPath();
+        ctx.moveTo(sx, sy - 11); ctx.lineTo(sx + 4, sy - 4); ctx.lineTo(sx + 11, sy);
+        ctx.lineTo(sx + 4, sy + 4); ctx.lineTo(sx, sy + 11); ctx.lineTo(sx - 4, sy + 4);
+        ctx.lineTo(sx - 11, sy); ctx.lineTo(sx - 4, sy - 4);
+        ctx.closePath();
+        ctx.fill();
+      });
+
+      // 大喜びの笑顔口
+      ctx.fillStyle = '#be123c';
+      ctx.strokeStyle = outline;
+      ctx.lineWidth = 5.5;
+      ctx.beginPath();
+      ctx.moveTo(cx - 32, 162);
+      ctx.quadraticCurveTo(cx, 168, cx + 32, 162);
+      ctx.quadraticCurveTo(cx + 28, 200, cx, 200);
+      ctx.quadraticCurveTo(cx - 28, 200, cx - 32, 162);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(cx - 25, 164, 50, 8);
+      ctx.fillStyle = '#fb7185';
+      ctx.beginPath();
+      ctx.ellipse(cx, 190, 16, 8, 0, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (mood === 'angry') {
+      // ファウル・イエローカード提示：ムッとした眉＋焦り白目＋冷や汗＋ギュッ口！
+      ctx.strokeStyle = outline;
+      ctx.lineWidth = 8.5;
+      ctx.beginPath(); ctx.moveTo(cx - 58, 98); ctx.lineTo(cx - 18, 114); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(cx + 58, 98); ctx.lineTo(cx + 18, 114); ctx.stroke();
+
+      [-38, 38].forEach(dx => {
+        const ex = cx + dx, ey = 138;
+        ctx.fillStyle = '#ffffff';
+        ctx.strokeStyle = outline;
+        ctx.lineWidth = 5.5;
+        ctx.beginPath();
+        ctx.ellipse(ex, ey, 17, 15, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#0f172a';
+        ctx.beginPath();
+        ctx.arc(ex, ey + 1, 7.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(ex - 3, ey - 2, 2.5, 0, Math.PI * 2);
+        ctx.fill();
+      });
+
+      drawSweatDrop(cx + 72, 108);
+      drawCheeks(0.45);
+
+      // ギュッと食いしばった波線口
+      ctx.strokeStyle = outline;
+      ctx.lineWidth = 7;
+      ctx.beginPath();
+      ctx.moveTo(cx - 26, 178);
+      ctx.quadraticCurveTo(cx - 12, 168, cx, 178);
+      ctx.quadraticCurveTo(cx + 12, 188, cx + 26, 176);
+      ctx.stroke();
+    } else {
+      // normal（念のためのフォールバック通常顔）
+      ctx.strokeStyle = outline;
+      ctx.lineWidth = 7;
+      ctx.beginPath(); ctx.moveTo(cx - 58, 104); ctx.quadraticCurveTo(cx - 40, 94, cx - 22, 103); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(cx + 22, 103); ctx.quadraticCurveTo(cx + 40, 94, cx + 58, 104); ctx.stroke();
+      drawNormalEye(cx - 38, 136, false);
+      drawNormalEye(cx + 38, 136, false);
+      drawCheeks(0.55);
+      ctx.strokeStyle = outline;
+      ctx.lineWidth = 6;
+      ctx.beginPath(); ctx.moveTo(cx - 22, 170); ctx.quadraticCurveTo(cx, 188, cx + 22, 170); ctx.stroke();
+    }
+
+    const tex = applySRGB(new THREE.CanvasTexture(c));
+    FACE_EXPR_CACHE.set(key, tex);
+    return tex;
+  }
+
+  /** キャラクターの顔テクスチャをシーン別表情へ即時切り替え（GCゼロ・キャッシュ共有） */
+  function setCharacterExpression(ch, mood = 'normal') {
+    if (!ch || !ch.headGroup) return;
+    if (!ch._faceMat) {
+      const headMesh = ch.headGroup.children.find(obj => obj.isMesh && obj.material && obj.material.map);
+      if (!headMesh) return;
+      ch._faceMat = headMesh.material;
+      ch._normalFaceTex = headMesh.material.map;
+      ch._currentMood = 'normal';
+    }
+    const targetMood = mood || 'normal';
+    if (ch._currentMood === targetMood) return;
+    ch._currentMood = targetMood;
+    ch._faceMat.map = (targetMood === 'normal' && ch._normalFaceTex)
+      ? ch._normalFaceTex
+      : makeExpressionFaceTexture(ch.variant || 0, Boolean(ch.isKeeper), targetMood);
+    ch._faceMat.needsUpdate = true;
+  }
+
   /**
    * 試合用の拡張キャラクターポーズ更新
    * soccer3d-kit 標準のアクションに加え、slide / tumble / celebrate / gkCatch / gkThrow に対応
@@ -811,22 +1112,43 @@
     };
   }
 
-  /** イエローカード1枚所持の選手へ表示する3Dカードバッジ */
+  /** イエローカード用テクスチャキャッシュ（表裏どちらから見ても鮮やかな黒フチ付き黄色） */
+  let sharedYellowCardFaceTex = null;
+  function getYellowCardFaceTexture() {
+    if (sharedYellowCardFaceTex) return sharedYellowCardFaceTex;
+    const c = document.createElement('canvas');
+    c.width = 96;
+    c.height = 128;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#0f172a';
+    ctx.fillRect(0, 0, 96, 128);
+    const g = ctx.createLinearGradient(0, 0, 96, 128);
+    g.addColorStop(0, '#fef08a');
+    g.addColorStop(0.5, '#fde047');
+    g.addColorStop(1, '#facc15');
+    ctx.fillStyle = g;
+    ctx.fillRect(9, 9, 78, 110);
+    // 左上にさりげないツヤ
+    ctx.fillStyle = 'rgba(255,255,255,0.45)';
+    ctx.fillRect(14, 14, 14, 46);
+    sharedYellowCardFaceTex = applySRGB(new THREE.CanvasTexture(c));
+    return sharedYellowCardFaceTex;
+  }
+
+  /** イエローカード1枚所持の選手へ表示する3Dカードバッジ（表裏・側面すべて黄色！） */
   function createYellowCardBadge() {
     const group = new THREE.Group();
     group.position.set(0.75, 2.55, 0);
     group.visible = false;
 
-    const border = new THREE.Mesh(
-      new THREE.PlaneGeometry(0.42, 0.56),
-      new THREE.MeshBasicMaterial({ color: '#0f172a', side: THREE.DoubleSide })
+    const faceMat = new THREE.MeshBasicMaterial({ map: getYellowCardFaceTexture() });
+    const edgeMat = new THREE.MeshBasicMaterial({ color: '#facc15' });
+    // BoxGeometry の6面マテリアル：[+X, -X, +Y, -Y, +Z(表), -Z(裏)] → 表裏どちらも黄色カード面！
+    const cardMesh = new THREE.Mesh(
+      new THREE.BoxGeometry(0.42, 0.56, 0.05),
+      [edgeMat, edgeMat, edgeMat, edgeMat, faceMat, faceMat]
     );
-    const card = new THREE.Mesh(
-      new THREE.PlaneGeometry(0.34, 0.48),
-      new THREE.MeshBasicMaterial({ color: '#fde047', side: THREE.DoubleSide })
-    );
-    card.position.z = 0.01;
-    group.add(border, card);
+    group.add(cardMesh);
 
     return {
       group,
@@ -1282,6 +1604,7 @@
   SoccerGame.MatchAssets = {
     createMatchStadium,
     applyAwayKeeperLook,
+    setCharacterExpression,
     updateMatchCharacter,
     createPlayerRing,
     createOverheadMarker,

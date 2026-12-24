@@ -103,6 +103,10 @@
               <span id="voice-icon">🔊</span>
               <span id="voice-text">じっきょうON</span>
             </button>
+            <button id="btn-fullscreen" class="icon-btn" type="button" aria-label="全画面表示の切り替え">
+              <span id="fs-icon">⛶</span>
+              <span id="fs-text">ぜんがめん</span>
+            </button>
             <button id="btn-pause" class="icon-btn" type="button" aria-label="一時停止">⏸</button>
           </div>
         </div>
@@ -249,6 +253,10 @@
             <span>🎵 BGM</span>
             <button id="btn-title-bgm" class="pill-toggle active" type="button">ON</button>
           </div>
+          <div class="option-row">
+            <span>📺 ぜんがめん</span>
+            <button id="btn-title-fullscreen" class="pill-toggle" type="button">OFF</button>
+          </div>
         </div>
 
         <button id="btn-start-match" class="primary-cta" type="button">
@@ -257,15 +265,27 @@
       </div>
     </section>
 
-    <!-- 一時停止モーダル -->
+    <!-- 一時停止モーダル（ひらがな中心で子供にも読みやすく） -->
     <section id="pause-screen" class="modal-screen hidden">
       <div class="modal-card">
         <h2 class="modal-title">⏸ いちじていし</h2>
         <div class="pause-stats" id="pause-stats">スコア：0 - 0</div>
         <div class="modal-actions">
           <button id="btn-resume" class="primary-cta" type="button">▶ しあいをつづける</button>
-          <button id="btn-restart" class="secondary-cta" type="button">🔄 さいしょからやり直す</button>
+          <button id="btn-restart" class="secondary-cta" type="button">🔄 さいしょからやりなおす</button>
           <button id="btn-to-title" class="ghost-cta" type="button">🏠 タイトルへもどる</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 確認モーダル（さいしょからやりなおす／タイトルへもどる の誤タップ防止） -->
+    <section id="confirm-screen" class="modal-screen confirm-modal hidden">
+      <div class="modal-card confirm-card">
+        <h2 id="confirm-title" class="modal-title">かくにん</h2>
+        <p id="confirm-msg" class="confirm-msg">ほんとうに いいかな？</p>
+        <div class="modal-actions">
+          <button id="btn-confirm-yes" class="danger-cta" type="button">はい</button>
+          <button id="btn-confirm-no" class="ghost-cta" type="button">やめる（もどる）</button>
         </div>
       </div>
     </section>

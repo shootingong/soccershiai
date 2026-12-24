@@ -283,11 +283,13 @@
             chaseCarrier: false,
             chaseTimer: 0,
             dustTimer: 0,
-            // ダッシュ＆カード状態
+            // ダッシュ＆カード＆表情状態
             stamina: 1.0,
             isDashing: false,
             yellowCards: 0,
             sentOff: false,
+            exprMood: 'normal',
+            exprTimer: 0,
             targetX: isHome ? slot.x : -slot.x,
             targetZ: isHome ? slot.z : -slot.z
           };
@@ -349,6 +351,9 @@
         p.sentOff = false;
         p.stamina = 1.0;
         p.isDashing = false;
+        p.exprMood = 'normal';
+        p.exprTimer = 0;
+        SoccerGame.MatchAssets.setCharacterExpression(p.char, 'normal');
         p.char.root.visible = true;
         p.dashGauge.group.visible = false;
         p.yellowBadge.group.visible = false;
@@ -395,6 +400,40 @@
       if (this.moveMarker) this.moveMarker.hide();
     }
 
+    /** 選手の表情を一時的に切り替え（duration秒後に自動で通常顔へ戻す） */
+    _setPlayerMood(player, mood, duration = 1.5) {
+      if (!player || player.sentOff) return;
+      player.exprMood = mood || 'normal';
+      player.exprTimer = mood === 'normal' ? 0 : Math.max(0.2, duration);
+      SoccerGame.MatchAssets.setCharacterExpression(player.char, player.exprMood);
+    }
+
+    /** 全選手の表情タイマーを更新し、終了したら通常顔へ戻す */
+    _updatePlayerExpressions(dt) {
+      for (let i = 0; i < this.players.length; i++) {
+        const p = this.players[i];
+        if (p.sentOff) continue;
+        if (p.isDashing) {
+          if (p.exprMood !== 'shoot') {
+            p.exprMood = 'shoot';
+            SoccerGame.MatchAssets.setCharacterExpression(p.char, 'shoot');
+          }
+          continue;
+        }
+        if (p.exprTimer > 0) {
+          p.exprTimer -= dt;
+          if (p.exprTimer <= 0) {
+            p.exprTimer = 0;
+            p.exprMood = 'normal';
+            SoccerGame.MatchAssets.setCharacterExpression(p.char, 'normal');
+          }
+        } else if (p.exprMood !== 'normal' && this.phase === 'playing') {
+          p.exprMood = 'normal';
+          SoccerGame.MatchAssets.setCharacterExpression(p.char, 'normal');
+        }
+      }
+    }
+
     /** 試合中の歓声を鳴らし、観客ウェーブ＆応援ポップを発生させる */
     _triggerCrowdCheer(withPop = true) {
       this.sound.sfx('cheer');
@@ -437,6 +476,9 @@
         p.chaseTimer = 0;
         p.isDashing = false;
         p.dashGauge.group.visible = false;
+        p.exprMood = 'normal';
+        p.exprTimer = 0;
+        SoccerGame.MatchAssets.setCharacterExpression(p.char, 'normal');
 
         if (p.sentOff) {
           p.char.root.visible = false;
@@ -875,10 +917,11 @@
       const dist = dist2D(fromP.x, fromP.z, toP.x, toP.z);
       const dur = clamp(dist / this.cfg.SPEED.passSpeed, 0.24, 1.35);
 
-      // キックの向き合わせ＆モーション
+      // キックの向き合わせ＆モーション＆気合い表情
       fromP.rotY = Math.atan2(toP.x - fromP.x, toP.z - fromP.z);
       fromP.char.root.rotation.y = fromP.rotY;
       fromP.char.playAction('kick', { loop: false, dur: 0.45 });
+      this._setPlayerMood(fromP, 'shoot', 0.65);
 
       const bs = this.ballState;
       bs.mode = 'pass';
@@ -931,6 +974,7 @@
       fromP.rotY = Math.atan2(targetX - fromP.x, targetZ - fromP.z);
       fromP.char.root.rotation.y = fromP.rotY;
       fromP.char.playAction('kick', { loop: false, dur: 0.5 });
+      this._setPlayerMood(fromP, 'shoot', 0.75);
 
       const bs = this.ballState;
       bs.mode = 'lobPass';
@@ -985,12 +1029,20 @@
       kicker.char.root.rotation.set(0, kicker.rotY, 0);
       kicker.char.playAction('idle', { loop: true });
 
-      // 相手チーム：フリーキックの壁（ゴール方向へ9m離した位置に2〜3人）＋全員最低9m離す
-      const opps = (team === 'home' ? this.awayPlayers : this.homePlayers)
-        .filter(p => !p.sentOff && !p.isGK)
+      // 相手チーム：フリーキックの壁（2〜3人）＋最終守備ライン（最大4人）でサッカーらしいオフサイドラインを形成
+      const fwdSign = team === 'home' ? -1 : 1; // 攻撃方向（ホーム:-Z、アウェイ:+Z）
+      const distToGoalLine = Math.max(5.0, (targetGoalZ - spotZ) * fwdSign);
+      const wallDist = Math.min(9.0, Math.max(5.5, gLen - 3.5));
+      const oppAll = (team === 'home' ? this.awayPlayers : this.homePlayers).filter(p => !p.sentOff);
+      const opps = oppAll
+        .filter(p => !p.isGK)
         .sort((a, b) => dist2D(a.x, a.z, spotX, spotZ) - dist2D(b.x, b.z, spotX, spotZ));
 
-      const wallDist = Math.min(9.0, Math.max(5.5, gLen - 3.5));
+      // 壁のさらに奥に4バック風の最終守備ラインを配置（ゴール前6.5mより手前・ボールから最大18.5m先）
+      const defLineFwd = Math.min(18.5, Math.max(wallDist + 2.5, distToGoalLine - 8.0));
+      const defLineZ = clamp(spotZ + fwdSign * defLineFwd, -this.PITCH.halfL + 6.5, this.PITCH.halfL - 6.5);
+      const defLineXs = [-11.5, -4.0, 4.0, 11.5];
+
       const wallCount = Math.min(3, opps.length);
       opps.forEach((op, idx) => {
         op.stunTimer = 0;
@@ -1000,6 +1052,13 @@
           const lateral = (idx - (wallCount - 1) / 2) * 1.55;
           op.x = clamp(spotX + ux * wallDist + px * lateral, -this.PITCH.halfW + 1.8, this.PITCH.halfW - 1.8);
           op.z = clamp(spotZ + uz * wallDist + pz * lateral, -this.PITCH.halfL + 3.0, this.PITCH.halfL - 3.0);
+        } else if (idx < wallCount + 4) {
+          const dIdx = idx - wallCount;
+          op.x = clamp(defLineXs[dIdx] + spotX * 0.18, -this.PITCH.halfW + 2.2, this.PITCH.halfW - 2.2);
+          op.z = defLineZ;
+          if (dist2D(op.x, op.z, spotX, spotZ) < 9.2) {
+            op.z = clamp(spotZ + fwdSign * 9.5, -this.PITCH.halfL + 5.5, this.PITCH.halfL - 5.5);
+          }
         } else {
           const d = dist2D(op.x, op.z, spotX, spotZ);
           if (d < 9.5) {
@@ -1014,10 +1073,24 @@
         op.char.playAction('idle', { loop: true });
       });
 
-      // 味方選手：前方のパスしやすいオープンポジションへ積極的に配置！（FW・MFから順に前方スロットへ割り当て）
-      const fwdSign = team === 'home' ? -1 : 1; // 攻撃方向（ホーム:-Z、アウェイ:+Z）
-      const distToGoalLine = Math.max(5.0, (targetGoalZ - spotZ) * fwdSign);
-      const maxFwd = Math.max(4.5, distToGoalLine - 4.5);
+      // 【厳密なオフサイド防止ライン計算】
+      // 相手チーム全員（GK含む未退場）をゴールに近い順に並べ、後ろから2番目の選手（通常は最後方DF）を基準にする
+      const oppsByGoalDist = oppAll
+        .slice()
+        .sort((a, b) => ((targetGoalZ - a.z) * fwdSign) - ((targetGoalZ - b.z) * fwdSign));
+      const secondLastOppZ = oppsByGoalDist.length >= 2
+        ? oppsByGoalDist[1].z
+        : (oppsByGoalDist.length === 1 ? oppsByGoalDist[0].z : spotZ);
+
+      // 自陣側(0)・ボール位置(spotZ)・後ろから2番目の相手選手(secondLastOppZ) のうち最もゴール寄りがオンサイド境界
+      const offsideBoundaryZ = team === 'home'
+        ? Math.min(0, spotZ, secondLastOppZ)
+        : Math.max(0, spotZ, secondLastOppZ);
+      // 見た目にも明確にオフサイドでないと分かるよう、境界からさらに1.2m手前を味方の最前線上限にする
+      const safeOnsideLimitZ = offsideBoundaryZ - fwdSign * 1.2;
+      const maxOnsideFwd = Math.max(0, (safeOnsideLimitZ - spotZ) * fwdSign);
+      const maxFwd = Math.min(Math.max(3.5, distToGoalLine - 5.0), maxOnsideFwd);
+
       // サイドライン際でFKになったときはピッチ中央側へ広げて重なりを防ぐ
       const lateralShift = clamp(-spotX * 0.36, -7.5, 7.5);
 
@@ -1030,14 +1103,14 @@
         .filter(p => !p.sentOff && !p.isGK && p !== kicker)
         .sort((a, b) => roleRank(a.role) - roleRank(b.role));
 
-      // 前方6人（近距離左右・奥のゴール前左右・ワイド左右）＋後方サポート3人
+      // 前方6人（すべてオンサイド範囲内に収まるよう maxFwd でスケーリング）＋後方サポート3人
       const slotDefs = [
-        { dx: -8.5, fwd: Math.min(10.5, maxFwd * 0.62) },
-        { dx:  8.5, fwd: Math.min(10.5, maxFwd * 0.62) },
-        { dx: -4.2, fwd: Math.min(17.5, maxFwd) },
-        { dx:  4.6, fwd: Math.min(17.0, maxFwd) },
-        { dx: -15.5, fwd: Math.min(7.5, maxFwd * 0.45) },
-        { dx:  15.5, fwd: Math.min(7.5, maxFwd * 0.45) },
+        { dx: -8.5, fwd: Math.min(10.0, maxFwd * 0.65) },
+        { dx:  8.5, fwd: Math.min(10.0, maxFwd * 0.65) },
+        { dx: -4.4, fwd: Math.min(16.5, maxFwd * 0.96) },
+        { dx:  4.6, fwd: Math.min(16.0, maxFwd * 0.94) },
+        { dx: -15.5, fwd: Math.min(7.5, maxFwd * 0.48) },
+        { dx:  15.5, fwd: Math.min(7.5, maxFwd * 0.48) },
         { dx: -10.0, fwd: -6.0 },
         { dx:  10.0, fwd: -6.0 },
         { dx:   0.0, fwd: -12.0 }
@@ -1049,7 +1122,14 @@
         m.chaseCarrier = false;
         const slot = slotDefs[idx % slotDefs.length];
         let mx = clamp(spotX + lateralShift + slot.dx, -this.PITCH.halfW + 2.4, this.PITCH.halfW - 2.4);
-        let mz = clamp(spotZ + fwdSign * slot.fwd, -this.PITCH.halfL + 4.2, this.PITCH.halfL - 4.2);
+        let mz = clamp(spotZ + fwdSign * slot.fwd, -this.PITCH.halfL + 4.5, this.PITCH.halfL - 4.5);
+
+        // オフサイド絶対防止クランプ（必ず後ろから2番目の相手選手＆安全マージンより手前に配置）
+        if (team === 'home') {
+          mz = Math.max(mz, safeOnsideLimitZ);
+        } else {
+          mz = Math.min(mz, safeOnsideLimitZ);
+        }
 
         // 相手の壁や守備選手と重なりすぎないよう横へ少しずらしてパスコースを確保
         for (const op of opps) {
@@ -1070,6 +1150,8 @@
         m.char.root.rotation.set(0, m.rotY, 0);
         m.char.playAction('idle', { loop: true });
       });
+
+      this._setPlayerMood(kicker, 'shoot', 1.8);
 
       this.ball.setPosition(spotX, this.ball.radius, spotZ);
       this.ballState.mode = 'carried';
@@ -1125,6 +1207,7 @@
       defender.slideChecked = false;
       defender.chaseCarrier = false;
       defender.char.playAction('slide', { loop: false, dur: this.cfg.SPEED.slideDuration + 0.08 });
+      this._setPlayerMood(defender, 'shoot', 1.0);
 
       this.sound.sfx('slide');
       this.dustPool.spawn(defender.x, 0, defender.z, 6);
@@ -1155,6 +1238,7 @@
         this.phase = 'cutin';
         this.phaseTimer = 0.95;
         shooter.char.playAction('kick', { loop: false, dur: 0.95 });
+        this._setPlayerMood(shooter, 'shoot', 2.8);
         this.ball.setSpecialAura('shoot', 2.6);
         this.particles.spawnBurst(shooter.x, 1.4, shooter.z, 30);
 
@@ -1166,7 +1250,10 @@
         return;
       }
 
-      // 通常シュート：打ったチームのテンションを大きく上昇
+      // 通常シュート：打ったチームのテンションを大きく上昇＆キッカーと相手GKが気合い顔に！
+      this._setPlayerMood(shooter, 'shoot', 1.4);
+      const enemyGK = team === 'home' ? this.awayPlayers[0] : this.homePlayers[0];
+      this._setPlayerMood(enemyGK, 'shoot', 1.3);
       this._addTension(team, this.cfg.TENSION.onNormalShot);
       this._launchShotBall(shooter, team, targetGoalZ, false);
     }
@@ -1363,6 +1450,10 @@
       this.ball.setPosition(handX, 1.3, handZ);
 
       gk.char.playAction('gkCatch', { loop: false, dur: 0.6 });
+      this._setPlayerMood(gk, 'steal', 1.8);
+      if (bs.fromPlayer && bs.fromPlayer.team !== gk.team) {
+        this._setPlayerMood(bs.fromPlayer, 'shock', 1.6);
+      }
       this.particles.spawnBurst(handX, 1.6, handZ, 22);
       this.sound.sfx('catch');
 
@@ -1468,10 +1559,17 @@
       this.phase = 'goalPerf';
       this.phaseTimer = 2.25;
 
-      // 得点者と味方が喜びダンス！
+      // 得点チームは全員キラキラ大喜び表情＆喜びダンス、失点チームはガーン表情！
       const teamList = team === 'home' ? this.homePlayers : this.awayPlayers;
+      const loseList = team === 'home' ? this.awayPlayers : this.homePlayers;
       teamList.forEach(p => {
-        if (!p.sentOff && !p.isGK) p.char.playAction('celebrate', { loop: true });
+        if (!p.sentOff) {
+          this._setPlayerMood(p, 'happy', 3.4);
+          if (!p.isGK) p.char.playAction('celebrate', { loop: true });
+        }
+      });
+      loseList.forEach(p => {
+        if (!p.sentOff) this._setPlayerMood(p, 'shock', 2.6);
       });
 
       if (this.cb.onBanner) {
@@ -1722,6 +1820,8 @@
       const halfGW = this.PITCH.goalWidth / 2;
       const kicker = this.pk.kicker;
       kicker.char.playAction('kick', { loop: false, dur: 0.55 });
+      this._setPlayerMood(kicker, 'shoot', 1.5);
+      this._setPlayerMood(this.pk.keeper, 'shoot', 1.5);
       this.sound.sfx('kick');
       this.goalTapGuide.group.visible = false;
 
@@ -1810,6 +1910,8 @@
         // セーブ時は1秒間キャッチ姿勢を見せたあと、GKスローから試合続行！
         const keeper = this.pk.keeper;
         this.stats.saves[keeper.team]++;
+        this._setPlayerMood(keeper, 'steal', 2.0);
+        this._setPlayerMood(this.pk.kicker, 'shock', 2.0);
         keeper.char.snapKeeperDivePeak();
         const saveX = bs.pkAimX;
         const saveY = bs.pkAimY;
@@ -1833,11 +1935,15 @@
         this.particles.spawnBurst(bs.endPos.x, bs.endPos.y, goalZ, 28);
         this.sound.sfx('goal');
         this.pk.kicker.char.playAction('celebrate', { loop: true });
+        this._setPlayerMood(this.pk.kicker, 'happy', 2.2);
+        this._setPlayerMood(this.pk.keeper, 'shock', 2.2);
         this.sound.say(turn === 'home' ? 'pkGoalHome' : 'pkGoalAway', { priority: 3 });
         this._spawnComicPop('GOAL!!', 0, 2.4, goalZ + inSign * 2, turn === 'home' ? 'special' : 'danger');
       } else {
         // セーブ瞬間：GKの伸ばした両手グローブの位置へボールをピタッと吸着（ゴール内には絶対に残さない！）
         const keeper = this.pk.keeper;
+        this._setPlayerMood(keeper, 'steal', 2.0);
+        this._setPlayerMood(this.pk.kicker, 'shock', 2.0);
         keeper.char.snapKeeperDivePeak();
         const saveX = bs.pkAimX;
         const saveY = bs.pkAimY;
@@ -1901,6 +2007,11 @@
       if (this.paused) {
         this.renderer.render(this.scene, this.camera);
         return;
+      }
+
+      // リプレイ再生中以外は各選手の表情タイマーを更新
+      if (this.phase !== 'replay1' && this.phase !== 'replay2') {
+        this._updatePlayerExpressions(dt);
       }
 
       // タイトル画面：スタジアムをゆったり見渡すデモカメラ
@@ -2248,6 +2359,8 @@
               bs.carrier = e;
               bs.lastTeam = e.team;
               e.char.playAction('bump', { loop: false, dur: 0.35 });
+              this._setPlayerMood(e, 'steal', 1.8);
+              if (bs.fromPlayer) this._setPlayerMood(bs.fromPlayer, 'shock', 1.7);
               this.particles.spawnBurst(bx, 1.0, bz, 16);
               this.sound.sfx('steal');
               this._spawnComicPop(
@@ -2442,14 +2555,16 @@
           const startedInsidePitch = (bs.startPos.z - bs.goalZ) * bs.outSign < -0.1;
 
           if (bs.isSpecial) {
-            // ひっさつシュートは正面枠内通過を確定し、GKを吹っ飛ばす
+            // ひっさつシュートは正面枠内通過を確定し、GKをショック顔で吹っ飛ばす
             bs.enteredGoalFrame = true;
+            this._setPlayerMood(defendGK, 'shock', 2.4);
             defendGK.char.playAction('tumble', { loop: false, dur: 1.15 });
           } else {
             // 1. ポスト／クロスバー衝突チェック（当たったら必ず跳ね返り、得点にしない！）
             const hitSidePost = Math.abs(Math.abs(cx) - halfGW) <= 0.38 && cy <= goalH + 0.30;
             const hitCrossbar = Math.abs(cx) <= halfGW + 0.32 && Math.abs(cy - goalH) <= 0.32;
             if (bs.shotOutcome === 'post' || hitSidePost || hitCrossbar) {
+              if (bs.fromPlayer) this._setPlayerMood(bs.fromPlayer, 'shock', 1.4);
               this.sound.sfx('post');
               this.sound.say('postHit', { priority: 2 });
               this._spawnComicPop('カーン!!', cx, Math.min(goalH + 0.4, cy + 0.5), bs.goalZ, 'danger');
@@ -2744,11 +2859,13 @@
                   return;
                 }
 
-                // クリーンなボール奪取成功！
+                // クリーンなボール奪取成功！奪った選手はドヤ笑顔、奪われた選手はショック顔！
                 this._addTension(victim.team, this.cfg.TENSION.onBallStolen);
                 this.stats.steals[p.team]++;
                 victim.stunTimer = this.cfg.DEFENSE.stunDurationSteal;
                 victim.char.playAction('tumble', { loop: false, dur: this.cfg.DEFENSE.stunDurationSteal });
+                this._setPlayerMood(p, 'steal', 1.9);
+                this._setPlayerMood(victim, 'shock', 2.1);
 
                 bs.mode = 'carried';
                 bs.carrier = p;
@@ -2770,6 +2887,7 @@
               } else {
                 // 50%で失敗（かわされた！）
                 p.stunTimer = this.cfg.DEFENSE.stunDurationMiss;
+                this._setPlayerMood(p, 'shock', 1.2);
                 this.sound.sfx('miss');
                 this._spawnComicPop('スカッ!', p.x, 1.7, p.z, 'normal');
                 if (p.team === 'home') this.sound.say('slideMiss', { priority: 1 });
@@ -2990,8 +3108,10 @@
       this._clearMoveTarget();
       this.catchRing.group.visible = false;
 
-      // ボールは被害チーム側へ戻す（ファウルで奪取無効）
+      // ボールは被害チーム側へ戻す（ファウルで奪取無効）＆表情変化
       victim.char.playAction('tumble', { loop: false, dur: 0.9 });
+      this._setPlayerMood(victim, 'shock', 2.1);
+      this._setPlayerMood(tackler, 'angry', 2.4);
       this.ballState.mode = 'carried';
       this.ballState.carrier = victim;
       this.ballState.lastTeam = victim.team;
@@ -3503,7 +3623,16 @@
       this.sound.say(winnerTeam === 'home' ? 'win' : 'lose', { priority: 3 });
 
       const winList = winnerTeam === 'home' ? this.homePlayers : this.awayPlayers;
-      winList.forEach(p => { if (!p.sentOff) p.char.playAction('celebrate', { loop: true }); });
+      const loseList = winnerTeam === 'home' ? this.awayPlayers : this.homePlayers;
+      winList.forEach(p => {
+        if (!p.sentOff) {
+          this._setPlayerMood(p, 'happy', 99);
+          p.char.playAction('celebrate', { loop: true });
+        }
+      });
+      loseList.forEach(p => {
+        if (!p.sentOff) this._setPlayerMood(p, 'shock', 99);
+      });
       this.confettiPool.burst(0, 4, 0, 72);
 
       if (this.cb.onPKUpdate) this.cb.onPKUpdate(false, this.pk, '');

@@ -587,6 +587,11 @@ body {
   color: #475569;
 }
 
+.icon-btn.fs-active {
+  background: #4ade80;
+  color: #0f172a;
+}
+
 /* 実況吹き出し（ピッチ中央を塞がず上部HUD直下に配置） */
 .commentary-bar {
   position: absolute;
@@ -1130,6 +1135,43 @@ body {
   background: #f1f5f9;
   color: #334155;
   box-shadow: 0 4px 0 #64748b;
+}
+
+.danger-cta {
+  width: 100%;
+  padding: 15px 18px;
+  border-radius: 20px;
+  border: 3.5px solid #0f172a;
+  font-family: inherit;
+  font-size: clamp(16px, 3.8vw, 20px);
+  font-weight: 900;
+  cursor: pointer;
+  background: linear-gradient(180deg, #fb7185 0%, #e11d48 100%);
+  color: #ffffff;
+  box-shadow: 0 5px 0 #0f172a;
+}
+
+.danger-cta:active {
+  transform: translateY(3px);
+  box-shadow: 0 2px 0 #0f172a;
+}
+
+.confirm-modal {
+  z-index: 60;
+  background: rgba(15, 23, 42, 0.62);
+}
+
+.confirm-card {
+  width: min(90vw, 430px);
+  border-color: #f97316;
+}
+
+.confirm-msg {
+  font-size: 16px;
+  font-weight: 900;
+  color: #334155;
+  line-height: 1.55;
+  margin-bottom: 18px;
 }
 
 .modal-title {
