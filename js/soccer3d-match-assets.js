@@ -1045,6 +1045,158 @@
       return;
     }
 
+    if (type === 'huddle') {
+      // 円陣セット用：みんなで揃って「エイ・エイ・オー!!」のタメ＆拳突き上げジャンプ！
+      const cyc = (clockTime * 0.65) % 1; // 1.54秒周期で一斉に掛け声！
+      let jump = 0;
+      let armLift = 0.2;
+      let leanX = 0.28;
+      if (cyc < 0.45) {
+        // タメ（みんなで低く構えてウズウズ）
+        const p = cyc / 0.45;
+        leanX = 0.32 + Math.sin(p * Math.PI * 2) * 0.06;
+        jump = -0.06 * Math.sin(p * Math.PI);
+        armLift = 0.15;
+      } else if (cyc < 0.82) {
+        // オーー!!（一斉に拳を天高く突き上げてジャンプ！）
+        const p = (cyc - 0.45) / 0.37;
+        const arc = Math.sin(p * Math.PI);
+        jump = arc * 0.85;
+        leanX = -0.14 * arc;
+        armLift = 2.65 * Math.min(1, p * 3.0);
+      } else {
+        // 着地してニコッと構え戻し
+        const p = (cyc - 0.82) / 0.18;
+        leanX = 0.28 * p;
+        armLift = 2.65 * (1 - p);
+      }
+      ch.bodyRoot.position.set(0, Math.max(-0.08, jump), 0);
+      ch.bodyRoot.rotation.set(leanX, 0, 0);
+      ch.headGroup.rotation.set(-leanX * 0.4, 0, 0);
+      ch.leftArm.rotation.set(-0.35, 0, -0.35 - armLift);
+      ch.rightArm.rotation.set(-0.35, 0, 0.35 + armLift);
+      ch.leftLeg.pivot.rotation.x = jump > 0.1 ? 0.28 : 0;
+      ch.rightLeg.pivot.rotation.x = jump > 0.1 ? -0.28 : 0;
+      Soccer3D.updateCharacterShadow(ch);
+      return;
+    }
+
+    if (type === 'radioTaiso') {
+      // ラジオ体操セット用：22人全員が同じタイミングで伸び→左右屈伸→元気ジャンプ！
+      const phase = (clockTime * 0.32) % 4; // 4フェーズの体操サイクル
+      let bodyY = 0;
+      let rotZ = 0;
+      let rotX = 0;
+      let lArmZ = -0.35;
+      let rArmZ = 0.35;
+      let legX = 0;
+      if (phase < 1) {
+        // 1. 大きく背伸び（両腕バンザイぐるり）
+        const s = Math.sin(phase * Math.PI);
+        bodyY = s * 0.22;
+        lArmZ = -0.35 - s * 2.55;
+        rArmZ = 0.35 + s * 2.55;
+      } else if (phase < 2) {
+        // 2. 左へぐーっと体側曲げ
+        const s = Math.sin((phase - 1) * Math.PI);
+        rotZ = 0.36 * s;
+        lArmZ = -0.5;
+        rArmZ = 0.4 + s * 2.45;
+      } else if (phase < 3) {
+        // 3. 右へぐーっと体側曲げ
+        const s = Math.sin((phase - 2) * Math.PI);
+        rotZ = -0.36 * s;
+        lArmZ = -0.4 - s * 2.45;
+        rArmZ = 0.5;
+      } else {
+        // 4. イチ・ニ！イチ・ニ！屈伸＆ピョンピョン
+        const b = Math.abs(Math.sin((phase - 3) * Math.PI * 2));
+        bodyY = b * 0.48 - 0.08;
+        rotX = (1 - b) * 0.18;
+        lArmZ = -0.6 - b * 1.45;
+        rArmZ = 0.6 + b * 1.45;
+        legX = (1 - b) * 0.32;
+      }
+      ch.bodyRoot.position.set(0, Math.max(-0.1, bodyY), 0);
+      ch.bodyRoot.rotation.set(rotX, 0, rotZ);
+      ch.headGroup.rotation.set(0, 0, rotZ * 0.45);
+      ch.leftArm.rotation.set(0, 0, lArmZ);
+      ch.rightArm.rotation.set(0, 0, rArmZ);
+      ch.leftLeg.pivot.rotation.x = legX;
+      ch.rightLeg.pivot.rotation.x = legX;
+      Soccer3D.updateCharacterShadow(ch);
+      return;
+    }
+
+    if (type === 'waveJump') {
+      // 22人ウェーブセット用：左から右へ順番にバンザイ大ジャンプが波打つ！
+      const delay = a.wavePhase || 0;
+      const w = ((clockTime * 0.85 - delay) % 2.4 + 2.4) % 2.4;
+      let jump = 0;
+      let lift = 0;
+      if (w < 0.72) {
+        const s = Math.sin((w / 0.72) * Math.PI);
+        jump = s * 1.05;
+        lift = s * 2.7;
+      }
+      ch.bodyRoot.position.set(0, jump, 0);
+      ch.bodyRoot.rotation.set(-0.12 * (jump > 0.1 ? 1 : 0), 0, Math.sin(clockTime * 3.5 + delay) * 0.06);
+      ch.headGroup.rotation.set(0, 0, Math.sin(clockTime * 5 + delay) * 0.1);
+      ch.leftArm.rotation.set(0, 0, -0.35 - lift);
+      ch.rightArm.rotation.set(0, 0, 0.35 + lift);
+      ch.leftLeg.pivot.rotation.x = jump * 0.35;
+      ch.rightLeg.pivot.rotation.x = -jump * 0.35;
+      Soccer3D.updateCharacterShadow(ch);
+      return;
+    }
+
+    if (type === 'sitRest') {
+      // 芝生お座り作戦タイムセット用：足を前に投げ出してぺたん座り＆うなずき休憩
+      const sway = Math.sin(clockTime * 2.2 + (a.wavePhase || 0));
+      ch.bodyRoot.position.set(0, -0.34, 0);
+      ch.bodyRoot.rotation.set(-0.14 + Math.abs(sway) * 0.05, 0, sway * 0.08);
+      ch.headGroup.rotation.set(0.08 + Math.sin(clockTime * 3.1 + (a.wavePhase || 0)) * 0.12, sway * 0.18, 0);
+      ch.leftLeg.pivot.rotation.set(-1.32, 0, -0.18);
+      ch.rightLeg.pivot.rotation.set(-1.32, 0, 0.18);
+      ch.leftArm.rotation.set(-0.55, 0, -0.45);
+      ch.rightArm.rotation.set(-0.55, 0, 0.45);
+      Soccer3D.updateCharacterShadow(ch);
+      return;
+    }
+
+    if (type === 'jogCircle') {
+      // センターサークル行進セット用：軽快なスキップ＆ジョギング行進！
+      const t = clockTime * 7.5 + (a.wavePhase || 0);
+      const stride = Math.sin(t);
+      const hop = Math.abs(Math.sin(t)) * 0.28;
+      ch.bodyRoot.position.set(0, hop, 0);
+      ch.bodyRoot.rotation.set(0.10, 0, stride * 0.08);
+      ch.headGroup.rotation.set(0, 0, -stride * 0.08);
+      ch.leftLeg.pivot.rotation.set(stride * 0.72, 0, 0);
+      ch.rightLeg.pivot.rotation.set(-stride * 0.72, 0, 0);
+      ch.leftArm.rotation.set(-stride * 0.65, 0, -0.42);
+      ch.rightArm.rotation.set(stride * 0.65, 0, 0.42);
+      Soccer3D.updateCharacterShadow(ch);
+      return;
+    }
+
+    if (type === 'cheerClap') {
+      // 応援ダンス対決セット用：リズムに合わせて左右ステップ＆元気な手拍子！
+      const beat = clockTime * 6.8 + (a.wavePhase || 0);
+      const bounce = Math.abs(Math.sin(beat));
+      const sway = Math.sin(beat * 0.5);
+      const clap = Math.abs(Math.sin(beat));
+      ch.bodyRoot.position.set(sway * 0.18, bounce * 0.36, 0);
+      ch.bodyRoot.rotation.set(0, sway * 0.16, sway * 0.14);
+      ch.headGroup.rotation.set(0, 0, -sway * 0.14);
+      ch.leftArm.rotation.set(-1.25, 0.45 + clap * 0.42, -0.55);
+      ch.rightArm.rotation.set(-1.25, -0.45 - clap * 0.42, 0.55);
+      ch.leftLeg.pivot.rotation.x = sway * 0.26;
+      ch.rightLeg.pivot.rotation.x = -sway * 0.26;
+      Soccer3D.updateCharacterShadow(ch);
+      return;
+    }
+
     // 走る速度半減に合わせ、run モーションの足振りテンポを自然な歩調に調整
     if (type === 'run') {
       Soccer3D.updateCharacterPose(ch, dt, clockTime * 0.62);

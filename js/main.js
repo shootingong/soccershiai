@@ -333,7 +333,7 @@
           } else {
             const pct = Math.max(0, Math.min(100, (1 - info.remainingSec / Math.max(0.1, info.totalSec)) * 100));
             const secLeft = Math.max(1, Math.ceil(info.remainingSec));
-            halftimeMsg.textContent = 'せんしゅたちが きゅうけい＆ストレッチちゅう！';
+            halftimeMsg.textContent = info.animMsg || 'せんしゅたちが きゅうけい＆ストレッチちゅう！';
             halftimeProgressWrap.classList.remove('hidden');
             halftimeReadyBox.classList.add('hidden');
             halftimeProgressFill.style.width = `${pct.toFixed(1)}%`;
@@ -834,6 +834,12 @@
       homeCb.x = -2.5;
       homeCb.z = 33.8;
       engine._handleRearSlideFoul(homeCb, enemySt);
+    } else if (params.get('mode') === 'halftime') {
+      // 検証用：指定したハーフタイム演出セット（set=0..5、省略時はランダム）を即時表示
+      beginNewMatch();
+      const setParam = params.get('set');
+      const forcedSet = setParam !== null ? parseInt(setParam, 10) : null;
+      engine._startHalftimeBreak('secondHalf', isFinite(forcedSet) ? forcedSet : null);
     } else if (params.get('mode') === 'yellowcard') {
       // 検証用：イエローカード所持選手の表裏＆各表情を間近に確認
       beginNewMatch();

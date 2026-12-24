@@ -43,6 +43,7 @@
       this.goalZ = -44;
       this.goalX = 0;
       this.outSign = -1;
+      this.specialId = null;
       this.impactTriggerZ = -46.08;
       this.triggeredImpact = false;
       this.firstFrame = true;
@@ -104,12 +105,14 @@
     /**
      * リプレイ再生を開始（passIndex: 0 = 1回目、1 = 2回目）
      * triggerZ: ボールがネットへ接触するZ座標（指定された実座標到達の瞬間に impactNow を発火）
+     * specialId: ひっさつ技ID（dark_hurricane のみ酔い防止のためボール非追従の固定カメラにする）
      */
-    startPass(passIndex, goalX, goalZ, isSpecialBreakthrough = false, triggerZ = null) {
+    startPass(passIndex, goalX, goalZ, isSpecialBreakthrough = false, triggerZ = null, specialId = null) {
       this.passIndex = passIndex;
       this.goalX = goalX;
       this.goalZ = goalZ;
       this.outSign = goalZ < 0 ? -1 : 1;
+      this.specialId = specialId || null;
       this.impactTriggerZ = (triggerZ !== null && triggerZ !== undefined)
         ? triggerZ
         : (goalZ + this.outSign * (isSpecialBreakthrough ? 2.08 : 1.4));
@@ -234,7 +237,18 @@
 
       // 別角度カメラワーク（passIndex 0 と 1 でまったく違う迫力アングル！初フレームは即時カット切替）
       const sideSign = this.goalZ < 0 ? 1 : -1;
-      if (this.passIndex === 0) {
+      if (this.specialId === 'dark_hurricane') {
+        // ダークハリケーン砲リプレイ専用：螺旋ボールの動きで酔わないよう完全固定カメラ＆固定注視点！
+        if (this.passIndex === 0) {
+          // 角度1：斜め前方からの固定ワイド視点（螺旋アプローチからネット破壊まで画面内に広く収める）
+          camera.position.set(22.5 * sideSign, 10.5, this.goalZ + sideSign * 22.0);
+          camera.lookAt(this.goalX * 0.25, 2.0, this.goalZ + sideSign * 8.5);
+        } else {
+          // 角度2：ゴール裏からの完全固定視点（ネット越しに螺旋球が飛び込んでくる迫力を酔わずに鑑賞）
+          camera.position.set(-3.4 * sideSign, 3.8, this.goalZ - sideSign * 10.6);
+          camera.lookAt(this.goalX * 0.3, 1.8, this.goalZ + sideSign * 4.5);
+        }
+      } else if (this.passIndex === 0) {
         // 角度1：ゴール斜め横からのドラマチック・ローアングル追従
         const camX = 13.5 * sideSign + Math.sin(progress * 1.4) * 3.0;
         const camY = 4.6 + progress * 1.2;

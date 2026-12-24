@@ -220,6 +220,9 @@
       this.forceSpecialClashMode = null; // null=通常確率(20%/50%), 'none'=対決なし, 'break'=吹っ飛ばし検証, 'save'=キャッチ検証
       this.forceSpecialShotId = null;    // 検証・シミュレーター用：特定ひっさつ技IDを固定発動
       this.simMode = false;              // ひっさつシュート専用シミュレーターモード中か
+      this.halftimeSetIndex = -1;        // 直前に選ばれたハーフタイム演出セット番号（連続重複回避）
+      this.halftimeSet = null;           // 現在実行中のハーフタイム演出セット情報
+      this.halftimeElapsed = 0;          // ハーフタイム演出の経過秒数
 
       // ゴール情報
       this.lastGoal = {
@@ -2578,7 +2581,7 @@
           const triggerZ = this.lastGoal.isSpecial
             ? this.lastGoal.netContactZ
             : (this.lastGoal.goalZ + this.lastGoal.outSign * Math.max(0.8, this.PITCH.goalDepth - 0.8));
-          const ok = this.replay.startPass(0, this.lastGoal.goalX, this.lastGoal.goalZ, this.lastGoal.isSpecial, triggerZ);
+          const ok = this.replay.startPass(0, this.lastGoal.goalX, this.lastGoal.goalZ, this.lastGoal.isSpecial, triggerZ, this.lastGoal.specialId);
           if (ok) {
             this.phase = 'replay1';
             if (this.lastGoal.isSpecial && this.lastGoal.specialId) {
@@ -2645,7 +2648,7 @@
             const triggerZ = this.lastGoal.isSpecial
               ? this.lastGoal.netContactZ
               : (this.lastGoal.goalZ + this.lastGoal.outSign * Math.max(0.8, this.PITCH.goalDepth - 0.8));
-            this.replay.startPass(1, this.lastGoal.goalX, this.lastGoal.goalZ, this.lastGoal.isSpecial, triggerZ);
+            this.replay.startPass(1, this.lastGoal.goalX, this.lastGoal.goalZ, this.lastGoal.isSpecial, triggerZ, this.lastGoal.specialId);
             if (this.lastGoal.isSpecial && this.lastGoal.specialId) {
               this._tmpVec.set(0, 0, this.lastGoal.outSign);
               this.specialVfx.start(this.lastGoal.specialId, this._tmpVec, false);
@@ -2660,18 +2663,61 @@
         return;
       }
 
-      // ハーフタイム10秒小休止アニメーション＆次ステージ開始ボタン待機
+      // ハーフタイム10秒小休止アニメーション＆次ステージ開始ボタン待機（6種のセット演出をランダム再生）
       if (this.phase === 'halftimeAnim' || this.phase === 'halftimeReady') {
+        this.halftimeElapsed += dt;
+        const setInfo = this.halftimeSet;
+        const syncMotion = setInfo && setInfo.syncClock;
+
+        // センターサークル行進セット：外周の20人を滑らかに円周移動＆中央エース2人の間でボールをリフティング！
+        if (setInfo && setInfo.id === 'circleJog') {
+          const ringR = 7.4;
+          const speedRad = 0.56;
+          for (let i = 0; i < this.players.length; i++) {
+            const p = this.players[i];
+            if (p.sentOff || !p._htOrbit) continue;
+            p._htOrbit.ang += dt * speedRad;
+            const a = p._htOrbit.ang;
+            p.x = Math.cos(a) * ringR;
+            p.z = Math.sin(a) * ringR;
+            // 進行方向（接線）を向いて元気にジョギング！
+            p.rotY = Math.atan2(-Math.sin(a), Math.cos(a));
+            p.char.root.position.set(p.x, 0, p.z);
+            p.char.root.rotation.set(0, p.rotY, 0);
+          }
+          // 中央の2人のエース間でポンポンと楽しくリフティング往復！
+          const rally = (this.halftimeElapsed * 0.95) % 2;
+          const leg = rally < 1 ? rally : (2 - rally);
+          const bx = -2.2 + leg * 4.4;
+          const by = 0.65 + Math.sin(leg * Math.PI) * 3.1;
+          this.ball.setPosition(bx, by, 0);
+          this.ball.mesh.rotation.x += dt * 12;
+        } else if (setInfo && setInfo.ballBounce) {
+          const bounce = Math.abs(Math.sin(this.halftimeElapsed * 4.2));
+          this.ball.setPosition(setInfo.ballX || 0, this.ball.radius + bounce * 1.65, setInfo.ballZ || 0);
+          this.ball.mesh.rotation.y += dt * 7;
+        }
+
         this.players.forEach((p, i) => {
-          if (!p.sentOff) SoccerGame.MatchAssets.updateMatchCharacter(p.char, dt, this.clockTime + i * 0.35);
+          if (p.sentOff) return;
+          const tArg = syncMotion ? this.halftimeElapsed : (this.clockTime + i * 0.35);
+          SoccerGame.MatchAssets.updateMatchCharacter(p.char, dt, tArg);
         });
         this.ball.update(dt, this.clockTime, this.particles);
 
-        // スタジアムと休憩中の選手たちをゆったり周回するカメラアニメーション
-        const ang = this.clockTime * 0.24;
-        this._camTargetPos.set(Math.sin(ang) * 26, 12.5 + Math.sin(this.clockTime * 0.6) * 2.2, Math.cos(ang) * 28);
+        // セットごとの見やすい周回／正面パノラマカメラ
+        if (setInfo && setInfo.frontCam) {
+          const sway = Math.sin(this.halftimeElapsed * 0.36) * 8.5;
+          this._camTargetPos.set(sway, setInfo.camY || 11.5, setInfo.camZ || 24.5);
+          this._camLookAt.set(0, 1.9, setInfo.lookZ || 0);
+        } else {
+          const ang = this.clockTime * 0.24;
+          this._camTargetPos.set(Math.sin(ang) * 25, 12.2 + Math.sin(this.clockTime * 0.6) * 2.0, Math.cos(ang) * 26);
+          this._camLookAt.set(0, 2.0, 0);
+        }
         this.camera.position.lerp(this._camTargetPos, Math.min(1, dt * 3.5));
-        this.camera.lookAt(0, 2.2, 0);
+        this._camCurLook.lerp(this._camLookAt, Math.min(1, dt * 4.0));
+        this.camera.lookAt(this._camCurLook);
 
         if (this.phase === 'halftimeAnim') {
           this.phaseTimer = Math.max(0, this.phaseTimer - dt);
@@ -4440,47 +4486,196 @@
         badge: meta.badge,
         waitPrefix: meta.waitPrefix,
         readyBtn: meta.readyBtn,
-        readyMsg: meta.readyMsg
+        readyMsg: meta.readyMsg,
+        animMsg: (this.halftimeSet && this.halftimeSet.msg) || 'せんしゅたちが きゅうけい＆ストレッチちゅう！'
       };
     }
 
+    /**
+     * ハーフタイム演出セットを1セット丸ごと適用（並び＋全員連動モーション＋表情＋ボール演出）
+     * 0: みんなで円陣！「エイ・エイ・オー!!」
+     * 1: 全員そろってラジオ体操
+     * 2: 22人ならんで大ウェーブショー
+     * 3: 芝生にお座り＆のんびり作戦タイム
+     * 4: センターサークルぐるぐる行進＆エースのリフティング
+     * 5: 向かい合って応援ダンス対決
+     */
+    _applyHalftimeSet(setIdx) {
+      const SETS = [
+        { id: 'huddle',      msg: '🔥 みんなで えんじん！「エイ・エイ・オー!!」', syncClock: true,  frontCam: false, ballBounce: false, ballX: 0, ballZ: 0 },
+        { id: 'radioTaiso',  msg: '🤸 ぜんいん そろって ラジオたいそう ちゅう！', syncClock: true,  frontCam: true,  camY: 11.2, camZ: 24.5, lookZ: 0.5, ballBounce: false, ballX: 0, ballZ: 7.2 },
+        { id: 'stadiumWave', msg: '🌊 22にん ならんで だいウェーブ ショー!!',    syncClock: true,  frontCam: true,  camY: 10.5, camZ: 27.0, lookZ: 0,   ballBounce: true,  ballX: 0, ballZ: 6.2 },
+        { id: 'picnicRest',  msg: '☕ しばふに すわって のんびり さくせんタイム！', syncClock: false, frontCam: false, ballBounce: false, ballX: -7.5, ballZ: 3.5 },
+        { id: 'circleJog',   msg: '🏃 センターサークルを みんなで ぐるぐる こうしん！', syncClock: true, frontCam: false, ballBounce: false, ballX: 0, ballZ: 0 },
+        { id: 'cheerBattle', msg: '👏 むかいあって おうえんダンス たいけつ!!',     syncClock: true,  frontCam: true,  camY: 11.8, camZ: 24.0, lookZ: 0,   ballBounce: true,  ballX: 0, ballZ: 0 }
+      ];
+
+      const idx = ((setIdx % SETS.length) + SETS.length) % SETS.length;
+      const setInfo = SETS[idx];
+      this.halftimeSetIndex = idx;
+      this.halftimeSet = setInfo;
+      this.halftimeElapsed = 0;
+
+      // 全選手の表示と補助フラグを初期化
+      const homeActive = [];
+      const awayActive = [];
+      this.players.forEach(p => {
+        p.ring.visible = false;
+        p.marker.visible = false;
+        p.dashGauge.group.visible = false;
+        p._htOrbit = null;
+        if (p.sentOff) {
+          p.char.root.visible = false;
+          return;
+        }
+        p.char.root.visible = true;
+        p.char.resetPose();
+        if (p.team === 'home') homeActive.push(p);
+        else awayActive.push(p);
+      });
+
+      this.ball.setPosition(setInfo.ballX || 0, this.ball.radius, setInfo.ballZ || 0);
+
+      const place = (p, x, z, rotY, action, opts, mood) => {
+        p.x = x;
+        p.z = z;
+        p.rotY = rotY;
+        p.char.root.position.set(x, 0, z);
+        p.char.root.rotation.set(0, rotY, 0);
+        p.char.playAction(action, Object.assign({ loop: true }, opts || {}));
+        this._setPlayerMood(p, mood || 'normal', 25);
+      };
+
+      if (setInfo.id === 'huddle') {
+        // セット0：左右でそれぞれぎゅっと円陣を組んで一斉に「エイ・エイ・オー!!」
+        const placeHuddle = (list, cx, cz) => {
+          const r = 3.5;
+          list.forEach((p, i) => {
+            const ang = (i / Math.max(1, list.length)) * Math.PI * 2;
+            const px = cx + Math.cos(ang) * r;
+            const pz = cz + Math.sin(ang) * r;
+            place(p, px, pz, Math.atan2(cx - px, cz - pz), 'huddle', {}, 'shoot');
+          });
+        };
+        placeHuddle(homeActive, -5.0,  2.2);
+        placeHuddle(awayActive,  5.0, -2.2);
+      } else if (setInfo.id === 'radioTaiso') {
+        // セット1：全員カメラ正面を向いて4列に整列＆2人のキャプテンを手本に一斉ラジオ体操！
+        const placeRows = (list, sideSign) => {
+          const cap = list.find(p => p.role === 'ST') || list[list.length - 1];
+          const others = list.filter(p => p !== cap);
+          if (cap) place(cap, sideSign * 2.2, 5.0, 0, 'radioTaiso', {}, 'happy');
+          others.forEach((p, i) => {
+            const row = Math.floor(i / 5);
+            const col = i % 5;
+            const px = sideSign * (1.2 + col * 1.9);
+            const pz = 0.8 - row * 3.8;
+            place(p, px, pz, 0, 'radioTaiso', {}, 'happy');
+          });
+        };
+        placeRows(homeActive, -1);
+        placeRows(awayActive,  1);
+      } else if (setInfo.id === 'stadiumWave') {
+        // セット2：前後2段の22人アーチにぎゅっと並び、左端から右端へ大ウェーブが連鎖！
+        const placeWaveRow = (list, baseZ, rowDelay) => {
+          const total = Math.max(1, list.length);
+          list.forEach((p, i) => {
+            const frac = total > 1 ? (i / (total - 1)) : 0.5;
+            const u = (frac - 0.5) * 2; // -1..+1
+            const px = u * 8.6;
+            const pz = baseZ + (u * u) * 2.2;
+            place(p, px, pz, Math.atan2(-px * 0.25, 18 - pz), 'waveJump', { wavePhase: i * 0.14 + rowDelay }, 'happy');
+          });
+        };
+        placeWaveRow(homeActive,  1.2, 0.0);
+        placeWaveRow(awayActive, -2.6, 0.25);
+      } else if (setInfo.id === 'picnicRest') {
+        // セット3：芝生にぺたんと半円座りして、中央に立つキャプテンの作戦会議を聞く！
+        const placePicnic = (list, cx, cz, faceSign) => {
+          const cap = list.find(p => p.role === 'ST') || list[list.length - 1];
+          const others = list.filter(p => p !== cap);
+          if (cap) place(cap, cx, cz, faceSign > 0 ? 0 : Math.PI, 'wave', {}, 'steal');
+          others.forEach((p, i) => {
+            const frac = others.length > 1 ? (i / (others.length - 1)) : 0.5;
+            const ang = (faceSign > 0 ? 0.14 : Math.PI + 0.14) + frac * (Math.PI - 0.28);
+            const r = 3.8 + (i % 2) * 1.25;
+            const px = cx + Math.cos(ang) * r;
+            const pz = cz + Math.sin(ang) * r;
+            place(p, px, pz, Math.atan2(cx - px, cz - pz), 'sitRest', { wavePhase: i * 0.45 }, 'normal');
+          });
+        };
+        placePicnic(homeActive, -4.6,  2.2,  1);
+        placePicnic(awayActive,  4.6, -2.2, -1);
+      } else if (setInfo.id === 'circleJog') {
+        // セット4：20人がセンターサークルをぐるぐる行進＆中央で両チームのエース2人がリフティング！
+        const homeAce = homeActive.find(p => p.role === 'ST') || homeActive[homeActive.length - 1];
+        const awayAce = awayActive.find(p => p.role === 'ST') || awayActive[awayActive.length - 1];
+        if (homeAce) place(homeAce, -2.2, 0,  Math.PI / 2, 'cheerClap', { wavePhase: 0 }, 'happy');
+        if (awayAce) place(awayAce,  2.2, 0, -Math.PI / 2, 'cheerClap', { wavePhase: 0.5 }, 'happy');
+
+        const ringList = [];
+        const hRest = homeActive.filter(p => p !== homeAce);
+        const aRest = awayActive.filter(p => p !== awayAce);
+        const maxLen = Math.max(hRest.length, aRest.length);
+        for (let i = 0; i < maxLen; i++) {
+          if (hRest[i]) ringList.push(hRest[i]);
+          if (aRest[i]) ringList.push(aRest[i]);
+        }
+        const ringR = 7.4;
+        ringList.forEach((p, i) => {
+          const ang = (i / Math.max(1, ringList.length)) * Math.PI * 2;
+          const px = Math.cos(ang) * ringR;
+          const pz = Math.sin(ang) * ringR;
+          p._htOrbit = { ang };
+          place(p, px, pz, Math.atan2(-Math.sin(ang), Math.cos(ang)), 'jogCircle', { wavePhase: i * 0.4 }, 'happy');
+        });
+      } else {
+        // セット5：V字フォーメーションで向かい合って応援ダンス対決!!
+        const placeV = (list, sideSign) => {
+          list.forEach((p, i) => {
+            const rank = i - (list.length - 1) / 2;
+            const px = rank * 1.75;
+            const pz = sideSign * (2.8 + Math.abs(rank) * 0.8);
+            const face = sideSign > 0 ? Math.PI : 0;
+            place(p, px, pz, face, 'cheerClap', { wavePhase: sideSign > 0 ? 0 : Math.PI * 0.5 }, i % 2 === 0 ? 'steal' : 'happy');
+          });
+        };
+        placeV(homeActive,  1);
+        placeV(awayActive, -1);
+      }
+
+      // カメラを初フレームから心地よく切り替える
+      if (setInfo.frontCam) {
+        this.camera.position.set(0, setInfo.camY || 11.5, setInfo.camZ || 24.5);
+        this._camCurLook.set(0, 1.9, setInfo.lookZ || 0);
+      } else {
+        this.camera.position.set(0, 13.5, 25);
+        this._camCurLook.set(0, 2.0, 0);
+      }
+      this.camera.lookAt(this._camCurLook);
+    }
+
     /** 各ピリオド間（後半前・延長前半前・延長後半前・PK戦前）の小休止アニメーションをセットアップ */
-    _startHalftimeBreak(nextStage = 'secondHalf') {
+    _startHalftimeBreak(nextStage = 'secondHalf', forcedSetIdx = null) {
       this.pendingBreakNext = nextStage;
       this.phase = 'halftimeAnim';
       this.phaseTimer = this.halftimeTotalSec;
       this.ball.clearSpecialAura();
       this.specialVfx.clear();
       this.netRip.reset();
-      this.ball.setPosition(0, this.ball.radius, 0);
 
-      // 未退場の選手たちをフィールド中央〜ベンチ側へ並べて休憩＆ストレッチ・手を振るアニメーション
-      this.homePlayers.forEach((p, idx) => {
-        p.ring.visible = false;
-        p.marker.visible = false;
-        p.dashGauge.group.visible = false;
-        if (p.sentOff) { p.char.root.visible = false; return; }
-        const ang = (idx / this.homePlayers.length) * Math.PI + 0.15;
-        p.x = -9 + Math.cos(ang) * 7.5;
-        p.z = 5.5 + Math.sin(ang) * 5.0;
-        p.rotY = Math.atan2(-p.x, -p.z);
-        p.char.root.position.set(p.x, 0, p.z);
-        p.char.root.rotation.set(0, p.rotY, 0);
-        p.char.playAction(idx % 3 === 0 ? 'wave' : 'rest', { loop: true });
-      });
-      this.awayPlayers.forEach((p, idx) => {
-        p.ring.visible = false;
-        p.marker.visible = false;
-        p.dashGauge.group.visible = false;
-        if (p.sentOff) { p.char.root.visible = false; return; }
-        const ang = (idx / this.awayPlayers.length) * Math.PI + 0.15;
-        p.x = 9 - Math.cos(ang) * 7.5;
-        p.z = -5.5 - Math.sin(ang) * 5.0;
-        p.rotY = Math.atan2(-p.x, -p.z);
-        p.char.root.position.set(p.x, 0, p.z);
-        p.char.root.rotation.set(0, p.rotY, 0);
-        p.char.playAction(idx % 3 === 0 ? 'wave' : 'rest', { loop: true });
-      });
+      // 6種類のハーフタイム演出セットからランダムに1セット選択（前回と連続重複しない）
+      const totalSets = 6;
+      let chosen;
+      if (forcedSetIdx !== null && forcedSetIdx !== undefined && isFinite(forcedSetIdx)) {
+        chosen = Math.floor(forcedSetIdx);
+      } else {
+        chosen = Math.floor(Math.random() * totalSets);
+        if (chosen === this.halftimeSetIndex) {
+          chosen = (chosen + 1 + Math.floor(Math.random() * (totalSets - 1))) % totalSets;
+        }
+      }
+      this._applyHalftimeSet(chosen);
 
       const sbText = nextStage === 'pk' ? 'NEXT: PK' : (nextStage === 'secondHalf' ? 'HALF TIME' : 'EXTRA TIME');
       this.stadium.updateScoreboard(this.scores.home, this.scores.away, 'BREAK', sbText);
