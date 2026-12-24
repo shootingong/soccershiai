@@ -122,14 +122,22 @@
     let commentaryTimeout = null;
     let bannerTimeout = null;
 
-    // 実況吹き出し表示
+    // 実況吹き出し表示（音声が鳴っている間は途中で消さず、終了後に自動で閉じる）
+    function scheduleCommentaryHide(delayMs) {
+      if (commentaryTimeout) clearTimeout(commentaryTimeout);
+      commentaryTimeout = setTimeout(() => {
+        if (SoccerGame.Sound.isSpeaking()) {
+          scheduleCommentaryHide(700);
+        } else {
+          commentaryBar.classList.add('hidden');
+        }
+      }, delayMs);
+    }
+
     SoccerGame.Sound.setOnCommentary((text) => {
       commentaryText.textContent = text;
       commentaryBar.classList.remove('hidden');
-      if (commentaryTimeout) clearTimeout(commentaryTimeout);
-      commentaryTimeout = setTimeout(() => {
-        commentaryBar.classList.add('hidden');
-      }, 3200);
+      scheduleCommentaryHide(2400);
     });
 
     function syncVoiceButtons() {

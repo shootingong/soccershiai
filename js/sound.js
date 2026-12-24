@@ -954,6 +954,10 @@
 
     /** 現在なにかの実況音声（ファイルまたはTTS）が再生中か */
     _isSpeakingNow() {
+      if (this.currentAudio && (this.currentAudio.ended || this.currentAudio.error)) {
+        this.currentAudio = null;
+        this.isAudioPlaying = false;
+      }
       if (this.isAudioPlaying || this.isSpeechPlaying) return true;
       try {
         if (typeof window !== 'undefined' && 'speechSynthesis' in window && window.speechSynthesis.speaking) {
@@ -963,6 +967,14 @@
         // 無視
       }
       return false;
+    }
+
+    /** 外部（ゲームエンジン等）から実況音声の再生中状態を参照する公開API */
+    isSpeaking() {
+      if (!this.voiceEnabled || this.tabMuted) return false;
+      // AudioContext が未再開（サスペンド）で Web Audio 発音が進まない場合は待機ロックを防ぐ
+      if (this.activeVoiceSource && this.ctx && this.ctx.state !== 'running') return false;
+      return this._isSpeakingNow();
     }
 
     /** 登録済みファイル数などのステータスを返す（デバッグ・確認用） */

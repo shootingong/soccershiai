@@ -105,6 +105,8 @@
       this.paused = false;
       this.phase = 'title'; // title, kickoffWait, playing, foulPause, cutin, goalPerf, replay1, replay2, halftimeAnim, halftimeReady, periodBreak, pkIntro, pkAim, pkShot, pkResultWait, finished
       this.phaseTimer = 0;
+      this.phaseMaxWait = 0;
+      this.voiceDoneDelay = 0;
       this.period = 'firstHalf'; // firstHalf, secondHalf, extra1, extra2, pk
       this.periodTimeLeft = this.cfg.MATCH.halfDurationSec;
       this.kickoffTeam = 'home';
@@ -1555,21 +1557,23 @@
       };
       this.kickoffTeam = concededTeam;
 
-      // ゴールパフォーマンス開始
+      // ゴールパフォーマンス開始（最低2.25秒、さらにゴール実況音声が鳴り終えてからリプレイへ進む！）
       this.phase = 'goalPerf';
       this.phaseTimer = 2.25;
+      this.phaseMaxWait = 7.2;
+      this.voiceDoneDelay = 0.25;
 
       // 得点チームは全員キラキラ大喜び表情＆喜びダンス、失点チームはガーン表情！
       const teamList = team === 'home' ? this.homePlayers : this.awayPlayers;
       const loseList = team === 'home' ? this.awayPlayers : this.homePlayers;
       teamList.forEach(p => {
         if (!p.sentOff) {
-          this._setPlayerMood(p, 'happy', 3.4);
+          this._setPlayerMood(p, 'happy', 6.8);
           if (!p.isGK) p.char.playAction('celebrate', { loop: true });
         }
       });
       loseList.forEach(p => {
-        if (!p.sentOff) this._setPlayerMood(p, 'shock', 2.6);
+        if (!p.sentOff) this._setPlayerMood(p, 'shock', 6.2);
       });
 
       if (this.cb.onBanner) {
@@ -1579,7 +1583,7 @@
           : (team === 'home'
             ? `#${scorer ? scorer.num : '10'} やったー！スーパーゴール！`
             : 'ライバルに決められた！次はとりかえそう！');
-        this.cb.onBanner(mainText, subText, team === 'home' ? 'home' : 'away', 2.0);
+        this.cb.onBanner(mainText, subText, team === 'home' ? 'home' : 'away', 2.6);
       }
       if (this.cb.onReplayState) {
         this.cb.onReplayState(true, 0, '🎉 ゴールパフォーマンス！');
@@ -2053,9 +2057,10 @@
         return;
       }
 
-      // ゴールパフォーマンス
+      // ゴールパフォーマンス（ゴール実況音声が最後まで鳴り終えてからリプレイ1回目へ移行）
       if (this.phase === 'goalPerf') {
         this.phaseTimer -= dt;
+        this.phaseMaxWait -= dt;
         this.players.forEach((p, i) => SoccerGame.MatchAssets.updateMatchCharacter(p.char, dt, this.clockTime + i * 0.3));
         this.ball.update(dt, this.clockTime, this.particles);
 
@@ -2067,7 +2072,11 @@
         this.camera.position.lerp(this._camTargetPos, Math.min(1, dt * 5));
         this.camera.lookAt(focusX, 1.4, focusZ);
 
-        if (this.phaseTimer <= 0) {
+        const voiceStillPlaying = this.sound.isSpeaking() && this.phaseMaxWait > 0;
+        if (this.phaseTimer <= 0 && !voiceStillPlaying) {
+          this.voiceDoneDelay -= dt;
+        }
+        if ((this.phaseTimer <= 0 && !voiceStillPlaying && this.voiceDoneDelay <= 0) || this.phaseMaxWait <= 0) {
           if (this.cb.onBannerHide) this.cb.onBannerHide();
           // リプレイ1回目開始！（ネットの破れ・揺れをリセットしてボール接触の瞬間に正確に再現）
           this.netRip.reset();
@@ -2158,9 +2167,10 @@
         return;
       }
 
-      // ファウル・カード提示の一時演出フェーズ
+      // ファウル・カード提示の一時演出フェーズ（ファウル／カード音声が最後まで鳴り終えてからFK・PKへ進む）
       if (this.phase === 'foulPause') {
         this.phaseTimer -= dt;
+        this.phaseMaxWait -= dt;
         this.players.forEach((p, i) => {
           if (!p.sentOff) {
             SoccerGame.MatchAssets.updateMatchCharacter(p.char, dt, this.clockTime + i * 0.3);
@@ -2169,7 +2179,12 @@
         });
         this.ball.update(dt, this.clockTime, this.particles);
         this._updateMatchCamera(dt);
-        if (this.phaseTimer <= 0) {
+
+        const voiceStillPlaying = this.sound.isSpeaking() && this.phaseMaxWait > 0;
+        if (this.phaseTimer <= 0 && !voiceStillPlaying) {
+          this.voiceDoneDelay -= dt;
+        }
+        if ((this.phaseTimer <= 0 && !voiceStillPlaying && this.voiceDoneDelay <= 0) || this.phaseMaxWait <= 0) {
           if (this.cb.onBannerHide) this.cb.onBannerHide();
           // ペナルティエリア内ファウルならPK、それ以外はファウル地点からフリーキックで再開！
           const fp = this.foulResumePlayer;
@@ -3110,8 +3125,8 @@
 
       // ボールは被害チーム側へ戻す（ファウルで奪取無効）＆表情変化
       victim.char.playAction('tumble', { loop: false, dur: 0.9 });
-      this._setPlayerMood(victim, 'shock', 2.1);
-      this._setPlayerMood(tackler, 'angry', 2.4);
+      this._setPlayerMood(victim, 'shock', 5.0);
+      this._setPlayerMood(tackler, 'angry', 5.0);
       this.ballState.mode = 'carried';
       this.ballState.carrier = victim;
       this.ballState.lastTeam = victim.team;
@@ -3182,11 +3197,14 @@
       }
 
       if (this.cb.onBanner) {
-        this.cb.onBanner(bannerMain, bannerSub, cardKind, 1.8);
+        // 音声終了まで表示し続け、foulPause 終了時に onBannerHide() で消す
+        this.cb.onBanner(bannerMain, bannerSub, cardKind, null);
       }
 
       this.phase = 'foulPause';
       this.phaseTimer = 1.9;
+      this.phaseMaxWait = 6.5;
+      this.voiceDoneDelay = 0.25;
       this._emitHUD(true);
     }
 
