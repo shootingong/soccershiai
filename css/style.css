@@ -134,7 +134,7 @@ body {
   align-items: center;
   justify-content: center;
   background: radial-gradient(circle, rgba(250, 204, 21, 0.25) 0%, rgba(15, 23, 42, 0.65) 100%);
-  animation: cutinFade 0.95s ease forwards;
+  animation: cutinIn 0.22s ease forwards;
 }
 
 .cutin-speedlines {
@@ -209,11 +209,9 @@ body {
   to { transform: translateX(0%) rotate(-4deg) scale(1); opacity: 1; }
 }
 
-@keyframes cutinFade {
+@keyframes cutinIn {
   0% { opacity: 0; }
-  12% { opacity: 1; }
-  85% { opacity: 1; }
-  100% { opacity: 0; }
+  100% { opacity: 1; }
 }
 
 /* ==========================================================================
@@ -228,6 +226,27 @@ body {
   align-items: center;
   justify-content: center;
   padding: 16px;
+}
+
+/* キーパーの踏ん張り・ミラクルセーブ時は中央の3D雄姿を隠さないよう上部へ配置 */
+.banner-overlay.banner-top {
+  align-items: flex-start;
+  padding-top: max(186px, calc(env(safe-area-inset-top) + 178px));
+}
+
+.banner-overlay.banner-top .banner-box {
+  padding: 10px 24px;
+  border-width: 4px;
+  border-radius: 20px;
+}
+
+.banner-overlay.banner-top .banner-main {
+  font-size: clamp(24px, 5.8vw, 40px);
+}
+
+.banner-overlay.banner-top .banner-sub {
+  margin-top: 4px;
+  font-size: clamp(13px, 3vw, 18px);
 }
 
 .banner-box {
