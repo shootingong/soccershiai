@@ -104,6 +104,15 @@
       { id: 'special_away_01', style: 'pinch', text: 'うわーっ！ライバルのひっさつシュートが来たーっ！', speak: 'うわーっ！ライバルの、ひっさつシュートが、きたーっ！' },
       { id: 'special_away_02', style: 'pinch', text: '大変だ！ライバルがスーパーシュートを放ったー！', speak: 'たいへんだ！ライバルが、スーパーシュートを、はなったー！' }
     ],
+    specialClash: [
+      { id: 'vo_special_clash', style: 'pinch', text: 'うおおっ！キーパーが受け止めたー！しかしボールがまだ唸っている！耐えられるかーっ！？', speak: 'うおおっ！キーパーがうけとめたー！しかしボールがまだうなっている！たえられるかーっ！？' }
+    ],
+    specialBreakthrough: [
+      { id: 'vo_special_breakthrough', style: 'special', text: '耐えきれなーい！キーパーごと吹っ飛ばして、ゴーーール！！', speak: 'たえきれなーい！キーパーごとふっとばして、ゴーーール！！' }
+    ],
+    specialMiracleSave: [
+      { id: 'vo_special_miracle_save', style: 'special', text: '止めたーっ！なんとひっさつシュートを完全にキャッチしたーっ！ミラクルセーブだーっ！', speak: 'とめたーっ！なんとひっさつシュートをかんぜんにキャッチしたーっ！ミラクルセーブだーっ！' }
+    ],
     gkCatchHome: [
       { id: 'gk_catch_home_01', style: 'excited', text: 'ナイスキャッチ！スーパーセーブだー！', speak: 'ナイス、キャッチ！スーパーセーブだー！' },
       { id: 'gk_catch_home_02', style: 'excited', text: 'やったー！キーパーがしっかり止めた！', speak: 'やったー！キーパーが、しっかり、とめた！' }
@@ -197,8 +206,11 @@
     shootNormal:     { id: 'vo_shot_player',    text: 'シュートを打ったー！' },
     shootLong:       { id: 'vo_shot_player',    text: 'ロングシュートを打ったー！' },
     shootEnemy:      { id: 'vo_shot_enemy',     text: 'ライバルのシュートだ！キーパー守れー！' },
-    specialHome:     { id: 'vo_special_player', text: 'きたーっ！ひっさつミラクルシュートだー！' },
-    specialAway:     { id: 'vo_special_enemy',  text: 'うわーっ！ライバルのひっさつシュート！' },
+    specialHome:          { id: 'vo_special_player',       text: 'きたーっ！ひっさつミラクルシュートだー！' },
+    specialAway:          { id: 'vo_special_enemy',        text: 'うわーっ！ライバルのひっさつシュート！' },
+    specialClash:         { id: 'vo_special_clash',        text: 'うおおっ！キーパーが受け止めたー！しかしボールがまだ唸っている！耐えられるかーっ！？' },
+    specialBreakthrough:  { id: 'vo_special_breakthrough', text: '耐えきれなーい！キーパーごと吹っ飛ばして、ゴーーール！！' },
+    specialMiracleSave:   { id: 'vo_special_miracle_save', text: '止めたーっ！なんとひっさつシュートを完全にキャッチしたーっ！ミラクルセーブだーっ！' },
     gkCatchHome:     { id: 'vo_save_player',    text: 'スーパーキャッチ！ナイスキーパー！' },
     gkCatchAway:     { id: 'vo_save_enemy',     text: 'おしいっ！相手キーパーに止められたー！' },
     gkThrow:         { id: 'vo_gk_throw',       text: 'キーパー、すかさず味方へスロー！' },
@@ -463,6 +475,7 @@
 
       this.currentAudio = null;
       this.isAudioPlaying = false;
+      this.queuedSpeech = null;
       this.announcerPreloaded = false;
       this.VOICE_LINES = VOICE_LINES;
       this.ANNOUNCER_MAP = ANNOUNCER_MAP;
@@ -626,6 +639,7 @@
             this.currentAudio = null;
             this.isAudioPlaying = false;
             this._syncBgmScheduler();
+            this._flushQueuedSpeech();
           }
         });
         audio.addEventListener('ended', () => {
@@ -633,6 +647,7 @@
             this.currentAudio = null;
             this.isAudioPlaying = false;
             this._syncBgmScheduler();
+            this._flushQueuedSpeech();
           }
         });
         this.audioCache[url] = audio;
@@ -912,9 +927,10 @@
       src.stop(startTime + 0.05);
     }
 
-    /** 再生中の音声ファイル（Web Audio / HTMLAudio）および読み上げを即停止 */
+    /** 再生中の音声ファイル（Web Audio / HTMLAudio）および読み上げ・予約キューを即停止 */
     stopVoice() {
       this.voicePlayToken++;
+      this.queuedSpeech = null;
       if (this.activeVoiceSource) {
         try {
           this.activeVoiceSource.onended = null;
@@ -969,12 +985,32 @@
       return false;
     }
 
-    /** 外部（ゲームエンジン等）から実況音声の再生中状態を参照する公開API */
+    /** 外部（ゲームエンジン等）から実況音声の再生中（予約待機中含む）状態を参照する公開API */
     isSpeaking() {
       if (!this.voiceEnabled || this.tabMuted) return false;
+      if (this.queuedSpeech) return true;
       // AudioContext が未再開（サスペンド）で Web Audio 発音が進まない場合は待機ロックを防ぐ
       if (this.activeVoiceSource && this.ctx && this.ctx.state !== 'running') return false;
       return this._isSpeakingNow();
+    }
+
+    /** 現在再生中の音声が終わった直後に、予約されていた次の実況を重なりゼロで連結再生 */
+    _flushQueuedSpeech() {
+      if (!this.queuedSpeech) return;
+      const next = this.queuedSpeech;
+      this.queuedSpeech = null;
+      if (!this.voiceEnabled || this.tabMuted) return;
+
+      this.lastSpeakTime = performance.now();
+      this.lastPriority = next.priority;
+      if (this.onCommentaryCallback && next.displayText) {
+        this.onCommentaryCallback(next.displayText);
+      }
+      if (next.announcerUrl) {
+        this._playVoiceUrl(next.announcerUrl, null, next.speechText, next.styleName, next.opts);
+      } else {
+        this._speakWebSpeech(next.speechText, next.styleName, next.opts);
+      }
     }
 
     /** 登録済みファイル数などのステータスを返す（デバッグ・確認用） */
@@ -999,15 +1035,16 @@
     /**
      * 日本語実況を再生（audio/voices-announcer/ の熱血アナウンサー音声を Web Audio で優先再生）
      * @param {string} key ANNOUNCER_MAP のキーまたは直接テキスト
-     * @param {object} opts { priority: 1|2|3, text?: string, pitch?: number, rate?: number }
+     * @param {object} opts { priority: 1|2|3, queueAfterCurrent?: boolean, text?: string, pitch?: number, rate?: number }
      */
     say(key, opts = {}) {
       const priority = opts.priority !== undefined ? opts.priority : 2;
+      const queueAfterCurrent = Boolean(opts.queueAfterCurrent);
       const now = performance.now();
 
-      // 連続発声の間隔制御（ゴール・ひっさつ等の重要度3は即割り込み許可、通常パス等の重要度1は間隔を空ける）
+      // 連続発声の間隔制御（ゴール・ひっさつ等の重要度3および予約キュー指定は即時受理）
       const cooldown = priority >= 3 ? 300 : (priority === 2 ? 1100 : 2800);
-      if (now - this.lastSpeakTime < cooldown && priority <= this.lastPriority && priority < 3) {
+      if (!queueAfterCurrent && now - this.lastSpeakTime < cooldown && priority <= this.lastPriority && priority < 3) {
         return;
       }
 
@@ -1022,17 +1059,37 @@
       const speechText = toNaturalSpeechText(displayText);
       const styleName = (fallbackItem && fallbackItem.style) || (priority >= 3 ? 'excited' : 'normal');
 
+      if (!this.voiceEnabled || this.tabMuted) {
+        // ミュート時も画面上の吹き出し実況テロップだけは即時更新
+        if (this.onCommentaryCallback) this.onCommentaryCallback(displayText);
+        return;
+      }
+
+      // 前の音声（シュート実況など）が鳴っている最中にゴール・キャッチ等が来た場合：
+      // 前の声を途中で切ったり重ねたりせず、言い終わった瞬間に間髪入れず連結再生する！
+      const audioActuallyPlaying = this._isSpeakingNow() && !(this.activeVoiceSource && this.ctx && this.ctx.state !== 'running');
+      if (queueAfterCurrent && audioActuallyPlaying) {
+        this.queuedSpeech = {
+          key,
+          displayText,
+          speechText,
+          announcerUrl,
+          styleName,
+          opts,
+          priority
+        };
+        return;
+      }
+
       const prevSpeakTime = this.lastSpeakTime;
       const prevPriority = this.lastPriority;
       this.lastSpeakTime = now;
       this.lastPriority = priority;
 
-      // 画面上の吹き出し実況テロップは常に表示（ミュート時でも楽しめる）
+      // 画面上の吹き出し実況テロップを表示
       if (this.onCommentaryCallback) {
         this.onCommentaryCallback(displayText);
       }
-
-      if (!this.voiceEnabled || this.tabMuted) return;
 
       // 再生中の割り込み制御（大事な実況は前の発話を即キャンセルして再生、重要度1は再生中を邪魔しない）
       if (priority >= 3) {
@@ -1085,6 +1142,15 @@
             return;
           }
           try {
+            // 二重発声を物理的に防ぐため、直前に残っているソースがあれば必ず停止
+            if (this.activeVoiceSource) {
+              try {
+                this.activeVoiceSource.onended = null;
+                this.activeVoiceSource.stop();
+                this.activeVoiceSource.disconnect();
+              } catch (e) {}
+              this.activeVoiceSource = null;
+            }
             const source = this.ctx.createBufferSource();
             source.buffer = buf;
             source.connect(this.voiceGain);
@@ -1096,6 +1162,7 @@
                 this.activeVoiceSource = null;
                 this.isAudioPlaying = false;
                 this._syncBgmScheduler();
+                this._flushQueuedSpeech();
               }
             };
             source.start(0);
@@ -1193,6 +1260,7 @@
             this.currentUtterance = null;
             this.isSpeechPlaying = false;
             this._syncBgmScheduler();
+            this._flushQueuedSpeech();
           }
         };
         utter.onend = finish;
@@ -1288,6 +1356,11 @@
             this._whistle(0.16, now);
             this._whistle(0.16, now + 0.22);
             this._whistle(0.48, now + 0.44);
+            break;
+          case 'clashPulse':
+            // ひっさつキャッチ対決中のドキドキ鼓動＆ボール唸り音
+            this._tone(125, 68, 0.14, 'triangle', 0.24, now);
+            this._noise(0.11, 780, 0.12, now, 420);
             break;
           case 'card':
             // ファウル・カード提示時のインパクト音

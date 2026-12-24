@@ -994,6 +994,24 @@
       return;
     }
 
+    if (type === 'gkStruggle') {
+      // ひっさつシュートを受け止めて必死にブルブル踏ん張るコミカルポーズ
+      a.t += dt;
+      const shakeX = Math.sin(clockTime * 58) * 0.09;
+      const shakeZ = Math.cos(clockTime * 47) * 0.04;
+      ch.bodyRoot.position.set(shakeX, -0.08 + Math.abs(Math.sin(clockTime * 32)) * 0.05, shakeZ);
+      ch.bodyRoot.rotation.set(-0.24, Math.sin(clockTime * 28) * 0.07, Math.sin(clockTime * 42) * 0.12);
+      ch.headGroup.rotation.set(0.18, 0, Math.sin(clockTime * 38) * 0.10);
+      ch.leftLeg.pivot.rotation.set(-0.38, 0, -0.25);
+      ch.rightLeg.pivot.rotation.set(0.32, 0, 0.25);
+      ch.leftArm.rotation.set(-1.42, 0.45, -0.28);
+      ch.rightArm.rotation.set(-1.42, -0.45, 0.28);
+      ch.leftArm.scale.set(1, 1.08, 1);
+      ch.rightArm.scale.set(1, 1.08, 1);
+      Soccer3D.updateCharacterShadow(ch);
+      return;
+    }
+
     if (type === 'gkThrow') {
       a.t += dt;
       const p = Math.min(1, a.t / Math.max(0.1, a.dur || 0.52));

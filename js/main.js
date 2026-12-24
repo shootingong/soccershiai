@@ -207,8 +207,10 @@
       bannerMain.textContent = main;
       bannerSub.textContent = sub || '';
       bannerBox.className = 'banner-box';
+      const isTop = (kind === 'clashTop' || kind === 'saveTop');
+      bannerOverlay.classList.toggle('banner-top', isTop);
       if (kind === 'away') bannerBox.classList.add('away-goal');
-      if (kind === 'info') bannerBox.classList.add('info-banner');
+      if (kind === 'info' || kind === 'clashTop') bannerBox.classList.add('info-banner');
       if (kind === 'yellow') bannerBox.classList.add('yellow-card');
       if (kind === 'red') bannerBox.classList.add('red-card');
       bannerOverlay.classList.remove('hidden');
@@ -376,6 +378,10 @@
             actionHint.textContent = '⚽ PK！ ゴールのねらうばしょ か ボタンをタップでシュート！';
           } else if (state.uiMode === 'pkEnemyAim') {
             actionHint.textContent = '⚠️ ライバルのPK！ 飛んでくるボールかボタンでキャッチしよう！';
+          } else if (state.uiMode === 'specialClash') {
+            actionHint.textContent = '⚡ ボールがブルブルしてる!! 耐えられるか…!? 吹っ飛ばされるか…!?';
+          } else if (state.uiMode === 'specialClashSave') {
+            actionHint.textContent = '🧤 ミラクルセーブ!! ひっさつシュートを とめたーっ!!';
           } else if (state.uiMode === 'freeKickHome') {
             actionHint.textContent = '⚽ フリーキック！ 味方タップでパス / 芝Wタップで浮き球 / ゴールでシュート！';
           } else if (state.uiMode === 'freeKickAway') {
@@ -671,6 +677,20 @@
     } else if (params.get('mode') === 'special') {
       beginNewMatch();
       engine.tension.home = 100;
+      engine.phase = 'playing';
+      engine._emitHUD(true);
+    } else if (params.get('mode') === 'special_break') {
+      // 検証用：ひっさつシュート → 100%キャッチブルブル対決 → 吹っ飛ばし＆ネット破壊ゴール
+      beginNewMatch();
+      engine.tension.home = 100;
+      engine.forceSpecialClashMode = 'break';
+      engine.phase = 'playing';
+      engine._emitHUD(true);
+    } else if (params.get('mode') === 'special_save') {
+      // 検証用：ひっさつシュート → 100%キャッチブルブル対決 → 奇跡の完全キャッチ
+      beginNewMatch();
+      engine.tension.home = 100;
+      engine.forceSpecialClashMode = 'save';
       engine.phase = 'playing';
       engine._emitHUD(true);
     } else if (params.get('mode') === 'freekick') {

@@ -58,6 +58,8 @@
     rearFoulChance: 0.50,   // 後方からのスライディング奪取時にファウルになる確率 50%
     yellowCardChance: 0.20, // ファウルのうちイエローカードになる確率 20%
     redCardChance: 0.05,    // ファウルのうちレッドカードになる確率 5%
+    specialCatchClashChance: 0.10, // ひっさつシュートをGKがいったん受け止めてブルブル対決になる確率（敵味方とも10%）
+    specialClashBreakChance: 0.50, // ブルブル焦らし後にGKを吹っ飛ばしてゴールになる確率 50%（残り50%は完全キャッチ）
     interceptRadius: 2.15,  // パス軌道上のインターセプト判定半径
     enemySlideInterval: 3.3,// 敵がスライディングを仕掛ける目安間隔（秒）
     stunDurationSteal: 1.15,// ボールを奪われて転んだときの硬直（秒）
