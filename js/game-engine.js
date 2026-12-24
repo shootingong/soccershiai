@@ -233,9 +233,11 @@
         ripX: 0, ripY: 1.6, ripZ: -46.5, outSign: -1
       };
 
-      // 敵AI制御タイマー
+      // 敵AI制御＆攻撃時オフザボールサポート更新タイマー
       this.enemySlideCooldown = 2.0;
       this.enemyActionCooldown = 1.0;
+      this._supportUpdateTimer = 0;
+      this._lastSupportAnchor = null;
 
       // PK状態（試合終了後のPK戦 と ペナルティエリア内ファウルによる試合中PK の両方を管理）
       this.pk = {
@@ -337,8 +339,8 @@
             sentOff: false,
             exprMood: 'normal',
             exprTimer: 0,
-            targetX: isHome ? slot.x : -slot.x,
-            targetZ: isHome ? slot.z : -slot.z
+            supportTargetX: isHome ? slot.x : -slot.x,
+            supportTargetZ: isHome ? slot.z : -slot.z
           };
 
           this.players.push(player);
@@ -590,6 +592,8 @@
           p.z = team === 'home' ? 0.9 : -0.9;
         }
         p.rotY = p.team === 'home' ? Math.PI : 0;
+        p.supportTargetX = p.x;
+        p.supportTargetZ = p.z;
         p.char.root.position.set(p.x, 0, p.z);
         p.char.root.rotation.set(0, p.rotY, 0);
         p.char.playAction(p.isGK ? 'keeperIdle' : 'idle', { loop: true });
@@ -601,6 +605,8 @@
       this.ball.setPosition(0, this.ball.radius, 0);
       this.enemySlideCooldown = 2.4;
       this.enemyActionCooldown = 1.6;
+      this._supportUpdateTimer = 0;
+      this._lastSupportAnchor = null;
       this.replay.clear();
     }
 
@@ -949,21 +955,28 @@
       }
     }
 
-    _evaluatePassSafety(fromP, toP) {
-      const enemies = fromP.team === 'home' ? this.awayPlayers : this.homePlayers;
+    /** 始点→終点のパスコース上で最も近い有効な相手フィールド選手までの距離（m）を算出 */
+    _computePassLaneClearance(fromX, fromZ, toX, toZ, enemies) {
       let minDist = 12;
-      const vx = toP.x - fromP.x;
-      const vz = toP.z - fromP.z;
+      const vx = toX - fromX;
+      const vz = toZ - fromZ;
       const lenSq = vx * vx + vz * vz;
       if (lenSq < 0.01) return 0;
-      for (const e of enemies) {
-        if (e.isGK) continue;
-        const t = clamp(((e.x - fromP.x) * vx + (e.z - fromP.z) * vz) / lenSq, 0.08, 0.96);
-        const px = fromP.x + vx * t;
-        const pz = fromP.z + vz * t;
+      for (let i = 0; i < enemies.length; i++) {
+        const e = enemies[i];
+        if (e.sentOff || e.isGK || e.stunTimer > 0) continue;
+        const t = clamp(((e.x - fromX) * vx + (e.z - fromZ) * vz) / lenSq, 0.08, 0.96);
+        const px = fromX + vx * t;
+        const pz = fromZ + vz * t;
         const d = dist2D(e.x, e.z, px, pz);
         if (d < minDist) minDist = d;
       }
+      return minDist;
+    }
+
+    _evaluatePassSafety(fromP, toP) {
+      const enemies = fromP.team === 'home' ? this.awayPlayers : this.homePlayers;
+      const minDist = this._computePassLaneClearance(fromP.x, fromP.z, toP.x, toP.z, enemies);
       return clamp(minDist / 8, 0, 1);
     }
 
@@ -2548,21 +2561,207 @@
         return;
       }
 
-      // 前方に味方がいて、目の前に青い守備がいるときはパスも使う
-      const closeBlue = this.homePlayers.some(h => !h.sentOff && !h.isGK && dist2D(h.x, h.z, carrier.x, carrier.z) < 6.0);
-      if (closeBlue && Math.random() < 0.45) {
-        const mates = this.awayPlayers.filter(a => !a.sentOff && a !== carrier && !a.isGK && a.stunTimer <= 0 && a.z > carrier.z - 2);
-        if (mates.length) {
-          const target = mates[Math.floor(Math.random() * mates.length)];
-          if (dist2D(carrier.x, carrier.z, target.x, target.z) >= 6) {
-            this._executePass(carrier, target);
-            this.enemyActionCooldown = 1.6;
-            return;
+      // 前方やオープンな味方がいるとき（プレスを受けている時、または絶好のフリー味方がいる時）はパスで展開
+      const closeBlue = this.homePlayers.some(h => !h.sentOff && !h.isGK && dist2D(h.x, h.z, carrier.x, carrier.z) < 6.5);
+      const tryPassProb = closeBlue ? 0.56 : 0.22;
+      if (Math.random() < tryPassProb) {
+        let bestTarget = null;
+        let bestScore = -Infinity;
+        for (const a of this.awayPlayers) {
+          if (a.sentOff || a === carrier || a.isGK || a.stunTimer > 0) continue;
+          const d = dist2D(carrier.x, carrier.z, a.x, a.z);
+          if (d < 6.5 || d > 27) continue;
+          const safety = this._evaluatePassSafety(carrier, a);
+          if (safety < 0.42) continue;
+          const fwdGain = a.z - carrier.z;
+          if (!closeBlue && fwdGain < 2.5) continue;
+          const score = safety * 22 + fwdGain * 1.15 - Math.abs(d - 13) * 0.35 + Math.random() * 2.5;
+          if (score > bestScore) {
+            bestScore = score;
+            bestTarget = a;
           }
+        }
+        if (bestTarget) {
+          this._executePass(carrier, bestTarget);
+          this.enemyActionCooldown = 1.55;
+          return;
         }
       }
 
       this.enemyActionCooldown = 0.85 + Math.random() * 0.55;
+    }
+
+    /**
+     * 攻撃側チーム（敵味方共通）のボール保持者以外のフィールド選手に対して、
+     * 「パスコースが通りやすく・敵マークを外し・味方同士の位置もパス角度も被らない」移動先を算出
+     */
+    _updateAttackSupportTargets(anchor) {
+      const team = anchor.team;
+      const fwd = team === 'home' ? -1 : 1; // ホーム:-Z方向、アウェイ:+Z方向へ攻撃
+      const halfW = this.PITCH.halfW;
+      const halfL = this.PITCH.halfL;
+      const targetGoalZ = team === 'home' ? -halfL : halfL;
+      const ownGoalZ = -targetGoalZ;
+
+      const teamList = team === 'home' ? this.homePlayers : this.awayPlayers;
+      const enemyList = team === 'home' ? this.awayPlayers : this.homePlayers;
+      const enemies = enemyList.filter(e => !e.sentOff && !e.isGK && e.stunTimer <= 0);
+
+      // 役割優先順位を固定してフレーム間の入れ替わり・フラつきを防止
+      const roleOrder = { ST: 0, LW: 1, RW: 2, LCM: 3, RCM: 4, CM: 5, LB: 6, RB: 7, LCB: 8, RCB: 9 };
+      const mates = teamList
+        .filter(p => !p.sentOff && !p.isGK && p !== anchor)
+        .sort((a, b) => (roleOrder[a.role] !== undefined ? roleOrder[a.role] : 10) - (roleOrder[b.role] !== undefined ? roleOrder[b.role] : 10));
+
+      // GK保持中はゴール前から前線へ広く展開できるよう基準Zを前へ寄せる
+      const refZ = anchor.isGK ? (ownGoalZ + fwd * 22) : anchor.z;
+      const distToOppGoal = Math.max(2, (targetGoalZ - refZ) * fwd);
+      const distFromOwnGoal = Math.max(2, (refZ - ownGoalZ) * fwd);
+      const fwdScale = clamp((distToOppGoal - 5) / 14, 0.25, 1.0);
+      const backScale = clamp((distFromOwnGoal - 6) / 14, 0.18, 1.0);
+
+      const interceptNeed = this.cfg.DEFENSE.interceptRadius + 1.25;
+      const minX = -halfW + 3.0;
+      const maxX = halfW - 3.0;
+      const minZ = -halfL + 3.8;
+      const maxZ = halfL - 3.8;
+
+      // 既に割り当てた味方のターゲット座標・角度リスト（かぶり防止の基準）
+      const assigned = [];
+      const offsets = [
+        [0, 0],
+        [-5.2, 0], [5.2, 0],
+        [0, fwd * 4.8], [0, -fwd * 4.6],
+        [-4.5, fwd * 4.0], [4.5, fwd * 4.0],
+        [-4.5, -fwd * 3.8], [4.5, -fwd * 3.8]
+      ];
+
+      for (let mIdx = 0; mIdx < mates.length; mIdx++) {
+        const m = mates[mIdx];
+        const isFrontMid = (m.role === 'ST' || m.role === 'LW' || m.role === 'RW' || m.role === 'LCM' || m.role === 'RCM' || m.role === 'CM');
+
+        // 役割別の基準サポート座標（ボール保持者の位置に応じて自然なパス三角形を作る）
+        let prefX;
+        let fwdOff;
+        if (m.role === 'ST') {
+          fwdOff = 11.5 * fwdScale;
+          prefX = Math.abs(anchor.x) < 6.5 ? (anchor.x >= 0 ? -5.8 : 5.8) : clamp(-anchor.x * 0.25, -5.5, 5.5);
+        } else if (m.role === 'LW' || m.role === 'RW') {
+          fwdOff = 9.6 * fwdScale;
+          prefX = m.homeX * 0.72 + anchor.x * 0.20;
+          if (Math.abs(prefX - anchor.x) < 6.5) {
+            if (Math.abs(anchor.x) > 13 && anchor.x * m.homeX > 0) {
+              // 保持者がすでに同じサイド際にいるときは内側のハーフスペースへ切り込んでパスコースを作る
+              prefX = anchor.x - (m.homeX >= 0 ? 9.0 : -9.0);
+            } else {
+              prefX += (m.homeX >= 0 ? 5.5 : -5.5);
+            }
+          }
+        } else if (m.role === 'LCM' || m.role === 'RCM') {
+          fwdOff = 4.2 * fwdScale;
+          prefX = m.homeX * 0.76 + anchor.x * 0.22;
+        } else if (m.role === 'CM') {
+          fwdOff = anchor.isGK ? 0.5 : (-5.2 * backScale);
+          prefX = clamp(-anchor.x * 0.38, -8.5, 8.5);
+        } else if (m.role === 'LB' || m.role === 'RB') {
+          fwdOff = anchor.isGK ? -6.5 : (-8.6 * backScale);
+          prefX = m.homeX * 0.85 + anchor.x * 0.14;
+        } else {
+          // LCB / RCB
+          fwdOff = anchor.isGK ? -11.5 : (-15.5 * backScale);
+          prefX = m.homeX * 0.90 + anchor.x * 0.12;
+        }
+
+        const baseX = clamp(prefX, minX, maxX);
+        const baseZ = clamp(refZ + fwd * fwdOff, minZ, maxZ);
+
+        let bestX = baseX;
+        let bestZ = baseZ;
+        let bestScore = -Infinity;
+        let bestAngle = Math.atan2(baseX - anchor.x, baseZ - anchor.z);
+        let bestDCar = dist2D(anchor.x, anchor.z, baseX, baseZ);
+
+        // 周辺9候補＋現在ターゲット維持（ヒステリシス）を評価して最適ポケットを選ぶ
+        const totalCands = offsets.length + 1;
+        for (let c = 0; c < totalCands; c++) {
+          let tx, tz;
+          if (c < offsets.length) {
+            tx = clamp(baseX + offsets[c][0], minX, maxX);
+            tz = clamp(baseZ + offsets[c][1], minZ, maxZ);
+          } else {
+            tx = clamp(m.supportTargetX, minX, maxX);
+            tz = clamp(m.supportTargetZ, minZ, maxZ);
+          }
+
+          const dCar = dist2D(anchor.x, anchor.z, tx, tz);
+          const candAngle = Math.atan2(tx - anchor.x, tz - anchor.z);
+
+          // 1. パスコースの通りやすさ（インターセプト回避）
+          const laneClear = this._computePassLaneClearance(anchor.x, anchor.z, tx, tz, enemies);
+          let score = Math.min(laneClear, 7.5) * 4.4;
+          if (laneClear < interceptNeed) {
+            score -= 28 * (1 - laneClear / interceptNeed);
+          }
+
+          // 2. 相手DFからのマーク外し（フリースペース確保）
+          let minEnemyDist = 12;
+          for (let eIdx = 0; eIdx < enemies.length; eIdx++) {
+            const ed = dist2D(enemies[eIdx].x, enemies[eIdx].z, tx, tz);
+            if (ed < minEnemyDist) minEnemyDist = ed;
+          }
+          score += Math.min(minEnemyDist, 8.0) * 2.4;
+          if (minEnemyDist < 4.6) {
+            score -= 18 * (1 - minEnemyDist / 4.6);
+          }
+
+          // 3. ボール保持者との適正距離（近すぎて密集／遠すぎて届かないを回避）
+          if (dCar < 7.4) {
+            score -= 38 * (1 - dCar / 7.4);
+          }
+          const maxIdeal = isFrontMid ? 22.0 : 30.0;
+          if (dCar > maxIdeal) {
+            score -= (dCar - maxIdeal) * (isFrontMid ? 1.15 : 0.70);
+          }
+
+          // 4. 他の味方との距離＆パス角度のかぶり防止
+          for (let aIdx = 0; aIdx < assigned.length; aIdx++) {
+            const other = assigned[aIdx];
+            const dMate = dist2D(tx, tz, other.x, other.z);
+            if (dMate < 8.6) {
+              score -= 70 * (1 - dMate / 8.6);
+            }
+            // パス射程内の味方同士が同じ直線パスコース上に並ぶのを防ぐ
+            if (dCar < 26 && other.dCar < 26) {
+              const angDiff = Math.abs(Math.atan2(Math.sin(candAngle - other.angle), Math.cos(candAngle - other.angle)));
+              if (angDiff < 0.45) {
+                score -= 30 * (1 - angDiff / 0.45);
+              }
+            }
+          }
+
+          // 5. フォーメーション基準位置の尊重＋移動の滑らかさ（ヒステリシス）＋縦画面視認性
+          score -= dist2D(tx, tz, baseX, baseZ) * 0.82;
+          const dPrev = dist2D(tx, tz, m.supportTargetX, m.supportTargetZ);
+          if (dPrev < 5.5) {
+            score += (5.5 - dPrev) * 0.55;
+          }
+          if (isFrontMid && Math.abs(tx - anchor.x) <= 17.5) {
+            score += 2.2;
+          }
+
+          if (score > bestScore) {
+            bestScore = score;
+            bestX = tx;
+            bestZ = tz;
+            bestAngle = candAngle;
+            bestDCar = dCar;
+          }
+        }
+
+        m.supportTargetX = bestX;
+        m.supportTargetZ = bestZ;
+        assigned.push({ x: bestX, z: bestZ, angle: bestAngle, dCar: bestDCar });
+      }
     }
 
     /** 全22選手の移動・並走守備・スライディング・GKポジション更新 */
@@ -2594,6 +2793,25 @@
             this.enemySlideCooldown = 0.45;
           }
         }
+      }
+
+      // 攻撃側チーム（敵味方とも）のパス受けサポート配置を一定間隔または保持者変更時に更新
+      const supportAnchor =
+        carrier ||
+        (bs.mode === 'gkHold' && bs.carrier ? bs.carrier : null) ||
+        ((bs.mode === 'pass' || bs.mode === 'lobPass' || bs.mode === 'gkThrow') && bs.toPlayer && !bs.toPlayer.sentOff ? bs.toPlayer : null);
+      if (supportAnchor) {
+        if (this._lastSupportAnchor !== supportAnchor) {
+          this._lastSupportAnchor = supportAnchor;
+          this._supportUpdateTimer = 0;
+        }
+        this._supportUpdateTimer -= dt;
+        if (this._supportUpdateTimer <= 0) {
+          this._updateAttackSupportTargets(supportAnchor);
+          this._supportUpdateTimer = 0.22;
+        }
+      } else {
+        this._lastSupportAnchor = null;
       }
 
       // 並走守備をする味方の上位3人を事前決定（敵がボール保持時）
@@ -2866,6 +3084,13 @@
           continue;
         }
 
+        // 8.5. 攻撃側チームの保持者以外のメンバー（敵味方とも）：パスを受けやすく重ならない位置へ移動！
+        if (supportAnchor && p.team === supportAnchor.team && p !== supportAnchor) {
+          this._movePlayerToward(p, p.supportTargetX, p.supportTargetZ, this.cfg.SPEED.supportRun * 1.12, dt);
+          SoccerGame.MatchAssets.updateMatchCharacter(p.char, dt, this.clockTime + i * 0.3);
+          continue;
+        }
+
         // 9. 守備時の並走ロジック（敵がボール保持時、味方は一定距離を保って並走！）
         if (shadowHomeSet && shadowHomeSet.has(p) && carrier) {
           const d = dist2D(p.x, p.z, carrier.x, carrier.z);
@@ -3031,27 +3256,43 @@
     }
 
     _separateOverlappingPlayers(dt) {
-      const minSep = 1.9;
+      const carrier = this.ballState.mode === 'carried' ? this.ballState.carrier : null;
+      const halfW = this.PITCH.halfW - 1.5;
+      const halfL = this.PITCH.halfL - 1.5;
       for (let i = 0; i < this.players.length; i++) {
         const a = this.players[i];
         if (a.sentOff || a.isGK) continue;
         for (let j = i + 1; j < this.players.length; j++) {
           const b = this.players[j];
           if (b.sentOff || b.isGK) continue;
+          const sameTeam = (a.team === b.team);
+          // 同じチーム同士はより広く間隔を空けて重なり・タップ被りを防ぐ
+          const minSep = (sameTeam && a.slideTimer <= 0 && b.slideTimer <= 0 && a.stunTimer <= 0 && b.stunTimer <= 0) ? 3.5 : 1.9;
           const dx = b.x - a.x;
           const dz = b.z - a.z;
           const dSq = dx * dx + dz * dz;
           if (dSq > 0.0001 && dSq < minSep * minSep) {
             const d = Math.sqrt(dSq);
-            const push = (minSep - d) * 0.5 * Math.min(1, dt * 8);
+            const push = (minSep - d) * Math.min(1, dt * (sameTeam ? 6.5 : 8));
             const nx = dx / d;
             const nz = dz / d;
-            a.x -= nx * push;
-            a.z -= nz * push;
-            b.x += nx * push;
-            b.z += nz * push;
-            a.char.root.position.set(a.x, 0, a.z);
-            b.char.root.position.set(b.x, 0, b.z);
+            // 同チームで一方がボール保持者なら、保持者のドリブルを妨げず周囲の味方側だけを退避させる
+            if (sameTeam && a === carrier) {
+              b.x = clamp(b.x + nx * push, -halfW, halfW);
+              b.z = clamp(b.z + nz * push, -halfL, halfL);
+              b.char.root.position.set(b.x, 0, b.z);
+            } else if (sameTeam && b === carrier) {
+              a.x = clamp(a.x - nx * push, -halfW, halfW);
+              a.z = clamp(a.z - nz * push, -halfL, halfL);
+              a.char.root.position.set(a.x, 0, a.z);
+            } else {
+              a.x = clamp(a.x - nx * push * 0.5, -halfW, halfW);
+              a.z = clamp(a.z - nz * push * 0.5, -halfL, halfL);
+              b.x = clamp(b.x + nx * push * 0.5, -halfW, halfW);
+              b.z = clamp(b.z + nz * push * 0.5, -halfL, halfL);
+              a.char.root.position.set(a.x, 0, a.z);
+              b.char.root.position.set(b.x, 0, b.z);
+            }
           }
         }
       }
