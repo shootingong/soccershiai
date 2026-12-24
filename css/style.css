@@ -18,7 +18,7 @@
   --green-dark: #15803d;
   --surface: rgba(255, 255, 255, 0.94);
   --shadow-strong: 0 8px 24px rgba(15, 23, 42, 0.28);
-  --font-main: 'Hiragino Maru Gothic ProN', 'Rounded Mplus 1c', 'BIZ UDPGothic', 'Yu Gothic UI', 'Meiryo', sans-serif;
+  --font-main: 'M PLUS Rounded 1c', 'Hiragino Maru Gothic ProN', 'BIZ UDPGothic', 'Yu Gothic UI', 'Meiryo', sans-serif;
 }
 
 * {
@@ -611,6 +611,20 @@ body {
   color: #0f172a;
 }
 
+.icon-only-btn {
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  justify-content: center;
+  border-radius: 14px;
+}
+
+.ctrl-svg {
+  width: 22px;
+  height: 22px;
+  display: block;
+}
+
 /* 実況吹き出し（ピッチ中央を塞がず上部HUD直下に配置） */
 .commentary-bar {
   position: absolute;
@@ -974,21 +988,20 @@ body {
 }
 
 /* ==========================================================================
-   モーダル画面（タイトル・一時停止・試合結果）
+   モーダル画面（あそびかた・一時停止・確認・試合結果）
    ========================================================================== */
 .modal-screen {
   position: absolute;
   inset: 0;
-  z-index: 50;
+  z-index: 55;
   display: flex;
   align-items: center;
   justify-content: center;
   padding: 16px;
-  background: rgba(15, 23, 42, 0.45);
+  background: rgba(15, 23, 42, 0.48);
   backdrop-filter: blur(4px);
 }
 
-.title-card,
 .modal-card {
   width: min(94vw, 500px);
   max-height: 92dvh;
@@ -1261,6 +1274,224 @@ body {
 
 .stat-val {
   font-size: 18px;
+  font-weight: 900;
+  color: #0f172a;
+}
+
+/* ==========================================================================
+   すっきりタイトル画面（3Dスタジアム全面表示＋デカ極太タイトルロゴ＋はじめるボタン）
+   ========================================================================== */
+.title-screen-clean {
+  position: absolute;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  padding: max(96px, 12dvh) 16px max(108px, 14dvh) 16px;
+  background: linear-gradient(
+    180deg,
+    rgba(15, 23, 42, 0.34) 0%,
+    rgba(15, 23, 42, 0.05) 38%,
+    rgba(15, 23, 42, 0.08) 68%,
+    rgba(15, 23, 42, 0.45) 100%
+  );
+  pointer-events: auto;
+}
+
+.title-corner-fs {
+  position: absolute;
+  top: max(14px, env(safe-area-inset-top));
+  right: max(14px, env(safe-area-inset-right));
+  width: 48px;
+  height: 48px;
+  border-radius: 15px;
+  background: rgba(255, 255, 255, 0.92);
+  z-index: 52;
+}
+
+.title-corner-howto {
+  position: absolute;
+  right: max(16px, env(safe-area-inset-right));
+  bottom: max(18px, env(safe-area-inset-bottom));
+  z-index: 52;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 9px 15px;
+  border-radius: 999px;
+  border: 3px solid #0f172a;
+  background: rgba(255, 255, 255, 0.94);
+  color: #0f172a;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 900;
+  cursor: pointer;
+  box-shadow: 0 4px 0 #0f172a;
+}
+
+.title-corner-howto:active {
+  transform: translateY(2px);
+  box-shadow: 0 2px 0 #0f172a;
+}
+
+.title-hero-logo-wrap {
+  width: 100%;
+  text-align: center;
+  padding: 0 8px;
+  animation: heroLogoFloat 3.2s ease-in-out infinite;
+}
+
+@keyframes heroLogoFloat {
+  0%, 100% { transform: translateY(0px) rotate(-2deg); }
+  50% { transform: translateY(-7px) rotate(-1deg); }
+}
+
+.title-hero-logo {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  font-family: 'Dela Gothic One', 'M PLUS Rounded 1c', 'Hiragino Maru Gothic ProN', 'BIZ UDPGothic', sans-serif;
+  line-height: 1.06;
+}
+
+.hero-logo-sub {
+  display: inline-block;
+  font-size: clamp(28px, 6.8vw, 52px);
+  font-weight: 900;
+  letter-spacing: 0.06em;
+  color: #fde047;
+  paint-order: stroke fill;
+  -webkit-text-stroke: 8px #0f172a;
+  text-shadow:
+    0px  6px 0 #c2410c,
+    0px 10px 18px rgba(15, 23, 42, 0.55);
+}
+
+.hero-logo-main {
+  display: inline-block;
+  font-size: clamp(42px, 11.4vw, 90px);
+  font-weight: 900;
+  letter-spacing: 0.03em;
+  color: #ffffff;
+  paint-order: stroke fill;
+  -webkit-text-stroke: 12px #0f172a;
+  text-shadow:
+    0px  8px 0 #1d4ed8,
+    0px 13px 0 #0f172a,
+    0px 20px 28px rgba(15, 23, 42, 0.6);
+  white-space: nowrap;
+}
+
+.title-hero-cta-wrap {
+  width: min(88vw, 460px);
+}
+
+.title-start-btn {
+  padding: 24px 26px;
+  font-size: clamp(24px, 5.8vw, 34px);
+  border-radius: 28px;
+  border-width: 4.5px;
+  box-shadow: 0 8px 0 #0f172a, 0 14px 32px rgba(15, 23, 42, 0.48);
+  animation: startBtnPulse 1.4s ease-in-out infinite alternate;
+}
+
+@keyframes startBtnPulse {
+  from { transform: scale(1); }
+  to { transform: scale(1.03); }
+}
+
+.title-start-btn:active {
+  animation: none;
+  transform: translateY(5px);
+  box-shadow: 0 3px 0 #0f172a;
+}
+
+/* あそびかた1ページモーダル（子供向けに明るくパッと読めるデザイン） */
+.howto-card {
+  width: min(94vw, 560px);
+  padding: 20px 16px 18px;
+  border-color: #0284c7;
+}
+
+.howto-title {
+  font-size: 28px;
+  color: #0284c7;
+  margin-bottom: 14px;
+}
+
+.howto-list-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 10px;
+  margin-bottom: 16px;
+}
+
+.howto-step-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 5px;
+  padding: 12px 10px;
+  border-radius: 18px;
+  border: 2.5px solid #0f172a;
+  background: #f0f9ff;
+}
+
+.howto-step-card.step-pass  { background: #e0f2fe; }
+.howto-step-card.step-dash  { background: #fef9c3; }
+.howto-step-card.step-shoot { background: #ffedd5; }
+.howto-step-card.step-slide { background: #dcfce7; }
+.howto-step-card.step-catch { background: #f3e8ff; }
+.howto-step-card.step-rule  { background: #ffe4e6; }
+
+.howto-step-icon {
+  font-size: 32px;
+  line-height: 1.05;
+}
+
+.howto-step-head {
+  font-size: 15px;
+  font-weight: 900;
+  color: #0f172a;
+  margin-bottom: 2px;
+}
+
+.howto-step-body p {
+  font-size: 13px;
+  font-weight: 800;
+  color: #334155;
+  line-height: 1.42;
+}
+
+.howto-step-body strong {
+  color: #dc2626;
+}
+
+.howto-close-btn {
+  padding: 15px 18px;
+}
+
+/* 一時停止画面内のBGM・実況オンオフ設定ボックス */
+.pause-sound-box {
+  background: #f8fafc;
+  border: 2.5px solid #cbd5e1;
+  border-radius: 16px;
+  padding: 12px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 16px;
+}
+
+.pause-setting-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 16px;
   font-weight: 900;
   color: #0f172a;
 }

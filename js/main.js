@@ -43,15 +43,9 @@
     const btnSlide = document.getElementById('btn-slide');
     const btnCatch = document.getElementById('btn-catch');
 
-    const btnBgm = document.getElementById('btn-bgm');
-    const bgmIcon = document.getElementById('bgm-icon');
-    const bgmText = document.getElementById('bgm-text');
-    const btnVoice = document.getElementById('btn-voice');
-    const voiceIcon = document.getElementById('voice-icon');
-    const voiceText = document.getElementById('voice-text');
     const btnFullscreen = document.getElementById('btn-fullscreen');
-    const fsIcon = document.getElementById('fs-icon');
-    const fsText = document.getElementById('fs-text');
+    const fsIconEnter = document.getElementById('fs-icon-enter');
+    const fsIconExit = document.getElementById('fs-icon-exit');
     const btnPause = document.getElementById('btn-pause');
 
     const cutinOverlay = document.getElementById('cutin-overlay');
@@ -84,15 +78,19 @@
     const pkInstruction = document.getElementById('pk-instruction');
 
     const titleScreen = document.getElementById('title-screen');
-    const selMyUniform = document.getElementById('sel-my-uniform');
-    const selBallType = document.getElementById('sel-ball-type');
-    const btnTitleVoice = document.getElementById('btn-title-voice');
-    const btnTitleBgm = document.getElementById('btn-title-bgm');
     const btnTitleFullscreen = document.getElementById('btn-title-fullscreen');
+    const titleFsIconEnter = document.getElementById('title-fs-icon-enter');
+    const titleFsIconExit = document.getElementById('title-fs-icon-exit');
     const btnStartMatch = document.getElementById('btn-start-match');
+    const btnOpenHowto = document.getElementById('btn-open-howto');
+
+    const howtoScreen = document.getElementById('howto-screen');
+    const btnCloseHowto = document.getElementById('btn-close-howto');
 
     const pauseScreen = document.getElementById('pause-screen');
     const pauseStats = document.getElementById('pause-stats');
+    const btnPauseBgm = document.getElementById('btn-pause-bgm');
+    const btnPauseVoice = document.getElementById('btn-pause-voice');
     const btnResume = document.getElementById('btn-resume');
     const btnRestart = document.getElementById('btn-restart');
     const btnToTitle = document.getElementById('btn-to-title');
@@ -142,22 +140,18 @@
 
     function syncVoiceButtons() {
       const on = SoccerGame.Sound.isVoiceEnabled();
-      btnVoice.classList.toggle('voice-on', on);
-      btnVoice.classList.toggle('voice-off', !on);
-      voiceIcon.textContent = on ? '🔊' : '🔇';
-      voiceText.textContent = on ? 'じっきょうON' : 'じっきょうOFF';
-      btnTitleVoice.classList.toggle('active', on);
-      btnTitleVoice.textContent = on ? 'ON' : 'OFF';
+      if (btnPauseVoice) {
+        btnPauseVoice.classList.toggle('active', on);
+        btnPauseVoice.textContent = on ? 'ON' : 'OFF';
+      }
     }
 
     function syncBgmButtons() {
       const on = SoccerGame.Sound.isBgmEnabled();
-      btnBgm.classList.toggle('voice-on', on);
-      btnBgm.classList.toggle('voice-off', !on);
-      bgmIcon.textContent = on ? '🎵' : '🔇';
-      bgmText.textContent = 'BGM';
-      btnTitleBgm.classList.toggle('active', on);
-      btnTitleBgm.textContent = on ? 'ON' : 'OFF';
+      if (btnPauseBgm) {
+        btnPauseBgm.classList.toggle('active', on);
+        btnPauseBgm.textContent = on ? 'ON' : 'OFF';
+      }
     }
 
     function isFullscreenActive() {
@@ -170,15 +164,22 @@
 
     function syncFullscreenButtons() {
       const on = isFullscreenActive();
+      const label = on ? 'ぜんがめんを もどす' : 'ぜんがめん';
       if (btnFullscreen) {
         btnFullscreen.classList.toggle('fs-active', on);
-        if (fsIcon) fsIcon.textContent = on ? '✕' : '⛶';
-        if (fsText) fsText.textContent = on ? 'もどす' : 'ぜんがめん';
+        btnFullscreen.setAttribute('title', label);
+        btnFullscreen.setAttribute('aria-label', label);
       }
+      if (fsIconEnter) fsIconEnter.classList.toggle('hidden', on);
+      if (fsIconExit) fsIconExit.classList.toggle('hidden', !on);
+
       if (btnTitleFullscreen) {
-        btnTitleFullscreen.classList.toggle('active', on);
-        btnTitleFullscreen.textContent = on ? 'ON' : 'OFF';
+        btnTitleFullscreen.classList.toggle('fs-active', on);
+        btnTitleFullscreen.setAttribute('title', label);
+        btnTitleFullscreen.setAttribute('aria-label', label);
       }
+      if (titleFsIconEnter) titleFsIconEnter.classList.toggle('hidden', on);
+      if (titleFsIconExit) titleFsIconExit.classList.toggle('hidden', !on);
     }
 
     function toggleFullscreen() {
@@ -467,16 +468,14 @@
       SoccerGame.Sound.setVoiceEnabled(!SoccerGame.Sound.isVoiceEnabled());
       syncVoiceButtons();
     }
-    btnVoice.addEventListener('click', toggleVoice);
-    btnTitleVoice.addEventListener('click', toggleVoice);
+    if (btnPauseVoice) btnPauseVoice.addEventListener('click', toggleVoice);
 
     function toggleBgm() {
       SoccerGame.Sound.unlock();
       SoccerGame.Sound.setBgmEnabled(!SoccerGame.Sound.isBgmEnabled());
       syncBgmButtons();
     }
-    btnBgm.addEventListener('click', toggleBgm);
-    btnTitleBgm.addEventListener('click', toggleBgm);
+    if (btnPauseBgm) btnPauseBgm.addEventListener('click', toggleBgm);
 
     if (btnFullscreen) btnFullscreen.addEventListener('click', toggleFullscreen);
     if (btnTitleFullscreen) btnTitleFullscreen.addEventListener('click', toggleFullscreen);
@@ -489,18 +488,35 @@
       engine.resize();
     });
 
+    // あそびかたモーダルの開閉
+    if (btnOpenHowto && howtoScreen) {
+      btnOpenHowto.addEventListener('click', () => {
+        SoccerGame.Sound.unlock();
+        howtoScreen.classList.remove('hidden');
+      });
+    }
+    if (btnCloseHowto && howtoScreen) {
+      btnCloseHowto.addEventListener('click', () => {
+        howtoScreen.classList.add('hidden');
+      });
+    }
+    if (howtoScreen) {
+      howtoScreen.addEventListener('click', (e) => {
+        if (e.target === howtoScreen) {
+          howtoScreen.classList.add('hidden');
+        }
+      });
+    }
+
     // タイトル画面上の最初のタップで自動的にタイトルBGMを解禁再生する
     document.addEventListener('pointerdown', () => {
       SoccerGame.Sound.unlock();
     }, { once: true });
 
-    selMyUniform.addEventListener('change', () => engine.setAppearance(selMyUniform.value, null));
-    selBallType.addEventListener('change', () => engine.setAppearance(null, selBallType.value));
-
     function beginNewMatch() {
       SoccerGame.Sound.unlock();
-      engine.setAppearance(selMyUniform.value, selBallType.value);
       titleScreen.classList.add('hidden');
+      if (howtoScreen) howtoScreen.classList.add('hidden');
       pauseScreen.classList.add('hidden');
       resultScreen.classList.add('hidden');
       replayHud.classList.add('hidden');
@@ -540,6 +556,8 @@
     btnPause.addEventListener('click', () => {
       if (engine.phase === 'title' || engine.phase === 'finished') return;
       engine.setPaused(true);
+      syncBgmButtons();
+      syncVoiceButtons();
       pauseStats.textContent = `スコア：キミ ${engine.scores.home} - ${engine.scores.away} ライバル`;
       closeConfirmModal();
       pauseScreen.classList.remove('hidden');
@@ -553,6 +571,7 @@
 
     function goTitle() {
       closeConfirmModal();
+      if (howtoScreen) howtoScreen.classList.add('hidden');
       pauseScreen.classList.add('hidden');
       resultScreen.classList.add('hidden');
       halftimeOverlay.classList.add('hidden');

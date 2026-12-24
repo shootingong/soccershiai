@@ -5,7 +5,11 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="mobile-web-app-capable" content="yes" />
-  <title>ミラクル！3Dサッカー 11vs11</title>
+  <title>ミラクル！タップサッカー</title>
+  <!-- かっこいい極太タイトル用Webフォント（オフライン時は端末フォントへ自動フォールバック） -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=M+PLUS+Rounded+1c:wght@800;900&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="./css/style.css" />
   <!-- Three.js（soccer3d-kit と同じ r147 を使用し、フォールバックも用意） -->
   <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
@@ -95,19 +99,20 @@
           </div>
 
           <div class="top-controls">
-            <button id="btn-bgm" class="icon-btn voice-on" type="button" aria-label="BGMのオンオフ">
-              <span id="bgm-icon">🎵</span>
-              <span id="bgm-text">BGM</span>
+            <button id="btn-fullscreen" class="icon-btn icon-only-btn" type="button" aria-label="全画面表示の切り替え" title="ぜんがめん">
+              <svg id="fs-icon-enter" class="ctrl-svg" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+              <svg id="fs-icon-exit" class="ctrl-svg hidden" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
             </button>
-            <button id="btn-voice" class="icon-btn voice-on" type="button" aria-label="音声実況のオンオフ">
-              <span id="voice-icon">🔊</span>
-              <span id="voice-text">じっきょうON</span>
+            <button id="btn-pause" class="icon-btn icon-only-btn" type="button" aria-label="一時停止" title="いちじていし">
+              <svg class="ctrl-svg" viewBox="0 0 24 24" aria-hidden="true">
+                <rect x="6" y="4" width="4.5" height="16" rx="1.5" fill="currentColor"/>
+                <rect x="13.5" y="4" width="4.5" height="16" rx="1.5" fill="currentColor"/>
+              </svg>
             </button>
-            <button id="btn-fullscreen" class="icon-btn" type="button" aria-label="全画面表示の切り替え">
-              <span id="fs-icon">⛶</span>
-              <span id="fs-text">ぜんがめん</span>
-            </button>
-            <button id="btn-pause" class="icon-btn" type="button" aria-label="一時停止">⏸</button>
           </div>
         </div>
       </header>
@@ -190,86 +195,108 @@
       </footer>
     </div>
 
-    <!-- タイトル画面 -->
-    <section id="title-screen" class="modal-screen">
-      <div class="title-card">
-        <div class="title-ribbon">11人 対 11人 フル3Dスタジアム！</div>
-        <h1 class="title-logo">
-          <span class="logo-top">ミラクル！</span>
-          <span class="logo-main">3Dサッカー</span>
+    <!-- タイトル画面（3Dスタジアムが映えるすっきりレイアウト） -->
+    <section id="title-screen" class="title-screen-clean">
+      <!-- 右上はじっこ：全画面表示アイコンボタン -->
+      <button id="btn-title-fullscreen" class="icon-btn icon-only-btn title-corner-fs" type="button" aria-label="全画面表示の切り替え" title="ぜんがめん">
+        <svg id="title-fs-icon-enter" class="ctrl-svg" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        <svg id="title-fs-icon-exit" class="ctrl-svg hidden" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </button>
+
+      <!-- 中央上部：デカデカとかっこいいタイトルロゴ -->
+      <div class="title-hero-logo-wrap">
+        <h1 class="title-hero-logo" aria-label="ミラクル！タップサッカー">
+          <span class="hero-logo-sub">★ ミラクル！ ★</span>
+          <span class="hero-logo-main">タップサッカー</span>
         </h1>
-        <p class="title-desc">
-          タップだけで かんたんプレイ！<br />
-          パス・スライディング・ひっさつシュートで しょうりをつかもう！
-        </p>
+      </div>
 
-        <div class="howto-grid">
-          <div class="howto-item">
-            <span class="howto-emoji">👟</span>
-            <div><strong>パス／いどう</strong><br />味方or芝をタップ</div>
+      <!-- 中央下部：大きめのスタートボタン -->
+      <div class="title-hero-cta-wrap">
+        <button id="btn-start-match" class="primary-cta title-start-btn" type="button">
+          ⚽ しあい を はじめる！
+        </button>
+      </div>
+
+      <!-- 右下はじっこ：小さい「あそびかた」ボタン -->
+      <button id="btn-open-howto" class="title-corner-howto" type="button">
+        📘 あそびかた
+      </button>
+    </section>
+
+    <!-- あそびかたモーダル（1ページで子供でもすぐわかる操作ガイド） -->
+    <section id="howto-screen" class="modal-screen hidden">
+      <div class="modal-card howto-card">
+        <h2 class="modal-title howto-title">📘 あそびかた</h2>
+        <div class="howto-list-grid">
+          <div class="howto-step-card step-pass">
+            <div class="howto-step-icon">👟</div>
+            <div class="howto-step-body">
+              <div class="howto-step-head">パス ＆ うきだま</div>
+              <p>みかたをタップで <strong>パス！</strong><br />しばを <strong>2かいタップ</strong>で うきだまパス！</p>
+            </div>
           </div>
-          <div class="howto-item">
-            <span class="howto-emoji">⚽</span>
-            <div><strong>シュート</strong><br />ゴールかボタン</div>
+          <div class="howto-step-card step-dash">
+            <div class="howto-step-icon">🏃</div>
+            <div class="howto-step-body">
+              <div class="howto-step-head">いどう ＆ ダッシュ</div>
+              <p>しばをタップで そこへいどう！<br /><strong>ながおし</strong>すると 1.5ばいダッシュ！</p>
+            </div>
           </div>
-          <div class="howto-item">
-            <span class="howto-emoji">💨</span>
-            <div><strong>うばう</strong><br />味方タップでスライド</div>
+          <div class="howto-step-card step-shoot">
+            <div class="howto-step-icon">⚽</div>
+            <div class="howto-step-body">
+              <div class="howto-step-head">シュート ＆ ひっさつ</div>
+              <p>ゴール か ボタンで <strong>シュート！</strong><br />ゲージMAXで <strong>ひっさつシュート!!</strong></p>
+            </div>
           </div>
-          <div class="howto-item">
-            <span class="howto-emoji">🧤</span>
-            <div><strong>セーブ</strong><br />ボールをキャッチ</div>
+          <div class="howto-step-card step-slide">
+            <div class="howto-step-icon">💨</div>
+            <div class="howto-step-body">
+              <div class="howto-step-head">ボールを うばう</div>
+              <p>てきが もったら みかたをタップ！<br />スライディング！（うしろはファウルちゅうい）</p>
+            </div>
+          </div>
+          <div class="howto-step-card step-catch">
+            <div class="howto-step-icon">🧤</div>
+            <div class="howto-step-body">
+              <div class="howto-step-head">キーパー キャッチ</div>
+              <p>てきが うったら ボール か<br />ボタンをタップで <strong>スーパーキャッチ!!</strong></p>
+            </div>
+          </div>
+          <div class="howto-step-card step-rule">
+            <div class="howto-step-icon">🏆</div>
+            <div class="howto-step-body">
+              <div class="howto-step-head">しあいルール</div>
+              <p>ぜんはん3ふん・こうはん3ふん！<br />どうてんなら <strong>えんちょう → PKせん！</strong></p>
+            </div>
           </div>
         </div>
-
-        <div class="title-options">
-          <div class="option-row">
-            <label for="sel-my-uniform">ユニフォーム</label>
-            <select id="sel-my-uniform">
-              <option value="u_japan" selected>サムライブルー</option>
-              <option value="u_blue">ブルーユニ</option>
-              <option value="u_yellow">イエローユニ</option>
-              <option value="u_green">グリーンユニ</option>
-              <option value="u_black">ブラック＆ゴールド</option>
-              <option value="u_rainbow">レインボーユニ</option>
-            </select>
-          </div>
-          <div class="option-row">
-            <label for="sel-ball-type">ボール</label>
-            <select id="sel-ball-type">
-              <option value="b_normal" selected>ノーマルボール</option>
-              <option value="b_star">スターボール</option>
-              <option value="b_fire">ファイアボール</option>
-              <option value="b_rainbow">レインボーボール</option>
-              <option value="b_gold">ゴールドボール</option>
-              <option value="b_galaxy">ギャラクシーボール</option>
-            </select>
-          </div>
-          <div class="option-row">
-            <span>🔊 音声じっきょう</span>
-            <button id="btn-title-voice" class="pill-toggle active" type="button">ON</button>
-          </div>
-          <div class="option-row">
-            <span>🎵 BGM</span>
-            <button id="btn-title-bgm" class="pill-toggle active" type="button">ON</button>
-          </div>
-          <div class="option-row">
-            <span>📺 ぜんがめん</span>
-            <button id="btn-title-fullscreen" class="pill-toggle" type="button">OFF</button>
-          </div>
-        </div>
-
-        <button id="btn-start-match" class="primary-cta" type="button">
-          ⚽ しあいスタート！（前半3分・後半3分）
+        <button id="btn-close-howto" class="primary-cta howto-close-btn" type="button">
+          👌 わかった！（とじる）
         </button>
       </div>
     </section>
 
-    <!-- 一時停止モーダル（ひらがな中心で子供にも読みやすく） -->
+    <!-- 一時停止モーダル（BGM・実況オンオフもここに集約・ひらがな表記） -->
     <section id="pause-screen" class="modal-screen hidden">
       <div class="modal-card">
         <h2 class="modal-title">⏸ いちじていし</h2>
         <div class="pause-stats" id="pause-stats">スコア：0 - 0</div>
+        <div class="pause-sound-box">
+          <div class="pause-setting-row">
+            <span>🎵 BGM</span>
+            <button id="btn-pause-bgm" class="pill-toggle active" type="button">ON</button>
+          </div>
+          <div class="pause-setting-row">
+            <span>🔊 じっきょう</span>
+            <button id="btn-pause-voice" class="pill-toggle active" type="button">ON</button>
+          </div>
+        </div>
         <div class="modal-actions">
           <button id="btn-resume" class="primary-cta" type="button">▶ しあいをつづける</button>
           <button id="btn-restart" class="secondary-cta" type="button">🔄 さいしょからやりなおす</button>
