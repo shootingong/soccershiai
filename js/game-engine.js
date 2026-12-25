@@ -105,6 +105,25 @@
       this.awayPlayers = [];
       this._buildTeams();
 
+      // イエロー／レッドカード提示用の3Dアニメ審判キャラ
+      this.referee = SoccerGame.MatchAssets.createRefereeCharacter();
+      this.scene.add(this.referee.root);
+      this.refereeState = {
+        active: false,
+        cardMode: null, // 'yellow' | 'red' | 'secondYellow'
+        tackler: null,
+        pendingSendOff: null,
+        elapsed: 0,
+        startX: 0,
+        startZ: 0,
+        targetX: 0,
+        targetZ: 0,
+        dustTimer: 0,
+        cardRaised: false,
+        secondCardRaised: false
+      };
+      this._replayVfxMode = 0;
+
       // リプレイシステム
       this.replay = new SoccerGame.ReplaySystem(this.players.length);
 
@@ -432,6 +451,7 @@
       this.periodTimeLeft = this.cfg.MATCH.halfDurationSec;
       this.lastCountdownSec = 0;
       this.goalPerf = null;
+      this._hideReferee();
       this.sound.setBgmTempo(1.0);
       this.kickoffTeam = 'home';
       this.pendingBreakNext = 'secondHalf';
@@ -482,6 +502,7 @@
       this.sound.setBgm('title');
       this.lastCountdownSec = 0;
       this.goalPerf = null;
+      this._hideReferee();
       this.phase = 'title';
       this.replay.stop();
       this.ball.clearSpecialAura();
@@ -537,10 +558,13 @@
       return (this.phaseTimer <= 0 && !voiceStillPlaying && this.voiceDoneDelay <= 0) || this.phaseMaxWait <= 0;
     }
 
-    /** リプレイ（1回目／2回目）開始前の演出リセットと再生起動を共通化 */
+    /** リプレイ（1回目／2回目）開始前の演出リセットと再生起動を共通化（ボール変化は実発射フレーム到達時に連動発動） */
     _startReplayPass(passIndex) {
       this.netRip.reset();
       this.specialVfx.clear();
+      this.ball.clearSpecialAura();
+      this._replayVfxMode = 0;
+      this._replayWasInClash = false;
       this.lastGoal.clawTriggeredInReplay = false;
       const gObjReset = this.lastGoal.goalZ < 0 ? this.stadium.northGoal : this.stadium.southGoal;
       gObjReset.shakeTimer = 0;
@@ -556,12 +580,26 @@
         triggerZ,
         this.lastGoal.specialId
       );
-      if (ok && this.lastGoal.isSpecial && this.lastGoal.specialId) {
-        this._tmpVec.set(0, 0, this.lastGoal.outSign);
-        this._replayWasInClash = Boolean(this.lastGoal.fromClash);
-        this.specialVfx.start(this.lastGoal.specialId, this._tmpVec, Boolean(this.lastGoal.fromClash));
-      }
       return ok;
+    }
+
+    /** 審判キャラを非表示にし、退場待ち選手が居れば確実にピッチから退出させる */
+    _hideReferee() {
+      if (this.refereeState && this.refereeState.pendingSendOff) {
+        const so = this.refereeState.pendingSendOff;
+        so.char.root.visible = false;
+        so.yellowBadge.group.visible = false;
+        this.refereeState.pendingSendOff = null;
+      }
+      if (this.refereeState) {
+        this.refereeState.active = false;
+        this.refereeState.cardMode = null;
+        this.refereeState.tackler = null;
+      }
+      if (this.referee) {
+        this.referee.root.visible = false;
+        this.referee.setCardColor(null);
+      }
     }
 
     _clearMoveTarget() {
@@ -637,6 +675,7 @@
       this.catchRing.group.visible = false;
       this.netRip.reset();
       this._clearMoveTarget();
+      this._hideReferee();
       this.ballState.directShotEligible = false;
       this.ballState.directShotQueued = false;
       this.ballState.directShotPrefKind = null;
@@ -2585,9 +2624,12 @@
 
         // 技専用3Dエフェクトのフル軌跡モードを開始！（汎用オレンジ球はオフにして各技の色をくっきり見せる）
         this.ball.clearSpecialAura();
+        this.ball.setPosition(bs.startPos.x, bs.startPos.y, bs.startPos.z);
         this._tmpVec.subVectors(bs.goalCrossPos, bs.startPos);
         this.specialVfx.start(activeDef.id, this._tmpVec, false);
         this.specialVfx.enableTrail(bs.startPos, this._tmpVec);
+        // リプレイ上で「まさに蹴った瞬間」からボールが変化するよう発射フレームを即時記録！
+        this.replay.record(0.016, this.players, this.ball, true, false, 2);
 
         // 技別の発射効果音＆擬音ポップ
         if (activeDef.id === 'thunder_bolt') this.sound.sfx('thunder');
@@ -2770,7 +2812,7 @@
     /** ゴール決定時の処理（パフォーマンス → 別角度スローリプレイ×2） */
     _onGoalScored(team, scorer, goalX, goalZ, isSpecial = false, opts = {}) {
       // ゴールパフォーマンス切替前の「ネット到達／突き破り瞬間」をリプレイに確実記録
-      this.replay.record(0.034, this.players, this.ball, true);
+      this.replay.record(0.034, this.players, this.ball, true, false, isSpecial ? 2 : 0);
       this._clearMoveTarget();
 
       this.scores[team]++;
@@ -3314,34 +3356,53 @@
         return;
       }
 
-      // リプレイ1回目＆2回目（別角度スローモーション再生＋7種ひっさつエフェクト完全再現）
+      // リプレイ1回目＆2回目（別角度スローモーション再生＋リプレイ前と同一タイミングでひっさつ変化を再現）
       if (this.phase === 'replay1' || this.phase === 'replay2') {
         const res = this.replay.update(dt, this.players, this.ball, this.camera, this.particles);
         if (this.lastGoal.isSpecial && this.lastGoal.specialId) {
           this.ball.clearSpecialAura();
+          const vfxMode = res.specialVfxMode | 0;
           const isBeast = (this.lastGoal.specialId === 'dragon_fire' || this.lastGoal.specialId === 'blaze_tiger');
-          if (res.inClash) {
-            // GKブルブル対決中のリプレイは、リプレイ前と完全に同じく正面方向固定＆ヘッドのみで振動させる（龍虎の顔のブレ防止）
-            this._tmpVec.set(0, 0, this.lastGoal.outSign);
-            if (!this._replayWasInClash) {
-              this.specialVfx.setHeadOnly(true, this._tmpVec);
-              this._replayWasInClash = true;
-            }
-          } else {
-            if (this._replayWasInClash) {
-              this._tmpVec.set(0, 0, this.lastGoal.outSign);
-              this.specialVfx.enableTrail(this.ball.group.position, this._tmpVec);
+          if (vfxMode === 0) {
+            // ひっさつ発動前のドリブル／構えフレーム：通常ボールのままエフェクトを出さない！
+            if (this._replayVfxMode !== 0) {
+              this.specialVfx.clear();
+              this._replayVfxMode = 0;
               this._replayWasInClash = false;
-            } else if (isBeast && (this.lastGoal.fromClash || (res.dirZ * this.lastGoal.outSign) <= 0.02)) {
-              // 龍・虎の直線飛行・吹っ飛ばし時は微小ブレで顔が上下左右へ振れないよう正面を維持
+            }
+          } else if (vfxMode === 1 || res.inClash) {
+            // GKブルブル対決中のリプレイ：正面方向固定＆ヘッドのみで振動させる（龍虎の顔のブレ防止）
+            this._tmpVec.set(0, 0, this.lastGoal.outSign);
+            if (this._replayVfxMode === 0) {
+              this.specialVfx.start(this.lastGoal.specialId, this._tmpVec, true);
+            } else if (this._replayVfxMode !== 1) {
+              this.specialVfx.setHeadOnly(true, this._tmpVec);
+            }
+            this._replayVfxMode = 1;
+            this._replayWasInClash = true;
+            this.specialVfx.update(dt * 0.44, this.ball.group.position, this.camera, this._tmpVec);
+          } else {
+            // ひっさつ発射フレーム〜ゴール貫通：実発射の瞬間にボール変化＋軌跡スタート！
+            if (isBeast && (this.lastGoal.fromClash || (res.dirZ * this.lastGoal.outSign) <= 0.02)) {
               this._tmpVec.set(0, 0, this.lastGoal.outSign);
             } else {
               this._tmpVec.set(res.dirX || 0, res.dirY || 0, res.dirZ || this.lastGoal.outSign);
+              if (this._tmpVec.lengthSq() < 0.0001) this._tmpVec.set(0, 0, this.lastGoal.outSign);
             }
+            if (this._replayVfxMode === 0) {
+              this.specialVfx.start(this.lastGoal.specialId, this._tmpVec, false);
+              this.specialVfx.enableTrail(this.ball.group.position, this._tmpVec);
+              this.particles.spawnBurst(this.ball.group.position.x, this.ball.group.position.y, this.ball.group.position.z, 22);
+            } else if (this._replayVfxMode === 1) {
+              this.specialVfx.enableTrail(this.ball.group.position, this._tmpVec);
+            }
+            this._replayVfxMode = 2;
+            this._replayWasInClash = false;
+            this.specialVfx.update(dt * 0.44, this.ball.group.position, this.camera, this._tmpVec);
           }
-          this.specialVfx.update(dt * 0.44, this.ball.group.position, this.camera, this._tmpVec);
           // クリムゾンファング時はスローリプレイ中でもゴール手前で巨大爪ひっかきを再発火
           if (
+            vfxMode === 2 &&
             this.lastGoal.specialId === 'crimson_fang' &&
             !this.lastGoal.clawTriggeredInReplay &&
             this.lastGoal.clawTriggerZ !== null &&
@@ -3391,19 +3452,26 @@
         return;
       }
 
-      // ファウル・カード提示の一時演出フェーズ（ファウル／カード音声が最後まで鳴り終えてからFK・PKへ進む）
+      // ファウル・カード提示の一時演出フェーズ（カード時は審判キャラが駆け寄り提示！音声完走後にFK・PKへ進む）
       if (this.phase === 'foulPause') {
+        const refVisible = Boolean(this.refereeState && this.refereeState.active);
+        const pendingOff = this.refereeState && this.refereeState.pendingSendOff;
         this.players.forEach((p, i) => {
-          if (!p.sentOff) {
+          if (!p.sentOff || p === pendingOff) {
             SoccerGame.MatchAssets.updateMatchCharacter(p.char, dt, this.clockTime + i * 0.3);
             p.yellowBadge.faceCamera(this.camera);
           }
         });
         this.ball.update(dt, this.clockTime, this.particles);
-        this._updateMatchCamera(dt);
+        if (refVisible) {
+          this._updateRefereeCardScene(dt);
+        } else {
+          this._updateMatchCamera(dt);
+        }
 
         if (this._tickVoiceWaitPhase(dt)) {
           if (this.cb.onBannerHide) this.cb.onBannerHide();
+          this._hideReferee();
           // ペナルティエリア内ファウルならPK、それ以外はファウル地点からフリーキックで再開
           const fp = this.foulResumePlayer;
           const isPK = this.foulIsPK;
@@ -3654,7 +3722,8 @@
         this.players.forEach((p, i) => {
           if (!p.sentOff) SoccerGame.MatchAssets.updateMatchCharacter(p.char, dt, this.clockTime + i * 0.3);
         });
-        this.replay.record(dt, this.players, this.ball);
+        const simVfxMode = (this.ballState.mode === 'shot' && this.ballState.isSpecial) ? 2 : 0;
+        this.replay.record(dt, this.players, this.ball, false, false, simVfxMode);
         this._updateMatchCamera(dt);
         this.renderer.render(this.scene, this.camera);
         return;
@@ -3710,8 +3779,9 @@
       this._updateAllPlayers(dt);
       this._updateVisualGuides(dt);
 
-      // 3. リプレイ用リングバッファ記録
-      this.replay.record(dt, this.players, this.ball);
+      // 3. リプレイ用リングバッファ記録（ひっさつ発射前は 0、発射飛行中は 2 を正確に記録）
+      const playVfxMode = (this.ballState.mode === 'shot' && this.ballState.isSpecial) ? 2 : 0;
+      this.replay.record(dt, this.players, this.ball, false, false, playVfxMode);
 
       // 4. カメラ・スコアボード・HUD更新
       this._updateMatchCamera(dt);
@@ -4989,23 +5059,28 @@
 
       const sendOffPlayer = (p) => {
         p.sentOff = true;
-        p.char.root.visible = false;
         this._resetPlayerTransientState(p);
         p.yellowBadge.group.visible = false;
+        // カード提示中は審判の前でショックを受ける姿を見せ、foulPause 終了時に _hideReferee() で退場させる
+        p.char.root.visible = true;
+        p.char.playAction('shake', { loop: false, dur: 1.4 });
+        this._setPlayerMood(p, 'shock', 6.0);
       };
 
       const r = Math.random();
       const teamLabel = tackler.team === 'home' ? 'キミのチーム' : 'ライバル';
       const pkSuffix = isInPA ? ' ＋ 🥅 PK!!' : '';
       let cardKind = isInPA ? (victim.team === 'home' ? 'home' : 'away') : 'info';
+      let refCardMode = null;
       let bannerMain = isInPA ? '🥅 ペナルティキック!!' : 'ピーッ！ファウル!!';
       let bannerSub = isInPA
         ? `ゴールまえの ファウル！ ${victim.team === 'home' ? 'キミの PKだ!!' : 'ライバルの PKだ!!'}`
         : `${teamLabel} ${tackler.num}ばん うしろからの スライディング！`;
 
       if (r < this.cfg.DEFENSE.redCardChance) {
-        // 5%：レッドカード（一発退場！）
+        // 5%：レッドカード（一発退場！審判キャラが登場してレッドカードを高々と提示！）
         cardKind = 'red';
+        refCardMode = 'red';
         sendOffPlayer(tackler);
         bannerMain = '🟥 レッドカード!!';
         bannerSub = `${teamLabel} ${tackler.num}ばん いっぱつ たいじょう!!${pkSuffix}`;
@@ -5013,10 +5088,11 @@
         this.sound.say('redCard', { priority: 3 });
         this._spawnComicPop(isInPA ? 'たいじょう＆PK!!' : 'たいじょう!!', tackler.x, 2.2, tackler.z, 'danger');
       } else if (r < this.cfg.DEFENSE.redCardChance + this.cfg.DEFENSE.yellowCardChance) {
-        // 20%：イエローカード（2枚目で退場！）
+        // 20%：イエローカード（2枚目で退場！審判キャラが登場してカードを提示！）
         tackler.yellowCards++;
         if (tackler.yellowCards >= 2) {
           cardKind = 'red';
+          refCardMode = 'secondYellow';
           sendOffPlayer(tackler);
           bannerMain = '🟨🟨→🟥 たいじょう!!';
           bannerSub = `${teamLabel} ${tackler.num}ばん イエロー2まいめで たいじょう!!${pkSuffix}`;
@@ -5025,8 +5101,9 @@
           this._spawnComicPop(isInPA ? 'たいじょう＆PK!!' : '2まいめ たいじょう!!', tackler.x, 2.2, tackler.z, 'danger');
         } else {
           cardKind = 'yellow';
+          refCardMode = 'yellow';
           tackler.yellowBadge.group.visible = true;
-          tackler.char.playAction('shake', { loop: false, dur: 1.0 });
+          tackler.char.playAction('shake', { loop: false, dur: 1.2 });
           bannerMain = '🟨 イエローカード!';
           bannerSub = `${teamLabel} ${tackler.num}ばん つぎは たいじょうだよ！${pkSuffix}`;
           this.sound.sfx('card');
@@ -5035,10 +5112,15 @@
         }
       } else {
         // カードなしファウル（PA内ならPKアナウンス！）
+        this._hideReferee();
         tackler.char.playAction('shake', { loop: false, dur: 0.9 });
         this.sound.sfx('whistle');
         this.sound.say(isInPA ? 'foulPK' : 'foul', { priority: 3 });
         this._spawnComicPop(isInPA ? 'PKかくとく!!' : 'ファウル!!', tackler.x, 2.1, tackler.z, isInPA ? 'special' : 'danger');
+      }
+
+      if (refCardMode) {
+        this._startRefereeCardScene(tackler, refCardMode);
       }
 
       if (this.cb.onBanner) {
@@ -5047,10 +5129,133 @@
       }
 
       this.phase = 'foulPause';
-      this.phaseTimer = 1.9;
+      this.phaseTimer = refCardMode === 'secondYellow' ? 2.75 : (refCardMode ? 2.35 : 1.9);
       this.phaseMaxWait = 9.5; // 約4秒のファウル／カード実況を確実に鳴らし切る上限
       this.voiceDoneDelay = 0.25;
       this._emitHUD(true);
+    }
+
+    /** イエロー／レッドカード時に3D審判キャラをファウル選手前へ登場させる初期化 */
+    _startRefereeCardScene(tackler, cardMode) {
+      if (!this.referee || !tackler) return;
+      // 審判がカメラからバッチリ見える位置（ファウル選手の左右どちらかの斜め手前）を算出
+      const side = tackler.x >= 0 ? -1 : 1;
+      const targetX = clamp(tackler.x + side * 2.25, -this.PITCH.halfW + 2.5, this.PITCH.halfW - 2.5);
+      const targetZ = clamp(tackler.z + 0.75, -this.PITCH.halfL + 4.0, this.PITCH.halfL - 4.0);
+      const startX = clamp(targetX + side * 4.8, -this.PITCH.halfW + 1.5, this.PITCH.halfW - 1.5);
+      const startZ = clamp(targetZ + 1.4, -this.PITCH.halfL + 3.0, this.PITCH.halfL - 3.0);
+
+      // ファウル選手を審判が来る方向へ振り向かせる
+      tackler.rotY = Math.atan2(targetX - tackler.x, targetZ - tackler.z);
+      tackler.char.root.rotation.y = tackler.rotY;
+
+      this.referee.root.position.set(startX, 0, startZ);
+      this.referee.root.rotation.set(0, Math.atan2(targetX - startX, targetZ - startZ), 0);
+      this.referee.setCardColor(null);
+      this.referee.updatePose('run', 0, false);
+      this.referee.root.visible = true;
+
+      this.refereeState = {
+        active: true,
+        cardMode,
+        tackler,
+        pendingSendOff: (cardMode === 'red' || cardMode === 'secondYellow') ? tackler : null,
+        elapsed: 0,
+        startX,
+        startZ,
+        targetX,
+        targetZ,
+        dustTimer: 0.05,
+        cardRaised: false,
+        secondCardRaised: false
+      };
+    }
+
+    /** カード提示中の審判駆け寄り → ホイッスル → カード突き上げ＆専用クローズアップカメラ更新 */
+    _updateRefereeCardScene(dt) {
+      const rs = this.refereeState;
+      const ref = this.referee;
+      const tk = rs.tackler;
+      if (!rs.active || !ref || !tk) return;
+
+      rs.elapsed += dt;
+      const runDur = 0.50;
+      const whistleEnd = 0.76;
+
+      if (rs.elapsed < runDur) {
+        // 1. 審判がファウル選手の前へ猛ダッシュで駆け寄る！
+        const p = rs.elapsed / runDur;
+        const ease = 1 - Math.pow(1 - p, 2);
+        const rx = rs.startX + (rs.targetX - rs.startX) * ease;
+        const rz = rs.startZ + (rs.targetZ - rs.startZ) * ease;
+        ref.root.position.set(rx, 0, rz);
+        ref.root.rotation.y = Math.atan2(rs.targetX - rs.startX, rs.targetZ - rs.startZ);
+        ref.updatePose('run', rs.elapsed, false);
+        rs.dustTimer -= dt;
+        if (rs.dustTimer <= 0) {
+          rs.dustTimer = 0.11;
+          this.dustPool.spawn(rx, 0, rz, 2);
+        }
+      } else if (rs.elapsed < whistleEnd) {
+        // 2. ピタッと止まってファウル選手へ向き直り、ホイッスルを吹く！
+        ref.root.position.set(rs.targetX, 0, rs.targetZ);
+        ref.root.rotation.y = Math.atan2(tk.x - rs.targetX, tk.z - rs.targetZ);
+        ref.updatePose('whistle', rs.elapsed - runDur, false);
+      } else {
+        // 3. ビシッと天高くカードを突き上げて提示！（2枚目退場時は黄→赤の2段階切替）
+        ref.root.position.set(rs.targetX, 0, rs.targetZ);
+        // カメラからもカードの表裏がくっきり映るよう、選手とカメラの中間方向へ体を少し開く
+        const faceAng = Math.atan2((tk.x - rs.targetX) * 0.75, (tk.z - rs.targetZ) * 0.75 + 1.4);
+        ref.root.rotation.y = faceAng;
+
+        const tRaise = rs.elapsed - whistleEnd;
+        if (rs.cardMode === 'secondYellow') {
+          if (tRaise < 0.72) {
+            if (!rs.cardRaised) {
+              rs.cardRaised = true;
+              ref.setCardColor('yellow');
+              ref.updatePose('raise', 0.01, false);
+              const cp = ref.getCardWorldPos(this._tmpVec);
+              this.particles.spawnBurst(cp.x, cp.y, cp.z, 18);
+            }
+            ref.updatePose('raise', tRaise, false);
+          } else if (tRaise < 0.90) {
+            ref.setCardColor(null);
+            ref.updatePose('whistle', tRaise - 0.72, false);
+          } else {
+            if (!rs.secondCardRaised) {
+              rs.secondCardRaised = true;
+              ref.setCardColor('red');
+              ref.updatePose('raise', 0.01, true);
+              const cp = ref.getCardWorldPos(this._tmpVec);
+              this.particles.spawnBurst(cp.x, cp.y, cp.z, 26);
+              this.sound.sfx('whistle');
+              this._spawnComicPop('レッド!! たいじょう!!', rs.targetX, 2.8, rs.targetZ, 'danger');
+            }
+            ref.updatePose('raise', tRaise - 0.90, true);
+          }
+        } else {
+          const isRed = rs.cardMode === 'red';
+          if (!rs.cardRaised) {
+            rs.cardRaised = true;
+            ref.setCardColor(isRed ? 'red' : 'yellow');
+            ref.updatePose('raise', 0.01, isRed);
+            const cp = ref.getCardWorldPos(this._tmpVec);
+            this.particles.spawnBurst(cp.x, cp.y, cp.z, isRed ? 26 : 18);
+          }
+          ref.updatePose('raise', tRaise, isRed);
+        }
+      }
+
+      // 審判＋掲げたカード＋ショックを受けるファウル選手の2人を画面中央に収めるクローズアップカメラ（上部バナーに被らない高さ！）
+      const midX = (rs.targetX + tk.x) * 0.5;
+      const midZ = (rs.targetZ + tk.z) * 0.5;
+      const camZ = clamp(midZ + 8.6, -this.PITCH.halfL + 4, this.PITCH.halfL + 16);
+      this._camTargetPos.set(clamp(midX + 0.6, -this.PITCH.halfW + 3, this.PITCH.halfW - 3), 3.35, camZ);
+      this._camLookAt.set(midX, 1.65, midZ);
+      this.camera.position.lerp(this._camTargetPos, Math.min(1, dt * 6.5));
+      this._camCurLook.lerp(this._camLookAt, Math.min(1, dt * 8.0));
+      this.camera.lookAt(this._camCurLook);
     }
 
     _separateOverlappingPlayers(dt) {

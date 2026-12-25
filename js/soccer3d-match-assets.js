@@ -1801,6 +1801,329 @@
     return sharedYellowCardFaceTex;
   }
 
+  /** レッドカード用テクスチャキャッシュ（表裏どちらから見ても鮮やかな黒フチ付き赤色） */
+  let sharedRedCardFaceTex = null;
+  function getRedCardFaceTexture() {
+    if (sharedRedCardFaceTex) return sharedRedCardFaceTex;
+    const c = document.createElement('canvas');
+    c.width = 96;
+    c.height = 128;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#0f172a';
+    ctx.fillRect(0, 0, 96, 128);
+    const g = ctx.createLinearGradient(0, 0, 96, 128);
+    g.addColorStop(0, '#fca5a5');
+    g.addColorStop(0.45, '#ef4444');
+    g.addColorStop(1, '#b91c1c');
+    ctx.fillStyle = g;
+    ctx.fillRect(9, 9, 78, 110);
+    ctx.fillStyle = 'rgba(255,255,255,0.40)';
+    ctx.fillRect(14, 14, 14, 46);
+    sharedRedCardFaceTex = applySRGB(new THREE.CanvasTexture(c));
+    return sharedRedCardFaceTex;
+  }
+
+  /** 審判用ストライプシャツテクスチャを生成 */
+  let sharedRefUniformTex = null;
+  function getRefereeUniformTexture() {
+    if (sharedRefUniformTex) return sharedRefUniformTex;
+    const c = document.createElement('canvas');
+    c.width = 256;
+    c.height = 128;
+    const ctx = c.getContext('2d');
+    // 黒×明るい黄色の定番レフェリーストライプ
+    const stripeW = 16;
+    for (let x = 0; x < 256; x += stripeW) {
+      ctx.fillStyle = ((x / stripeW) % 2 === 0) ? '#111827' : '#facc15';
+      ctx.fillRect(x, 0, stripeW, 128);
+    }
+    // 黒えりライン＆胸ポケット・審判ワッペン
+    ctx.fillStyle = '#0f172a';
+    ctx.fillRect(0, 0, 256, 16);
+    ctx.fillStyle = '#1e293b';
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 3;
+    ctx.fillRect(92, 34, 28, 32);
+    ctx.strokeRect(92, 34, 28, 32);
+    // 左胸の丸いレフェリーバッジ
+    ctx.fillStyle = '#fde047';
+    ctx.beginPath();
+    ctx.arc(154, 48, 12, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#0f172a';
+    ctx.lineWidth = 3;
+    ctx.stroke();
+    sharedRefUniformTex = applySRGB(new THREE.CanvasTexture(c));
+    return sharedRefUniformTex;
+  }
+
+  /** 審判用アニメ顔テクスチャを生成（キリッと厳格な眉と目＋凛々しい表情） */
+  let sharedRefFaceTex = null;
+  function getRefereeFaceTexture() {
+    if (sharedRefFaceTex) return sharedRefFaceTex;
+    const c = document.createElement('canvas');
+    c.width = 512;
+    c.height = 256;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#ffe0bd';
+    ctx.fillRect(0, 0, 512, 256);
+
+    const cx = 256;
+    const outline = '#1e293b';
+    // キリッとした太眉
+    ctx.strokeStyle = outline;
+    ctx.lineWidth = 9;
+    ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(cx - 58, 96); ctx.lineTo(cx - 18, 110); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(cx + 58, 96); ctx.lineTo(cx + 18, 110); ctx.stroke();
+
+    // 真剣な瞳（左右）
+    [-38, 38].forEach(dx => {
+      const ex = cx + dx;
+      const ey = 136;
+      ctx.fillStyle = '#0f172a';
+      ctx.beginPath();
+      ctx.ellipse(ex, ey, 14, 15, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(ex - 4, ey - 5, 4.5, 0, Math.PI * 2);
+      ctx.fill();
+    });
+
+    // ほんのり頬チーク
+    ctx.fillStyle = 'rgba(244, 114, 182, 0.35)';
+    ctx.beginPath(); ctx.ellipse(cx - 66, 158, 13, 8, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(cx + 66, 158, 13, 8, 0, 0, Math.PI * 2); ctx.fill();
+
+    // 笛を吹くときのキリッとした口
+    ctx.fillStyle = '#9f1239';
+    ctx.strokeStyle = outline;
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.ellipse(cx, 178, 14, 10, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    sharedRefFaceTex = applySRGB(new THREE.CanvasTexture(c));
+    return sharedRefFaceTex;
+  }
+
+  /**
+   * イエロー／レッドカード提示時に登場する 2.2頭身アニメ調 3D 審判キャラクターを生成
+   * 駆け寄り → ホイッスル吹鳴 → 右手でカードを高々と掲げる（2枚目退場時は黄→赤の2段階切替）
+   */
+  function createRefereeCharacter() {
+    const root = new THREE.Group();
+    root.name = 'MatchReferee';
+    root.visible = false;
+
+    const shadow = new THREE.Mesh(
+      new THREE.CircleGeometry(0.65, 16),
+      new THREE.MeshBasicMaterial({ color: '#0f172a', transparent: true, opacity: 0.28, depthWrite: false })
+    );
+    shadow.rotation.x = -Math.PI / 2;
+    shadow.position.y = 0.03;
+    root.add(shadow);
+
+    const bodyRoot = new THREE.Group();
+    root.add(bodyRoot);
+
+    const skinMat = Soccer3D.makeToonMaterial('#ffe0bd');
+    const blackMat = Soccer3D.makeToonMaterial('#111827');
+    const darkHairMat = Soccer3D.makeToonMaterial('#1e293b');
+    const whistleMat = Soccer3D.makeToonMaterial('#e2e8f0');
+    const whiteMat = Soccer3D.makeToonMaterial('#f8fafc');
+
+    // 胴体（黒×黄ストライプ審判シャツ）
+    const torsoMat = new THREE.MeshToonMaterial({ map: getRefereeUniformTexture() });
+    const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.44, 0.64, 16, 1, false, Math.PI, Math.PI * 2), torsoMat);
+    torso.position.y = 0.98;
+    bodyRoot.add(torso);
+
+    // 黒パンツ
+    const shorts = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.41, 0.28, 14), blackMat);
+    shorts.position.y = 0.56;
+    bodyRoot.add(shorts);
+
+    // 頭部（真剣顔＋黒髪＋口元ホイッスル）
+    const headGroup = new THREE.Group();
+    headGroup.position.y = 1.66;
+    bodyRoot.add(headGroup);
+
+    const headMesh = new THREE.Mesh(
+      new THREE.SphereGeometry(0.56, 18, 14, -Math.PI / 2, Math.PI * 2),
+      new THREE.MeshToonMaterial({ map: getRefereeFaceTexture() })
+    );
+    headGroup.add(headMesh);
+
+    const earGeo = new THREE.SphereGeometry(0.12, 8, 6);
+    [-0.53, 0.53].forEach(ex => {
+      const ear = new THREE.Mesh(earGeo, skinMat);
+      ear.position.set(ex, -0.02, -0.02);
+      headGroup.add(ear);
+    });
+
+    const hairCap = new THREE.Mesh(new THREE.SphereGeometry(0.60, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.54), darkHairMat);
+    hairCap.position.set(0, 0.06, -0.04);
+    hairCap.rotation.x = -0.22;
+    headGroup.add(hairCap);
+    const hairBack = new THREE.Mesh(new THREE.SphereGeometry(0.56, 14, 10), darkHairMat);
+    hairBack.position.set(0, -0.02, -0.15);
+    headGroup.add(hairBack);
+    const tuft = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.24, 6), darkHairMat);
+    tuft.position.set(0.05, 0.64, 0.08);
+    tuft.rotation.z = -0.22;
+    headGroup.add(tuft);
+
+    // 銀色の3Dホイッスル（口元）
+    const whistleGroup = new THREE.Group();
+    whistleGroup.position.set(0, -0.13, 0.56);
+    const whistleBody = new THREE.Mesh(new THREE.SphereGeometry(0.085, 8, 6), whistleMat);
+    const whistleTip = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.06, 0.16), whistleMat);
+    whistleTip.position.set(0, 0.01, -0.06);
+    whistleGroup.add(whistleBody, whistleTip);
+    headGroup.add(whistleGroup);
+
+    // 両腕（右手に大きく見やすいイエロー／レッドカード付き）
+    const sleeveGeo = new THREE.CylinderGeometry(0.12, 0.13, 0.24, 8);
+    const lowerArmGeo = new THREE.CylinderGeometry(0.095, 0.095, 0.30, 8);
+    const handGeo = new THREE.SphereGeometry(0.115, 8, 6);
+
+    const buildRefArm = (side) => {
+      const pivot = new THREE.Group();
+      pivot.position.set(side * 0.42, 1.18, 0);
+      const sl = new THREE.Mesh(sleeveGeo, blackMat);
+      sl.position.y = -0.10;
+      const lo = new THREE.Mesh(lowerArmGeo, skinMat);
+      lo.position.y = -0.32;
+      const hd = new THREE.Mesh(handGeo, skinMat);
+      hd.position.y = -0.50;
+      pivot.add(sl, lo, hd);
+      bodyRoot.add(pivot);
+      return pivot;
+    };
+    const leftArm = buildRefArm(-1);
+    const rightArm = buildRefArm(1);
+
+    // 右手の先端に掲げる 3D カード（表裏どちらから見てもクッキリ発色！）
+    const yellowEdge = new THREE.MeshBasicMaterial({ color: '#facc15' });
+    const yellowFace = new THREE.MeshBasicMaterial({ map: getYellowCardFaceTexture() });
+    const yellowMats = [yellowEdge, yellowEdge, yellowEdge, yellowEdge, yellowFace, yellowFace];
+
+    const redEdge = new THREE.MeshBasicMaterial({ color: '#ef4444' });
+    const redFace = new THREE.MeshBasicMaterial({ map: getRedCardFaceTexture() });
+    const redMats = [redEdge, redEdge, redEdge, redEdge, redFace, redFace];
+
+    const cardMesh = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.72, 0.06), yellowMats);
+    cardMesh.position.set(0, -0.88, 0.06);
+    cardMesh.visible = false;
+    rightArm.add(cardMesh);
+
+    // 両脚（黒ソックス＋白ライン＋黒シューズ）
+    const legGeo = new THREE.CylinderGeometry(0.11, 0.10, 0.36, 8);
+    const bandGeo = new THREE.CylinderGeometry(0.116, 0.116, 0.06, 8);
+    const shoeGeo = new THREE.BoxGeometry(0.22, 0.14, 0.36);
+
+    const buildRefLeg = (side) => {
+      const pivot = new THREE.Group();
+      pivot.position.set(side * 0.18, 0.44, 0);
+      const leg = new THREE.Mesh(legGeo, blackMat);
+      leg.position.y = -0.18;
+      const band = new THREE.Mesh(bandGeo, whiteMat);
+      band.position.y = -0.06;
+      const shoe = new THREE.Mesh(shoeGeo, blackMat);
+      shoe.position.set(0, -0.38, 0.06);
+      pivot.add(leg, band, shoe);
+      bodyRoot.add(pivot);
+      return pivot;
+    };
+    const leftLeg = buildRefLeg(-1);
+    const rightLeg = buildRefLeg(1);
+
+    let currentCard = null;
+
+    return {
+      root,
+      bodyRoot,
+      headGroup,
+      leftArm,
+      rightArm,
+      leftLeg,
+      rightLeg,
+      cardMesh,
+      setCardColor(color) {
+        currentCard = color || null;
+        if (color === 'yellow') {
+          cardMesh.material = yellowMats;
+          cardMesh.visible = true;
+        } else if (color === 'red') {
+          cardMesh.material = redMats;
+          cardMesh.visible = true;
+        } else {
+          cardMesh.visible = false;
+        }
+      },
+      getCardWorldPos(outVec) {
+        cardMesh.updateWorldMatrix(true, false);
+        return outVec.setFromMatrixPosition(cardMesh.matrixWorld);
+      },
+      /** 駆け寄り(run) → ホイッスル(whistle) → カード高々提示(raise) のモーションを更新 */
+      updatePose(stage, t, isRedOut = false) {
+        if (stage === 'run') {
+          const stride = Math.sin(t * 14);
+          const hop = Math.abs(stride) * 0.22;
+          bodyRoot.position.set(0, hop, 0);
+          bodyRoot.rotation.set(0.18, 0, stride * 0.08);
+          headGroup.rotation.set(-0.08, 0, 0);
+          leftArm.rotation.set(-stride * 0.85, 0, -0.32);
+          rightArm.rotation.set(stride * 0.85, 0, 0.32);
+          leftLeg.rotation.set(stride * 0.82, 0, 0);
+          rightLeg.rotation.set(-stride * 0.82, 0, 0);
+          cardMesh.visible = false;
+        } else if (stage === 'whistle') {
+          // 急停止してホイッスルを「ピーッ!!」と吹く
+          const nod = Math.sin(t * 22) * 0.08;
+          bodyRoot.position.set(0, 0.04, 0);
+          bodyRoot.rotation.set(0.14, 0, 0);
+          headGroup.rotation.set(0.12 + nod, 0, 0);
+          leftArm.rotation.set(-1.85, 0, 0.36);
+          rightArm.rotation.set(0.35, 0, 0.25);
+          leftLeg.rotation.set(-0.18, 0, 0);
+          rightLeg.rotation.set(0.18, 0, 0);
+          cardMesh.visible = false;
+        } else {
+          // 右手を天高くビシッと突き上げてイエロー／レッドカードを提示！
+          const p = Math.min(1, t / 0.24);
+          const ease = 1 - Math.pow(1 - p, 3);
+          const bounce = p < 0.8 ? Math.sin(p * Math.PI) * 0.28 : Math.abs(Math.sin((t - 0.24) * 5.0)) * 0.06;
+          bodyRoot.position.set(0, bounce, 0);
+          bodyRoot.rotation.set(-0.14 * ease, -0.18 * ease, 0.06 * ease);
+          headGroup.rotation.set(-0.10 * ease, 0.14 * ease, 0);
+          // 右腕を真上やや外へ突き上げる（頭と重ならず cardMesh が頭上高く輝く！）
+          rightArm.rotation.set(-0.12 * ease, 0, 0.35 + ease * 2.57);
+          // レッド退場時は左手でピッチ外方向をビシッと指差し、イエロー時は腰に当てて威厳ポーズ
+          if (isRedOut) {
+            leftArm.rotation.set(-0.22 * ease, 0, -0.35 - ease * 1.38);
+          } else {
+            leftArm.rotation.set(-0.15, 0, -0.55 - ease * 0.25);
+          }
+          leftLeg.rotation.set(-0.14, 0, -0.08);
+          rightLeg.rotation.set(0.16, 0, 0.08);
+
+          if (currentCard) {
+            cardMesh.visible = true;
+            // 突き上げ瞬間にビヨンと弾むアニメポップスケール
+            const popS = p < 0.7 ? (0.35 + (p / 0.7) * 0.92) : (1.27 - ((p - 0.7) / 0.3) * 0.27);
+            cardMesh.scale.setScalar(popS);
+          }
+        }
+        const sScale = Math.max(0.65, 1 - bodyRoot.position.y * 0.25);
+        shadow.scale.setScalar(sScale);
+      }
+    };
+  }
+
   /** イエローカード1枚所持の選手へ表示する3Dカードバッジ（表裏・側面すべて黄色・ジオメトリ＆マテリアル共有） */
   function createYellowCardBadge() {
     const group = new THREE.Group();
@@ -2472,6 +2795,7 @@
     createOverheadMarker,
     createDashGauge,
     createYellowCardBadge,
+    createRefereeCharacter,
     createGoalTapGuide,
     createCatchTargetRing,
     createTapPulseRing,

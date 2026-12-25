@@ -167,6 +167,10 @@
       this.ballState.lastTeam = team;
       this.ball.setPosition(shooter.x, this.ball.radius, shooter.z + outSign * 0.72);
 
+      // リプレイ冒頭で「通常ボールで構えてから発射瞬間に変化する」流れを再現するため通常フレームを少しだけ先行記録
+      this.replay.record(0.01, this.players, this.ball, true, false, 0);
+      this.replay.record(0.32, this.players, this.ball, true, false, 0);
+
       // カメラをキッカー付近へ寄せてカットインへの移行を滑らかにする
       const camSide = team === 'home' ? 1 : -1;
       this.camera.position.set(shooter.x + 6.5, 4.2, shooter.z + camSide * 9.0);
@@ -432,8 +436,8 @@
       this._camCurLook.lerp(this._camLookAt, Math.min(1, dt * 10));
       this.camera.lookAt(this._camCurLook);
 
-      // 吹っ飛ばしゴールになった時のスローリプレイにも熱い焦らし終盤を記録（inClash=true で龍虎の正面向きを保持）
-      this.replay.record(dt, this.players, this.ball, false, true);
+      // 吹っ飛ばしゴールになった時のスローリプレイにも熱い焦らし終盤を記録（inClash=true, specialVfxMode=1 で龍虎の正面向きを保持）
+      this.replay.record(dt, this.players, this.ball, false, true, 1);
 
       // 焦らし実況が最後まで鳴り終えたら 50% / 50% で劇的決着
       if (this._tickVoiceWaitPhase(dt)) {
@@ -544,7 +548,7 @@
       }
       sc.prevBallZ = bz;
 
-      this.replay.record(dt, this.players, this.ball);
+      this.replay.record(dt, this.players, this.ball, false, false, 2);
 
       // カメラは突き破るゴールへ少し引いて全体を見渡す
       this._camTargetPos.set(clamp(bx * 0.6 + 6.5, -18, 18), 4.2, sc.goalZ - outSign * 11.5);

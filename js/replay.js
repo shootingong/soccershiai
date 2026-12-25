@@ -25,6 +25,7 @@
           ballRx: 0, ballRy: 0,
           specialKind: null,
           inClash: false,
+          specialVfxMode: 0, // 0: 通常ボール（変化前）, 1: ひっさつヘッドのみ（GKブルブル中）, 2: ひっさつフル演出＋軌跡
           // 各選手の [x, z, rotY, bodyX, bodyY, bodyZ, bodyRx, bodyRy, bodyRz, leftLegX, rightLegX, lArmX, lArmY, lArmZ, rArmX, rArmY, rArmZ, armScaleY]
           pData: new Float32Array(playerCount * PLAYER_STRIDE),
           // 各選手の表情コード（EXPR_LIST のインデックス）
@@ -60,8 +61,8 @@
       this.recordedClock = 0;
     }
 
-    /** 毎フレーム呼び出してリングバッファへ状態記録（force=true で即時1フレーム追加、inClash=true でGKブルブル中を記録） */
-    record(dt, players, ballObj, force = false, inClash = false) {
+    /** 毎フレーム呼び出してリングバッファへ状態記録（force=true で即時1フレーム追加、inClash=true でGKブルブル中、specialVfxMode: 0通常/1ヘッドのみ/2フル演出） */
+    record(dt, players, ballObj, force = false, inClash = false, specialVfxMode = 0) {
       if (this.playing) return;
       this.recordedClock += dt;
       this.sampleAccum += dt;
@@ -81,6 +82,7 @@
       slot.ballRy = ballObj.mesh.rotation.y;
       slot.specialKind = (ballObj.specialPersistent || ballObj.specialTimer > 0) ? ballObj.specialKind : null;
       slot.inClash = Boolean(inClash);
+      slot.specialVfxMode = specialVfxMode | 0;
 
       const arr = slot.pData;
       const exprArr = slot.pExpr;
@@ -318,7 +320,11 @@
 
       const finished = this.playTime >= this.clipDuration + 0.35;
       if (finished) this.playing = false;
-      return { finished, progress, impactNow, impactX, impactY, bx, by, bz, dirX, dirY, dirZ, inClash: Boolean(fA.inClash) };
+      return {
+        finished, progress, impactNow, impactX, impactY, bx, by, bz, dirX, dirY, dirZ,
+        inClash: Boolean(fA.inClash),
+        specialVfxMode: fA.specialVfxMode | 0
+      };
     }
   }
 
