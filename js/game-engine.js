@@ -52,12 +52,14 @@
       this.renderer = this.setup.renderer;
       this.camera.far = 280;
       this.camera.updateProjectionMatrix();
+      this._canvasRect = null;
+      this._projVec = new THREE.Vector3();
 
-      // 3Dスタジアム＆エフェクトプール構築
+      // 3Dスタジアム＆エフェクトプール構築（星・砂煙・紙吹雪はすべて InstancedMesh 1ドローコール化）
       this.stadium = SoccerGame.MatchAssets.createMatchStadium(this.PITCH);
       this.scene.add(this.stadium.root);
 
-      this.particles = Soccer3D.createParticlePool(72);
+      this.particles = SoccerGame.MatchAssets.createStarParticlePool(72);
       this.scene.add(this.particles.root);
 
       this.dustPool = SoccerGame.MatchAssets.createDustPool(40);
@@ -363,6 +365,40 @@
           list.push(player);
         });
       });
+
+      // 22選手間で同一ジオメトリ＆静的マテリアルを共有化し、Fire HD 8 の GPU メモリ・描画負荷を削減
+      this._teamOptStats = SoccerGame.MatchAssets.optimizeTeamCharacters(this.players);
+    }
+
+    /** キャンバス矩形を resize 時のみ計測キャッシュ（タップ／ポップ毎の強制リフローを排除） */
+    _refreshCanvasRect() {
+      const r = this.canvas.getBoundingClientRect();
+      this._canvasRect = {
+        left: r.left,
+        top: r.top,
+        width: Math.max(1, r.width),
+        height: Math.max(1, r.height)
+      };
+      return this._canvasRect;
+    }
+
+    _getCanvasRect() {
+      if (!this._canvasRect || this._canvasRect.width <= 1 || this._canvasRect.height <= 1) {
+        return this._refreshCanvasRect();
+      }
+      return this._canvasRect;
+    }
+
+    /** キャッシュ済み矩形＆再利用ベクトルによるリフローゼロ・GCゼロの 3D→2D 画面投影 */
+    _projectWorld(wx, wy, wz) {
+      const rect = this._getCanvasRect();
+      this._projVec.set(wx, wy, wz).project(this.camera);
+      return {
+        x: (this._projVec.x * 0.5 + 0.5) * rect.width,
+        y: (-this._projVec.y * 0.5 + 0.5) * rect.height,
+        z: this._projVec.z,
+        visible: this._projVec.z >= -1 && this._projVec.z <= 1
+      };
     }
 
     resize() {
@@ -370,6 +406,7 @@
       // Fire HD 8 縦向き（aspect ≈ 0.625）でピッチ横幅が広く見えるようFOV調整
       this.camera.fov = info.isPortrait ? 54 : 44;
       this.camera.updateProjectionMatrix();
+      this._refreshCanvasRect();
     }
 
     /** 新規試合スタート */
@@ -578,7 +615,7 @@
       if (withPop && this.cb.onComicPop) {
         const chants = ['ワァァァーッ!!', 'イケーッ!!', 'ガンバレー!!', 'オーーッ!!'];
         const txt = chants[Math.floor(Math.random() * chants.length)];
-        const rect = this.canvas.getBoundingClientRect();
+        const rect = this._getCanvasRect();
         const px = rect.width * (0.28 + Math.random() * 0.44);
         const py = 185 + Math.random() * 45;
         this.cb.onComicPop(txt, px, py, 'cheer');
@@ -729,8 +766,8 @@
 
         // 2. 相手ゴール付近タップ → ゴール前中央へ狙い澄ました浮き球クロス！
         const hitGoal =
-          Soccer3D.pickObject(this.camera, clientX, clientY, [this.stadium.northGoal], this.canvas) >= 0 ||
-          this._isTapNearGoal(clientX, clientY, -this.PITCH.halfL);
+          this._isTapNearGoal(clientX, clientY, -this.PITCH.halfL) ||
+          Soccer3D.pickObject(this.camera, clientX, clientY, [this.stadium.northGoal], this.canvas) >= 0;
         if (hitGoal) {
           this.phase = 'playing';
           this.moveMarker.hide();
@@ -785,8 +822,8 @@
 
         // 1. 相手ゴールタップ → フリーキック直接シュート！
         const hitGoal =
-          Soccer3D.pickObject(this.camera, clientX, clientY, [this.stadium.northGoal], this.canvas) >= 0 ||
-          this._isTapNearGoal(clientX, clientY, -this.PITCH.halfL);
+          this._isTapNearGoal(clientX, clientY, -this.PITCH.halfL) ||
+          Soccer3D.pickObject(this.camera, clientX, clientY, [this.stadium.northGoal], this.canvas) >= 0;
         if (hitGoal) {
           this.triggerShootButton();
           return;
@@ -850,8 +887,8 @@
       ) {
         const bs = this.ballState;
         const hitGoal =
-          Soccer3D.pickObject(this.camera, clientX, clientY, [this.stadium.northGoal], this.canvas) >= 0 ||
-          this._isTapNearGoal(clientX, clientY, -this.PITCH.halfL);
+          this._isTapNearGoal(clientX, clientY, -this.PITCH.halfL) ||
+          Soccer3D.pickObject(this.camera, clientX, clientY, [this.stadium.northGoal], this.canvas) >= 0;
         const hitBall = this._isTapNearWorld(
           clientX, clientY,
           this.ball.group.position.x, this.ball.group.position.y, this.ball.group.position.z,
@@ -870,8 +907,8 @@
       if (this.ballState.mode === 'carried' && this.ballState.carrier && this.ballState.carrier.team === 'home') {
         // 相手ゴールのタップ判定（Raycaster ＋ 2D矩形ゆとり判定）
         const hitGoal =
-          Soccer3D.pickObject(this.camera, clientX, clientY, [this.stadium.northGoal], this.canvas) >= 0 ||
-          this._isTapNearGoal(clientX, clientY, -this.PITCH.halfL);
+          this._isTapNearGoal(clientX, clientY, -this.PITCH.halfL) ||
+          Soccer3D.pickObject(this.camera, clientX, clientY, [this.stadium.northGoal], this.canvas) >= 0;
 
         if (hitGoal) {
           this.triggerShootButton();
@@ -1071,24 +1108,24 @@
     }
 
     /* =====================================================================
-       タップ投影ヘルパー（子供向けに当たり判定を優しく広めに）
+       タップ投影ヘルパー（リフローゼロ・2D投影優先で子供向けに優しく高速反応）
        ===================================================================== */
     _isTapNearWorld(clientX, clientY, wx, wy, wz, maxPx) {
-      const p = Soccer3D.projectWorldToElement(this.camera, wx, wy, wz, this.canvas);
+      const p = this._projectWorld(wx, wy, wz);
       if (!p || !p.visible) return false;
-      const rect = this.canvas.getBoundingClientRect();
+      const rect = this._getCanvasRect();
       const tx = clientX - rect.left;
       const ty = clientY - rect.top;
       return Math.hypot(p.x - tx, p.y - ty) <= maxPx;
     }
 
     _isTapNearGoal(clientX, clientY, goalZ) {
-      const left = Soccer3D.projectWorldToElement(this.camera, -this.PITCH.goalWidth * 0.62, 1.8, goalZ, this.canvas);
-      const right = Soccer3D.projectWorldToElement(this.camera, this.PITCH.goalWidth * 0.62, 1.8, goalZ, this.canvas);
-      const top = Soccer3D.projectWorldToElement(this.camera, 0, this.PITCH.goalHeight + 1.0, goalZ, this.canvas);
-      const bot = Soccer3D.projectWorldToElement(this.camera, 0, 0, goalZ, this.canvas);
+      const left = this._projectWorld(-this.PITCH.goalWidth * 0.62, 1.8, goalZ);
+      const right = this._projectWorld(this.PITCH.goalWidth * 0.62, 1.8, goalZ);
+      const top = this._projectWorld(0, this.PITCH.goalHeight + 1.0, goalZ);
+      const bot = this._projectWorld(0, 0, goalZ);
       if (!left || !right || !top || !bot || (!top.visible && !bot.visible) || (!left.visible && !right.visible)) return false;
-      const rect = this.canvas.getBoundingClientRect();
+      const rect = this._getCanvasRect();
       const tx = clientX - rect.left;
       const ty = clientY - rect.top;
       const minX = Math.min(left.x, right.x) - 24;
@@ -1100,10 +1137,10 @@
 
     /** 画面タップ位置をピッチ地面（y = 0）のワールド座標へ変換 */
     _screenToPitchPoint(clientX, clientY) {
-      const rect = this.canvas.getBoundingClientRect();
+      const rect = this._getCanvasRect();
       this._tapNdc.set(
-        ((clientX - rect.left) / Math.max(1, rect.width)) * 2 - 1,
-        -((clientY - rect.top) / Math.max(1, rect.height)) * 2 + 1
+        ((clientX - rect.left) / rect.width) * 2 - 1,
+        -((clientY - rect.top) / rect.height) * 2 + 1
       );
       this._tapRay.setFromCamera(this._tapNdc, this.camera);
       if (!this._tapRay.ray.intersectPlane(this._groundPlane, this._tapHit)) {
@@ -1134,22 +1171,21 @@
 
     _pickPlayerByTap(clientX, clientY, candidates, maxPx) {
       if (!candidates.length) return null;
-      // まず3D Raycasterで直接ヒット確認
-      const rayIdx = Soccer3D.pickObject(this.camera, clientX, clientY, candidates.map(p => p.char), this.canvas);
-      if (rayIdx >= 0) return candidates[rayIdx];
-
-      // 次に画面上の2D投影距離で一番近い選手を採用（指が少しズレても気持ちよく反応！）
-      const rect = this.canvas.getBoundingClientRect();
+      // 2D画面投影距離を最優先（全候補への高負荷3Dレイキャスト＆毎回のDOM計測を完全回避！）
+      const rect = this._getCanvasRect();
       const tx = clientX - rect.left;
       const ty = clientY - rect.top;
       let best = null;
       let bestDist = maxPx;
-      for (const p of candidates) {
-        const proj = Soccer3D.projectWorldToElement(this.camera, p.x, 1.15, p.z, this.canvas);
-        if (!proj || !proj.visible) continue;
+      let bestDepth = Infinity;
+      for (let i = 0; i < candidates.length; i++) {
+        const p = candidates[i];
+        const proj = this._projectWorld(p.x, 1.15, p.z);
+        if (!proj.visible) continue;
         const d = Math.hypot(proj.x - tx, proj.y - ty);
-        if (d < bestDist) {
+        if (d < bestDist - 8 || (Math.abs(d - bestDist) <= 8 && proj.z < bestDepth)) {
           bestDist = d;
+          bestDepth = proj.z;
           best = p;
         }
       }
@@ -5340,7 +5376,7 @@
 
     _spawnComicPop(text, wx, wy, wz, type) {
       if (!this.cb.onComicPop) return;
-      const proj = Soccer3D.projectWorldToElement(this.camera, wx, wy, wz, this.canvas);
+      const proj = this._projectWorld(wx, wy, wz);
       if (proj && proj.visible) {
         this.cb.onComicPop(text, proj.x, proj.y, type);
       }

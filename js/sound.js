@@ -521,6 +521,8 @@
       this.isAudioPlaying = false;
       this.queuedSpeech = null;
       this.announcerPreloaded = false;
+      this.prefetchQueue = [];
+      this.prefetchInFlight = 0;
       this.bgmTempoMult = 1.0;
       this.VOICE_LINES = VOICE_LINES;
       this.ANNOUNCER_MAP = ANNOUNCER_MAP;
@@ -597,15 +599,56 @@
       }
     }
 
-    /** 熱血アナウンサー音声（audio/voices-announcer/）を Web Audio 用に事前フェッチ */
+    /** 熱血アナウンサー音声（audio/voices-announcer/）を同時4本までの軽量キューで優先順プリロード */
     preloadAnnouncerVoices() {
       if (this.announcerPreloaded) return;
       this.announcerPreloaded = true;
+      if (typeof fetch !== 'function') return;
+      if (typeof window !== 'undefined' && window.location && window.location.protocol === 'file:') return;
+
       const files = (this.announcerManifest && this.announcerManifest.files) || {};
-      const ids = Object.keys(files);
-      for (let i = 0; i < ids.length; i++) {
-        const url = this._resolveAnnouncerUrl(ids[i]);
-        if (url) this._prefetchBuffer(url);
+      const priorityIds = [
+        'vo_kickoff', 'vo_pass', 'vo_shot_player', 'vo_shot_enemy',
+        'vo_goal_player', 'vo_goal_enemy', 'vo_steal_player', 'vo_steal_enemy',
+        'vo_save_player', 'vo_save_enemy', 'vo_special_player', 'vo_special_enemy',
+        'vo_tension_max', 'vo_replay', 'vo_last_10sec'
+      ];
+      const added = new Set();
+      const enqueueId = (id) => {
+        if (!files[id] || added.has(id)) return;
+        added.add(id);
+        const url = this._resolveAnnouncerUrl(id);
+        if (url && !this.rawBuffers.has(url) && !this.decodedBuffers.has(url)) {
+          this.prefetchQueue.push(url);
+        }
+      };
+
+      for (let i = 0; i < priorityIds.length; i++) enqueueId(priorityIds[i]);
+      const allIds = Object.keys(files);
+      for (let i = 0; i < allIds.length; i++) enqueueId(allIds[i]);
+
+      this._pumpPrefetchQueue();
+    }
+
+    /** 同時フェッチ数を上限4本に抑え、Fire HD 8 の通信詰まり・メモリスパイクを防止 */
+    _pumpPrefetchQueue() {
+      const MAX_CONCURRENT = 4;
+      while (this.prefetchInFlight < MAX_CONCURRENT && this.prefetchQueue.length > 0) {
+        const url = this.prefetchQueue.shift();
+        if (!url || this.missingUrls[url] || this.rawBuffers.has(url) || this.decodedBuffers.has(url)) continue;
+        this.prefetchInFlight++;
+        fetch(url)
+          .then(res => (res.ok ? res.arrayBuffer() : null))
+          .then(buf => {
+            if (buf && !this.decodedBuffers.has(url)) {
+              this.rawBuffers.set(url, buf);
+            }
+          })
+          .catch(() => {})
+          .finally(() => {
+            this.prefetchInFlight = Math.max(0, this.prefetchInFlight - 1);
+            this._pumpPrefetchQueue();
+          });
       }
     }
 
@@ -622,43 +665,36 @@
       return null;
     }
 
-    /** fetch 経由でバイナリを先読み（HTTP/GitHub Pages 環境で遅延ゼロの Web Audio 再生を実現） */
-    _prefetchBuffer(url) {
-      if (!url || this.missingUrls[url] || this.rawBuffers.has(url) || this.decodedBuffers.has(url)) return;
-      if (typeof fetch !== 'function') return;
-      // file:// では CORS 制約で fetch できないことがあるため HTMLAudioElement へ任せる
-      if (typeof window !== 'undefined' && window.location && window.location.protocol === 'file:') return;
-      fetch(url)
-        .then(res => (res.ok ? res.arrayBuffer() : null))
-        .then(buf => {
-          if (buf) this.rawBuffers.set(url, buf);
-        })
-        .catch(() => {});
-    }
-
-    /** バイナリを AudioBuffer へデコードしてキャッシュ */
+    /** バイナリを AudioBuffer へデコードしてキャッシュ（デコード後は rawBuffers を即解放しメモリ二重保持を解消） */
     _decodeBuffer(url) {
       if (this.decodedBuffers.has(url)) return Promise.resolve(this.decodedBuffers.get(url));
       if (this.pendingDecodes.has(url)) return this.pendingDecodes.get(url);
       if (!this.ctx) return Promise.resolve(null);
 
-      const loadRaw = this.rawBuffers.has(url)
-        ? Promise.resolve(this.rawBuffers.get(url))
-        : (typeof fetch === 'function' && !(typeof window !== 'undefined' && window.location && window.location.protocol === 'file:')
-          ? fetch(url).then(r => (r.ok ? r.arrayBuffer() : null)).then(b => { if (b) this.rawBuffers.set(url, b); return b; }).catch(() => null)
-          : Promise.resolve(null));
+      let loadRaw;
+      if (this.rawBuffers.has(url)) {
+        const rawCached = this.rawBuffers.get(url);
+        this.rawBuffers.delete(url); // デコードへ所有権移行して生バイナリを即解放
+        loadRaw = Promise.resolve(rawCached);
+      } else if (typeof fetch === 'function' && !(typeof window !== 'undefined' && window.location && window.location.protocol === 'file:')) {
+        loadRaw = fetch(url).then(r => (r.ok ? r.arrayBuffer() : null)).catch(() => null);
+      } else {
+        loadRaw = Promise.resolve(null);
+      }
 
       const task = loadRaw
         .then(raw => {
           if (!raw || !this.ctx) return null;
-          return this.ctx.decodeAudioData(raw.slice(0));
+          return this.ctx.decodeAudioData(raw);
         })
         .then(audioBuf => {
           if (audioBuf) this.decodedBuffers.set(url, audioBuf);
+          this.rawBuffers.delete(url);
           this.pendingDecodes.delete(url);
           return audioBuf || null;
         })
         .catch(() => {
+          this.rawBuffers.delete(url);
           this.pendingDecodes.delete(url);
           return null;
         });

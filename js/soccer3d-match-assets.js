@@ -1535,12 +1535,178 @@
     Soccer3D.updateCharacterPose(ch, dt, clockTime);
   }
 
+  /** 選手リング・頭上マーカー・ダッシュゲージ・カードバッジ用の共有ジオメトリ＆マテリアルキャッシュ */
+  let sharedPlayerRingGeo = null;
+  let sharedOverheadMarkerGeo = null;
+  let sharedDashFrameGeo = null;
+  let sharedDashBgGeo = null;
+  let sharedDashFillGeo = null;
+  let sharedDashFrameMat = null;
+  let sharedDashBgMat = null;
+  let sharedYellowCardGeo = null;
+  let sharedYellowCardFaceMat = null;
+  let sharedYellowCardEdgeMat = null;
+
+  /**
+   * 22選手（ホーム11＋アウェイ11）の重複ジオメトリ＆静的マテリアルを共有化し、
+   * Fire HD 8 の GPU メモリ・シェーダーコンパイル負荷を大幅に削減する
+   * （表情切替用の顔マテリアル・背番号入り胴体・リング・マーカー・ダッシュゲージ等の動的要素は個別維持）
+   */
+  function optimizeTeamCharacters(players) {
+    if (!Array.isArray(players) || !players.length) {
+      return { geomBefore: 0, geomAfter: 0, matBefore: 0, matAfter: 0 };
+    }
+
+    const geomCache = new Map();
+    const matCache = new Map();
+    const dynamicMats = new Set();
+    const seenGeomBefore = new Set();
+    const seenMatBefore = new Set();
+    const toDisposeGeom = new Set();
+    const toDisposeMat = new Set();
+    let sharedShadowMat = null;
+
+    // 各選手ごとに動的に色・テクスチャが変化するマテリアルを保護対象へ登録
+    for (let i = 0; i < players.length; i++) {
+      const p = players[i];
+      const ch = p && p.char;
+      if (!ch) continue;
+      if (ch.torsoMat) dynamicMats.add(ch.torsoMat);
+      if (ch.headGroup) {
+        const headMesh = ch.headGroup.children.find(obj => obj.isMesh && obj.material && obj.material.map);
+        if (headMesh && headMesh.material) dynamicMats.add(headMesh.material);
+      }
+      if (p.ring && p.ring.material) dynamicMats.add(p.ring.material);
+      if (p.marker && p.marker.material) dynamicMats.add(p.marker.material);
+      if (p.dashGauge && p.dashGauge.group) {
+        p.dashGauge.group.traverse(n => {
+          if (n.isMesh && n.material && n.material !== sharedDashFrameMat && n.material !== sharedDashBgMat) {
+            dynamicMats.add(n.material);
+          }
+        });
+      }
+    }
+
+    const makeGeomKey = (g) => {
+      if (!g || !g.type || !g.parameters) return null;
+      return `${g.type}:${JSON.stringify(g.parameters)}`;
+    };
+
+    const makeStaticMatKey = (m) => {
+      if (!m || dynamicMats.has(m)) return null;
+      if (m.type === 'MeshToonMaterial' && !m.map && m.color) {
+        return `toon:${m.color.getHexString()}:${m.opacity}:${m.transparent ? 1 : 0}:${m.side}`;
+      }
+      if (m.type === 'MeshBasicMaterial' && !m.map && m.color) {
+        return `basic:${m.color.getHexString()}:${m.opacity}:${m.transparent ? 1 : 0}:${m.side}:${m.depthWrite ? 1 : 0}`;
+      }
+      return null;
+    };
+
+    for (let i = 0; i < players.length; i++) {
+      const p = players[i];
+      const ch = p && p.char;
+      if (!ch || !ch.root) continue;
+
+      // 地面丸影マテリアルを22人で1つに共有
+      if (ch.shadow && ch.shadow.isMesh && ch.shadow.material) {
+        seenMatBefore.add(ch.shadow.material);
+        if (!sharedShadowMat) {
+          sharedShadowMat = ch.shadow.material;
+        } else if (ch.shadow.material !== sharedShadowMat) {
+          toDisposeMat.add(ch.shadow.material);
+          ch.shadow.material = sharedShadowMat;
+        }
+      }
+
+      ch.root.traverse(node => {
+        if (!node.isMesh) return;
+
+        // 1. 同一パラメータの BufferGeometry を共有化（fillGeo のように translate 済みの独自メッシュはそのまま維持）
+        const g = node.geometry;
+        if (g) {
+          seenGeomBefore.add(g);
+          if (g !== sharedDashFillGeo) {
+            const gKey = makeGeomKey(g);
+            if (gKey) {
+              const cached = geomCache.get(gKey);
+              if (cached) {
+                if (cached !== g) {
+                  toDisposeGeom.add(g);
+                  node.geometry = cached;
+                }
+              } else {
+                geomCache.set(gKey, g);
+              }
+            }
+          }
+        }
+
+        // 2. 同一色・無テクスチャの静的マテリアルを共有化
+        const m = node.material;
+        if (m && !Array.isArray(m)) {
+          seenMatBefore.add(m);
+          const mKey = makeStaticMatKey(m);
+          if (mKey) {
+            const cachedM = matCache.get(mKey);
+            if (cachedM) {
+              if (cachedM !== m) {
+                toDisposeMat.add(m);
+                node.material = cachedM;
+              }
+            } else {
+              matCache.set(mKey, m);
+            }
+          }
+        } else if (Array.isArray(m)) {
+          for (let k = 0; k < m.length; k++) {
+            if (m[k]) seenMatBefore.add(m[k]);
+          }
+        }
+      });
+    }
+
+    // 差し替え後の重複リソースを即座に GPU 解放
+    toDisposeGeom.forEach(g => { if (typeof g.dispose === 'function') g.dispose(); });
+    toDisposeMat.forEach(m => { if (typeof m.dispose === 'function') m.dispose(); });
+
+    const seenGeomAfter = new Set();
+    const seenMatAfter = new Set();
+    for (let i = 0; i < players.length; i++) {
+      const ch = players[i] && players[i].char;
+      if (!ch || !ch.root) continue;
+      ch.root.traverse(node => {
+        if (!node.isMesh) return;
+        if (node.geometry) seenGeomAfter.add(node.geometry);
+        if (Array.isArray(node.material)) {
+          node.material.forEach(mm => { if (mm) seenMatAfter.add(mm); });
+        } else if (node.material) {
+          seenMatAfter.add(node.material);
+        }
+      });
+    }
+
+    return {
+      geomBefore: seenGeomBefore.size,
+      geomAfter: seenGeomAfter.size,
+      matBefore: seenMatBefore.size,
+      matAfter: seenMatAfter.size
+    };
+  }
+
   /**
    * 選手足元の3D選択＆状態リング（ボール保持者・タップ可能味方など）
    */
   function createPlayerRing(color, innerR = 0.85, outerR = 1.15) {
+    let geo;
+    if (innerR === 0.85 && outerR === 1.15) {
+      if (!sharedPlayerRingGeo) sharedPlayerRingGeo = new THREE.RingGeometry(0.85, 1.15, 24);
+      geo = sharedPlayerRingGeo;
+    } else {
+      geo = new THREE.RingGeometry(innerR, outerR, 24);
+    }
     const mesh = new THREE.Mesh(
-      new THREE.RingGeometry(innerR, outerR, 24),
+      geo,
       new THREE.MeshBasicMaterial({
         color,
         transparent: true,
@@ -1556,8 +1722,9 @@
 
   /** 頭上の矢印マーカー（ボール保持者／スライディング指令選手に付く） */
   function createOverheadMarker(color) {
+    if (!sharedOverheadMarkerGeo) sharedOverheadMarkerGeo = new THREE.ConeGeometry(0.36, 0.62, 6);
     const cone = new THREE.Mesh(
-      new THREE.ConeGeometry(0.36, 0.62, 6),
+      sharedOverheadMarkerGeo,
       new THREE.MeshBasicMaterial({ color })
     );
     cone.rotation.x = Math.PI;
@@ -1574,21 +1741,22 @@
     const fullW = 1.65;
     const h = 0.24;
 
-    const frame = new THREE.Mesh(
-      new THREE.PlaneGeometry(fullW + 0.14, h + 0.12),
-      new THREE.MeshBasicMaterial({ color: '#0f172a', side: THREE.DoubleSide })
-    );
-    const bg = new THREE.Mesh(
-      new THREE.PlaneGeometry(fullW, h),
-      new THREE.MeshBasicMaterial({ color: '#334155', side: THREE.DoubleSide })
-    );
+    if (!sharedDashFrameGeo) sharedDashFrameGeo = new THREE.PlaneGeometry(fullW + 0.14, h + 0.12);
+    if (!sharedDashBgGeo) sharedDashBgGeo = new THREE.PlaneGeometry(fullW, h);
+    if (!sharedDashFillGeo) {
+      sharedDashFillGeo = new THREE.PlaneGeometry(fullW, h);
+      sharedDashFillGeo.translate(fullW / 2, 0, 0);
+    }
+    if (!sharedDashFrameMat) sharedDashFrameMat = new THREE.MeshBasicMaterial({ color: '#0f172a', side: THREE.DoubleSide });
+    if (!sharedDashBgMat) sharedDashBgMat = new THREE.MeshBasicMaterial({ color: '#334155', side: THREE.DoubleSide });
+
+    const frame = new THREE.Mesh(sharedDashFrameGeo, sharedDashFrameMat);
+    const bg = new THREE.Mesh(sharedDashBgGeo, sharedDashBgMat);
     bg.position.z = 0.01;
 
-    // 左端基準で伸縮する塗りつぶしバー
-    const fillGeo = new THREE.PlaneGeometry(fullW, h);
-    fillGeo.translate(fullW / 2, 0, 0);
+    // 左端基準で伸縮する塗りつぶしバー（色のみ各選手ごとに個別変化）
     const fillMat = new THREE.MeshBasicMaterial({ color: '#4ade80', side: THREE.DoubleSide });
-    const fill = new THREE.Mesh(fillGeo, fillMat);
+    const fill = new THREE.Mesh(sharedDashFillGeo, fillMat);
     fill.position.set(-fullW / 2, 0, 0.02);
 
     group.add(frame, bg, fill);
@@ -1633,18 +1801,19 @@
     return sharedYellowCardFaceTex;
   }
 
-  /** イエローカード1枚所持の選手へ表示する3Dカードバッジ（表裏・側面すべて黄色！） */
+  /** イエローカード1枚所持の選手へ表示する3Dカードバッジ（表裏・側面すべて黄色・ジオメトリ＆マテリアル共有） */
   function createYellowCardBadge() {
     const group = new THREE.Group();
     group.position.set(0.75, 2.55, 0);
     group.visible = false;
 
-    const faceMat = new THREE.MeshBasicMaterial({ map: getYellowCardFaceTexture() });
-    const edgeMat = new THREE.MeshBasicMaterial({ color: '#facc15' });
+    if (!sharedYellowCardFaceMat) sharedYellowCardFaceMat = new THREE.MeshBasicMaterial({ map: getYellowCardFaceTexture() });
+    if (!sharedYellowCardEdgeMat) sharedYellowCardEdgeMat = new THREE.MeshBasicMaterial({ color: '#facc15' });
+    if (!sharedYellowCardGeo) sharedYellowCardGeo = new THREE.BoxGeometry(0.42, 0.56, 0.05);
     // BoxGeometry の6面マテリアル：[+X, -X, +Y, -Y, +Z(表), -Z(裏)] → 表裏どちらも黄色カード面！
     const cardMesh = new THREE.Mesh(
-      new THREE.BoxGeometry(0.42, 0.56, 0.05),
-      [edgeMat, edgeMat, edgeMat, edgeMat, faceMat, faceMat]
+      sharedYellowCardGeo,
+      [sharedYellowCardEdgeMat, sharedYellowCardEdgeMat, sharedYellowCardEdgeMat, sharedYellowCardEdgeMat, sharedYellowCardFaceMat, sharedYellowCardFaceMat]
     );
     group.add(cardMesh);
 
@@ -1732,20 +1901,152 @@
     };
   }
 
-  /** スライディング砂煙用 3Dパーティクルプール（GCゼロ） */
-  function createDustPool(count = 36) {
-    const root = new THREE.Group();
-    const geo = new THREE.SphereGeometry(0.28, 7, 6);
+  // InstancedMesh 共通ダミー（毎フレームの GC ゼロで全パーティクル行列を更新）
+  const _instDummy = new THREE.Object3D();
+  const _instColor = new THREE.Color();
+
+  /** キラキラ星3Dパーティクルプール（InstancedMesh 1ドローコール・待機時0ドローコール） */
+  function createStarParticlePool(count = 72) {
+    const geo = new THREE.OctahedronGeometry(0.14, 0);
+    const mat = new THREE.MeshBasicMaterial({ color: '#ffffff' });
+    const inst = new THREE.InstancedMesh(geo, mat, count);
+    inst.name = 'StarParticleInstancedPool';
+    inst.frustumCulled = false;
+    inst.visible = false;
+
+    const colors = ['#fde047', '#fb923c', '#38bdf8', '#f472b6', '#4ade80', '#ffffff'];
     const items = [];
+    _instDummy.position.set(0, -999, 0);
+    _instDummy.rotation.set(0, 0, 0);
+    _instDummy.scale.set(0, 0, 0);
+    _instDummy.updateMatrix();
     for (let i = 0; i < count; i++) {
-      const mat = new THREE.MeshBasicMaterial({ color: '#f8fafc', transparent: true, opacity: 0 });
-      const mesh = new THREE.Mesh(geo, mat);
-      mesh.visible = false;
-      root.add(mesh);
-      items.push({ mesh, vx: 0, vy: 0, vz: 0, life: 0, maxLife: 0.5 });
+      inst.setMatrixAt(i, _instDummy.matrix);
+      inst.setColorAt(i, _instColor.set(colors[i % colors.length]));
+      items.push({ x: 0, y: -999, z: 0, rx: 0, ry: 0, vx: 0, vy: 0, vz: 0, baseScale: 1, life: 0, maxLife: 1, spin: 6 });
     }
+    inst.instanceMatrix.needsUpdate = true;
+    if (inst.instanceColor) inst.instanceColor.needsUpdate = true;
+    let activeCount = 0;
+
     return {
-      root,
+      root: inst,
+      spawnBurst(x, y, z, burstCount = 20) {
+        let spawned = 0;
+        for (let i = 0; i < items.length && spawned < burstCount; i++) {
+          const p = items[i];
+          if (p.life <= 0) {
+            p.life = 0.75 + Math.random() * 0.45;
+            p.maxLife = p.life;
+            p.x = x; p.y = y; p.z = z;
+            p.rx = Math.random() * Math.PI;
+            p.ry = Math.random() * Math.PI;
+            const angle = Math.random() * Math.PI * 2;
+            const speed = 2.0 + Math.random() * 4.2;
+            p.vx = Math.cos(angle) * speed;
+            p.vy = 2.8 + Math.random() * 4.2;
+            p.vz = Math.sin(angle) * speed;
+            p.baseScale = 0.85 + Math.random() * 0.85;
+            _instDummy.position.set(p.x, p.y, p.z);
+            _instDummy.rotation.set(p.rx, p.ry, 0);
+            _instDummy.scale.setScalar(p.baseScale);
+            _instDummy.updateMatrix();
+            inst.setMatrixAt(i, _instDummy.matrix);
+            activeCount++;
+            spawned++;
+          }
+        }
+        if (spawned > 0) {
+          inst.visible = true;
+          inst.instanceMatrix.needsUpdate = true;
+        }
+      },
+      spawnTrail(x, y, z, scale = 0.65) {
+        for (let i = 0; i < items.length; i++) {
+          const p = items[i];
+          if (p.life <= 0) {
+            p.life = scale > 0.9 ? 0.42 : 0.28;
+            p.maxLife = p.life;
+            p.x = x + (Math.random() - 0.5) * 0.28;
+            p.y = y + (Math.random() - 0.5) * 0.28;
+            p.z = z + (Math.random() - 0.5) * 0.18;
+            p.rx = Math.random() * Math.PI;
+            p.ry = Math.random() * Math.PI;
+            p.vx = (Math.random() - 0.5) * 1.1;
+            p.vy = 0.45 + Math.random() * 0.85;
+            p.vz = (Math.random() - 0.5) * 1.1;
+            p.baseScale = scale;
+            _instDummy.position.set(p.x, p.y, p.z);
+            _instDummy.rotation.set(p.rx, p.ry, 0);
+            _instDummy.scale.setScalar(p.baseScale);
+            _instDummy.updateMatrix();
+            inst.setMatrixAt(i, _instDummy.matrix);
+            activeCount++;
+            inst.visible = true;
+            inst.instanceMatrix.needsUpdate = true;
+            break;
+          }
+        }
+      },
+      update(dt) {
+        if (activeCount <= 0) return;
+        let alive = 0;
+        for (let i = 0; i < items.length; i++) {
+          const p = items[i];
+          if (p.life > 0) {
+            p.life -= dt;
+            if (p.life <= 0) {
+              _instDummy.position.set(0, -999, 0);
+              _instDummy.scale.set(0, 0, 0);
+              _instDummy.updateMatrix();
+              inst.setMatrixAt(i, _instDummy.matrix);
+            } else {
+              p.vy -= 9.5 * dt;
+              p.x += p.vx * dt;
+              p.y = Math.max(0.08, p.y + p.vy * dt);
+              p.z += p.vz * dt;
+              p.rx += dt * p.spin;
+              p.ry += dt * p.spin;
+              const s = p.baseScale * Math.min(1, (p.life / p.maxLife) * 1.5);
+              _instDummy.position.set(p.x, p.y, p.z);
+              _instDummy.rotation.set(p.rx, p.ry, 0);
+              _instDummy.scale.setScalar(s);
+              _instDummy.updateMatrix();
+              inst.setMatrixAt(i, _instDummy.matrix);
+              alive++;
+            }
+          }
+        }
+        activeCount = alive;
+        inst.instanceMatrix.needsUpdate = true;
+        if (alive === 0) inst.visible = false;
+      }
+    };
+  }
+
+  /** スライディング砂煙用 3Dパーティクルプール（InstancedMesh 1ドローコール・GCゼロ） */
+  function createDustPool(count = 36) {
+    const geo = new THREE.SphereGeometry(0.28, 7, 6);
+    const mat = new THREE.MeshBasicMaterial({ color: '#f8fafc', transparent: true, opacity: 0.72, depthWrite: false });
+    const inst = new THREE.InstancedMesh(geo, mat, count);
+    inst.name = 'DustInstancedPool';
+    inst.frustumCulled = false;
+    inst.visible = false;
+
+    const items = [];
+    _instDummy.position.set(0, -999, 0);
+    _instDummy.rotation.set(0, 0, 0);
+    _instDummy.scale.set(0, 0, 0);
+    _instDummy.updateMatrix();
+    for (let i = 0; i < count; i++) {
+      inst.setMatrixAt(i, _instDummy.matrix);
+      items.push({ x: 0, y: -999, z: 0, vx: 0, vy: 0, vz: 0, scale: 0.8, life: 0, maxLife: 0.5 });
+    }
+    inst.instanceMatrix.needsUpdate = true;
+    let activeCount = 0;
+
+    return {
+      root: inst,
       spawn(x, y, z, num = 4) {
         let c = 0;
         for (let i = 0; i < items.length && c < num; i++) {
@@ -1753,52 +2054,88 @@
           if (it.life <= 0) {
             it.life = 0.35 + Math.random() * 0.25;
             it.maxLife = it.life;
-            it.mesh.position.set(x + (Math.random() - 0.5) * 0.7, y + 0.18, z + (Math.random() - 0.5) * 0.7);
+            it.x = x + (Math.random() - 0.5) * 0.7;
+            it.y = y + 0.18;
+            it.z = z + (Math.random() - 0.5) * 0.7;
             it.vx = (Math.random() - 0.5) * 2.2;
             it.vy = 1.0 + Math.random() * 1.4;
             it.vz = (Math.random() - 0.5) * 2.2;
-            it.mesh.scale.setScalar(0.6 + Math.random() * 0.6);
-            it.mesh.material.opacity = 0.78;
-            it.mesh.visible = true;
+            it.scale = 0.6 + Math.random() * 0.6;
+            _instDummy.position.set(it.x, it.y, it.z);
+            _instDummy.rotation.set(0, 0, 0);
+            _instDummy.scale.setScalar(it.scale);
+            _instDummy.updateMatrix();
+            inst.setMatrixAt(i, _instDummy.matrix);
+            activeCount++;
             c++;
           }
         }
+        if (c > 0) {
+          inst.visible = true;
+          inst.instanceMatrix.needsUpdate = true;
+        }
       },
       update(dt) {
+        if (activeCount <= 0) return;
+        let alive = 0;
         for (let i = 0; i < items.length; i++) {
           const it = items[i];
           if (it.life > 0) {
             it.life -= dt;
             if (it.life <= 0) {
-              it.mesh.visible = false;
+              _instDummy.position.set(0, -999, 0);
+              _instDummy.scale.set(0, 0, 0);
+              _instDummy.updateMatrix();
+              inst.setMatrixAt(i, _instDummy.matrix);
             } else {
-              it.mesh.position.x += it.vx * dt;
-              it.mesh.position.y += it.vy * dt;
-              it.mesh.position.z += it.vz * dt;
-              it.mesh.scale.addScalar(dt * 1.4);
-              it.mesh.material.opacity = (it.life / it.maxLife) * 0.75;
+              it.x += it.vx * dt;
+              it.y += it.vy * dt;
+              it.z += it.vz * dt;
+              const ratio = it.life / it.maxLife;
+              const grow = it.scale + (1 - ratio) * 0.85;
+              const fadeScale = grow * Math.min(1, ratio * 2.4);
+              _instDummy.position.set(it.x, it.y, it.z);
+              _instDummy.rotation.set(0, 0, 0);
+              _instDummy.scale.setScalar(fadeScale);
+              _instDummy.updateMatrix();
+              inst.setMatrixAt(i, _instDummy.matrix);
+              alive++;
             }
           }
         }
+        activeCount = alive;
+        inst.instanceMatrix.needsUpdate = true;
+        if (alive === 0) inst.visible = false;
       }
     };
   }
 
-  /** ゴールお祝い用 3Dカラフル紙吹雪プール（GCゼロ） */
+  /** ゴールお祝い用 3Dカラフル紙吹雪プール（InstancedMesh 1ドローコール・GCゼロ） */
   function createConfettiPool(count = 72) {
-    const root = new THREE.Group();
     const geo = new THREE.PlaneGeometry(0.32, 0.18);
+    const mat = new THREE.MeshBasicMaterial({ color: '#ffffff', side: THREE.DoubleSide });
+    const inst = new THREE.InstancedMesh(geo, mat, count);
+    inst.name = 'ConfettiInstancedPool';
+    inst.frustumCulled = false;
+    inst.visible = false;
+
     const cols = ['#fde047', '#fb7185', '#38bdf8', '#4ade80', '#f97316', '#c084fc', '#ffffff'];
     const items = [];
+    _instDummy.position.set(0, -999, 0);
+    _instDummy.rotation.set(0, 0, 0);
+    _instDummy.scale.set(0, 0, 0);
+    _instDummy.updateMatrix();
     for (let i = 0; i < count; i++) {
-      const mat = new THREE.MeshBasicMaterial({ color: cols[i % cols.length], side: THREE.DoubleSide, transparent: true, opacity: 1 });
-      const mesh = new THREE.Mesh(geo, mat);
-      mesh.visible = false;
-      root.add(mesh);
-      items.push({ mesh, vx: 0, vy: 0, vz: 0, rx: 0, ry: 0, life: 0, maxLife: 2 });
+      inst.setMatrixAt(i, _instDummy.matrix);
+      inst.setColorAt(i, _instColor.set(cols[i % cols.length]));
+      items.push({ x: 0, y: -999, z: 0, rotX: 0, rotY: 0, vx: 0, vy: 0, vz: 0, rx: 0, ry: 0, life: 0, maxLife: 2 });
     }
+    inst.instanceMatrix.needsUpdate = true;
+    if (inst.instanceColor) inst.instanceColor.needsUpdate = true;
+    let activeCount = 0;
+
     return {
-      root,
+      root: inst,
       burst(x, y, z, num = 48) {
         let c = 0;
         for (let i = 0; i < items.length && c < num; i++) {
@@ -1806,7 +2143,11 @@
           if (it.life <= 0) {
             it.life = 1.6 + Math.random() * 1.4;
             it.maxLife = it.life;
-            it.mesh.position.set(x + (Math.random() - 0.5) * 4, y + Math.random() * 2, z + (Math.random() - 0.5) * 4);
+            it.x = x + (Math.random() - 0.5) * 4;
+            it.y = y + Math.random() * 2;
+            it.z = z + (Math.random() - 0.5) * 4;
+            it.rotX = Math.random() * Math.PI;
+            it.rotY = Math.random() * Math.PI;
             const ang = Math.random() * Math.PI * 2;
             const spd = 2.5 + Math.random() * 5.5;
             it.vx = Math.cos(ang) * spd;
@@ -1814,32 +2155,54 @@
             it.vz = Math.sin(ang) * spd;
             it.rx = (Math.random() - 0.5) * 14;
             it.ry = (Math.random() - 0.5) * 14;
-            it.mesh.material.opacity = 1;
-            it.mesh.visible = true;
+            _instDummy.position.set(it.x, it.y, it.z);
+            _instDummy.rotation.set(it.rotX, it.rotY, 0);
+            _instDummy.scale.set(1, 1, 1);
+            _instDummy.updateMatrix();
+            inst.setMatrixAt(i, _instDummy.matrix);
+            activeCount++;
             c++;
           }
         }
+        if (c > 0) {
+          inst.visible = true;
+          inst.instanceMatrix.needsUpdate = true;
+        }
       },
       update(dt) {
+        if (activeCount <= 0) return;
+        let alive = 0;
         for (let i = 0; i < items.length; i++) {
           const it = items[i];
           if (it.life > 0) {
             it.life -= dt;
             if (it.life <= 0) {
-              it.mesh.visible = false;
+              _instDummy.position.set(0, -999, 0);
+              _instDummy.scale.set(0, 0, 0);
+              _instDummy.updateMatrix();
+              inst.setMatrixAt(i, _instDummy.matrix);
             } else {
               it.vy -= 5.5 * dt;
-              it.mesh.position.x += it.vx * dt;
-              it.mesh.position.y = Math.max(0.06, it.mesh.position.y + it.vy * dt);
-              it.mesh.position.z += it.vz * dt;
+              it.x += it.vx * dt;
+              it.y = Math.max(0.06, it.y + it.vy * dt);
+              it.z += it.vz * dt;
               it.vx *= 0.985;
               it.vz *= 0.985;
-              it.mesh.rotation.x += it.rx * dt;
-              it.mesh.rotation.y += it.ry * dt;
-              it.mesh.material.opacity = Math.min(1, (it.life / it.maxLife) * 1.5);
+              it.rotX += it.rx * dt;
+              it.rotY += it.ry * dt;
+              const s = Math.min(1, (it.life / it.maxLife) * 3.5);
+              _instDummy.position.set(it.x, it.y, it.z);
+              _instDummy.rotation.set(it.rotX, it.rotY, 0);
+              _instDummy.scale.setScalar(s);
+              _instDummy.updateMatrix();
+              inst.setMatrixAt(i, _instDummy.matrix);
+              alive++;
             }
           }
         }
+        activeCount = alive;
+        inst.instanceMatrix.needsUpdate = true;
+        if (alive === 0) inst.visible = false;
       }
     };
   }
@@ -2104,6 +2467,7 @@
     applyAwayKeeperLook,
     setCharacterExpression,
     updateMatchCharacter,
+    optimizeTeamCharacters,
     createPlayerRing,
     createOverheadMarker,
     createDashGauge,
@@ -2113,6 +2477,7 @@
     createTapPulseRing,
     createMoveTargetMarker,
     createNetRipEffect,
+    createStarParticlePool,
     createDustPool,
     createConfettiPool,
     createShockwavePool

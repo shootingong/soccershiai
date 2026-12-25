@@ -211,9 +211,9 @@
     /** 画面タップ座標からゴール面上のPK狙い点を逆算してシュート */
     _handlePKAimTap(clientX, clientY) {
       if (this.pk.turn !== 'home') return;
-      const rect = this.canvas.getBoundingClientRect();
-      const ndcX = ((clientX - rect.left) / Math.max(1, rect.width)) * 2 - 1;
-      const ndcY = -((clientY - rect.top) / Math.max(1, rect.height)) * 2 + 1;
+      const rect = this._getCanvasRect();
+      const ndcX = ((clientX - rect.left) / rect.width) * 2 - 1;
+      const ndcY = -((clientY - rect.top) / rect.height) * 2 + 1;
       this._tapNdc.set(ndcX, ndcY);
       this._tapRay.setFromCamera(this._tapNdc, this.camera);
 

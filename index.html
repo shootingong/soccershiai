@@ -11,11 +11,11 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=M+PLUS+Rounded+1c:wght@800;900&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="./css/style.css" />
-  <!-- Three.js（soccer3d-kit と同じ r147 を使用し、フォールバックも用意） -->
-  <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
+  <!-- Three.js（r147 をローカル同梱から最速読み込み、万一欠損時のみ CDN フォールバック） -->
+  <script src="./vendor/three.min.js"></script>
   <script>
     if (typeof THREE === 'undefined') {
-      document.write('<script src="https://unpkg.com/three@0.147.0/build/three.min.js"><\/script>');
+      document.write('<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"><\/script>');
     }
   </script>
   <!-- ワークスペース内の soccer3d-kit アセットを読み込み -->

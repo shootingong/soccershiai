@@ -468,12 +468,11 @@ body {
   grid-template-columns: 1fr auto 1fr;
   align-items: start;
   gap: 8px;
-  background: rgba(15, 23, 42, 0.86);
+  background: rgba(15, 23, 42, 0.92);
   border: 3px solid #fde047;
   border-radius: 20px;
   padding: 6px 10px;
   box-shadow: var(--shadow-strong);
-  backdrop-filter: blur(4px);
 }
 
 .team-home-col {
@@ -1117,7 +1116,8 @@ body {
   display: flex;
   align-items: center;
   justify-content: center;
-  filter: drop-shadow(0 8px 14px rgba(15, 23, 42, 0.42));
+  border-radius: 50%;
+  box-shadow: 0 8px 16px rgba(15, 23, 42, 0.42);
 }
 
 .shoot-ring-svg {
@@ -1157,7 +1157,7 @@ body {
 }
 
 .shoot-ring-wrap.special-ready {
-  filter: drop-shadow(0 0 18px rgba(250, 204, 21, 0.95));
+  box-shadow: 0 0 20px rgba(250, 204, 21, 0.95), 0 8px 16px rgba(15, 23, 42, 0.42);
   animation: specialCirclePulse 0.68s ease-in-out infinite alternate;
 }
 
@@ -1300,8 +1300,7 @@ body {
   align-items: center;
   justify-content: center;
   padding: 16px;
-  background: rgba(15, 23, 42, 0.48);
-  backdrop-filter: blur(4px);
+  background: rgba(15, 23, 42, 0.62);
 }
 
 .modal-card {
