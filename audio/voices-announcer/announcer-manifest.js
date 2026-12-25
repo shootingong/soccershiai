@@ -1,6 +1,6 @@
 /**
  * 熱血アナウンサー実況ファイルマニフェスト（tools/scan-voices.ps1 で自動生成）
- * 登録済み音声: 43 件 / 全 43 スロット
+ * 登録済み音声: 44 件 / 全 43 スロット
  */
 window.SOCCER_ANNOUNCER_MANIFEST = {
   basePath: './audio/voices-announcer/',
@@ -32,6 +32,7 @@ window.SOCCER_ANNOUNCER_MANIFEST = {
     "vo_second_half": "vo_second_half.mp3",
     "vo_second_yellow": "vo_second_yellow.wav",
     "vo_shot_enemy": "vo_shot_enemy.mp3",
+    "vo_shot_miss": "vo_shot_miss.wav",
     "vo_shot_player": "vo_shot_player.mp3",
     "vo_side_net": "vo_side_net.wav",
     "vo_special_breakthrough": "vo_special_breakthrough.wav",
