@@ -1015,18 +1015,68 @@
     }
 
     if (type === 'throwInThrow') {
-      // スローイン投擲：後ろへ反ってから両腕を勢いよく前へ振り下ろす
+      // スローイン投擲＋投げた後の余韻（フォロースルーでボールを見送り、ゆっくり構えを戻す）
       a.t += dt;
-      const p = Math.min(1, a.t / Math.max(0.12, a.dur || 0.45));
-      const swing = p < 0.32 ? -(p / 0.32) * 0.45 : (-0.45 + ((p - 0.32) / 0.68) * 1.15);
-      const armX = p < 0.32 ? (-2.75 - (p / 0.32) * 0.35) : (-3.1 + ((p - 0.32) / 0.68) * 2.15);
-      ch.bodyRoot.position.set(0, Math.sin(p * Math.PI) * 0.12, 0);
-      ch.bodyRoot.rotation.set(swing * 0.65, 0, 0);
-      ch.headGroup.rotation.set(-swing * 0.25, 0, 0);
-      ch.leftArm.rotation.set(armX, 0.22, -0.22);
-      ch.rightArm.rotation.set(armX, -0.22, 0.22);
-      ch.leftLeg.pivot.rotation.set(-0.22, 0, 0);
-      ch.rightLeg.pivot.rotation.set(0.24, 0, 0);
+      const p = Math.min(1, a.t / Math.max(0.2, a.dur || 0.95));
+      let bodyY = 0;
+      let bodyZ = 0;
+      let bodyRx = 0;
+      let headRx = 0;
+      let armX = 0;
+      let armY = 0;
+      let armZ = 0;
+      let leftLegX = 0;
+      let rightLegX = 0;
+
+      if (p < 0.18) {
+        // 1. リリース：頭上から両腕と上体を一気に前へ振り下ろす
+        const q = p / 0.18;
+        const ease = 1 - Math.pow(1 - q, 2);
+        bodyY = Math.sin(q * Math.PI) * 0.14;
+        bodyZ = ease * 0.22;
+        bodyRx = -0.22 + ease * 0.60;   // -0.22 -> +0.38（しっかり前傾）
+        headRx = 0.08 - ease * 0.24;    // 視線を前上方へ
+        armX = -2.85 + ease * 1.95;     // -2.85 -> -0.90（両腕を前方へ伸ばし切る）
+        armY = 0.28 - ease * 0.06;
+        armZ = -0.24 - ease * 0.08;
+        leftLegX = -0.18 - ease * 0.16; // 踏み込み前足
+        rightLegX = 0.18 + ease * 0.28; // 後ろ足を軽く引きずる
+      } else if (p < 0.72) {
+        // 2. 余韻（フォロースルー）：伸ばした両腕と前傾姿勢のまま、飛んでいくボールを見送る
+        const q = (p - 0.18) / 0.54;
+        const recoil = Math.sin(q * Math.PI) * 0.05;
+        bodyY = -0.04 + recoil * 0.6;
+        bodyZ = 0.22 - q * 0.06;
+        bodyRx = 0.38 - q * 0.10 + recoil;
+        headRx = -0.16 - Math.sin(q * Math.PI) * 0.08; // ボールの放物線を追うように少し見上げる
+        armX = -0.90 - q * 0.12 + recoil;
+        armY = 0.22 - q * 0.12;
+        armZ = -0.32 - q * 0.12; // 投げ終わりに両手がふんわり外へ開く
+        leftLegX = -0.34 + q * 0.08;
+        rightLegX = 0.46 - q * 0.10;
+      } else {
+        // 3. 構え戻し：余韻から自然に直立姿勢へ戻ってピッチ内へ戻る準備
+        const q = (p - 0.72) / 0.28;
+        const s = q * q * (3 - 2 * q); // smoothstep
+        bodyY = -0.04 * (1 - s);
+        bodyZ = 0.16 * (1 - s);
+        bodyRx = 0.28 * (1 - s);
+        headRx = -0.16 * (1 - s);
+        armX = -1.02 * (1 - s);
+        armY = 0.10 * (1 - s);
+        armZ = -0.44 * (1 - s) - 0.18 * s;
+        leftLegX = -0.26 * (1 - s);
+        rightLegX = 0.36 * (1 - s);
+      }
+
+      ch.bodyRoot.position.set(0, bodyY, bodyZ);
+      ch.bodyRoot.rotation.set(bodyRx, 0, 0);
+      ch.headGroup.rotation.set(headRx, 0, 0);
+      ch.leftArm.rotation.set(armX, armY, armZ);
+      ch.rightArm.rotation.set(armX, -armY, -armZ);
+      ch.leftLeg.pivot.rotation.set(leftLegX, 0, 0);
+      ch.rightLeg.pivot.rotation.set(rightLegX, 0, 0);
+
       if (p >= 1 && !a.loop) {
         a.type = 'idle';
         a.t = 0;

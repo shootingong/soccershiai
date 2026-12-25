@@ -333,6 +333,7 @@
             yellowBadge,
             // ステート
             stunTimer: 0,
+            throwFollowTimer: 0,
             slideTimer: 0,
             slideDirX: 0,
             slideDirZ: 0,
@@ -464,6 +465,7 @@
     /** 選手の一時的なプレイ状態とガイド表示を共通初期化 */
     _resetPlayerTransientState(p) {
       p.stunTimer = 0;
+      p.throwFollowTimer = 0;
       p.slideTimer = 0;
       p.chaseCarrier = false;
       p.chaseTimer = 0;
@@ -1984,8 +1986,9 @@
 
       thrower.rotY = Math.atan2(targetX - thrower.x, targetZ - thrower.z);
       thrower.char.root.rotation.y = thrower.rotY;
-      thrower.char.playAction('throwInThrow', { loop: false, dur: 0.46 });
-      this._setPlayerMood(thrower, 'shoot', 0.85);
+      thrower.throwFollowTimer = 0.95; // 投げ終わりフォロースルー余韻（この間はその場で見送る）
+      thrower.char.playAction('throwInThrow', { loop: false, dur: 0.95 });
+      this._setPlayerMood(thrower, 'shoot', 1.15);
 
       const bs = this.ballState;
       bs.carrier = null;
@@ -2018,14 +2021,12 @@
         bs.arcH = clamp(1.4 + dist * 0.11, 1.5, 3.8);
       }
 
-      // スロー後はスロワーもすぐピッチ内側へ戻れるよう位置をタッチライン際へ調整
-      thrower.x = clamp(thrower.x, -this.PITCH.halfW + 0.8, this.PITCH.halfW - 0.8);
-      thrower.char.root.position.set(thrower.x, 0, thrower.z);
-
+      // 投げた直後はタッチライン際で余韻を残して見送るため、ここでは瞬間移動させず throwFollowTimer 終了間際に自然に戻る
       this.tapPulse.trigger(targetX, targetZ, '#38bdf8');
       this.sound.sfx('pass');
       if (thrower.team === 'home') {
-        this._spawnComicPop('ナイススロー!', thrower.x, 2.1, thrower.z, 'steal');
+        const popX = thrower.x + (thrower.x >= 0 ? -3.6 : 3.6);
+        this._spawnComicPop('ナイススロー!', popX, 2.1, thrower.z, 'steal');
       }
     }
 
@@ -4033,6 +4034,21 @@
           continue;
         }
 
+        // 1.5. スローイン投げ終わり余韻中（その場でフォロースルーしてボールを見送り、終盤だけ自然にピッチ内へ一歩戻る）
+        if (p.throwFollowTimer > 0) {
+          p.throwFollowTimer = Math.max(0, p.throwFollowTimer - dt);
+          const lookAng = Math.atan2(bx - p.x, bz - p.z);
+          p.rotY = lerpAngle(p.rotY, lookAng, Math.min(1, dt * 6));
+          if (p.throwFollowTimer < 0.26) {
+            const insideX = clamp(p.x, -this.PITCH.halfW + 1.2, this.PITCH.halfW - 1.2);
+            p.x += (insideX - p.x) * Math.min(1, dt * 8);
+          }
+          p.char.root.position.set(p.x, 0, p.z);
+          p.char.root.rotation.y = p.rotY;
+          SoccerGame.MatchAssets.updateMatchCharacter(p.char, dt, this.clockTime + i * 0.3);
+          continue;
+        }
+
         // 2. スライディング実行中
         if (p.slideTimer > 0) {
           p.slideTimer = Math.max(0, p.slideTimer - dt);
@@ -4310,7 +4326,7 @@
         p.rotY = lerpAngle(p.rotY, Math.atan2(dx, dz), Math.min(1, dt * 10));
         p.char.root.position.set(p.x, 0, p.z);
         p.char.root.rotation.y = p.rotY;
-        if (p.char.action.type !== 'run' && p.char.action.type !== 'kick' && p.char.action.type !== 'bump') {
+        if (p.char.action.type !== 'run' && p.char.action.type !== 'kick' && p.char.action.type !== 'bump' && p.char.action.type !== 'throwInThrow') {
           p.char.playAction('run', { loop: true });
         }
       } else {
@@ -4426,10 +4442,10 @@
       };
       for (let i = 0; i < this.players.length; i++) {
         const a = this.players[i];
-        if (a.sentOff || a.isGK) continue;
+        if (a.sentOff || a.isGK || a.throwFollowTimer > 0) continue;
         for (let j = i + 1; j < this.players.length; j++) {
           const b = this.players[j];
-          if (b.sentOff || b.isGK) continue;
+          if (b.sentOff || b.isGK || b.throwFollowTimer > 0) continue;
           const sameTeam = (a.team === b.team);
           const minSep = (sameTeam && a.slideTimer <= 0 && b.slideTimer <= 0 && a.stunTimer <= 0 && b.stunTimer <= 0) ? 3.5 : 1.9;
           const dx = b.x - a.x;
