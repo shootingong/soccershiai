@@ -22,7 +22,7 @@ $manifestPath = Join-Path $AnnouncerDir "announcer-manifest.js"
 # 必要スロット一覧（今後新しいセリフを追加した際もここへ追記）
 $requiredSlots = @(
   "vo_kickoff", "vo_second_half", "vo_extratime", "vo_pk",
-  "vo_pass", "vo_lob_pass", "vo_free_kick",
+  "vo_pass", "vo_lob_pass", "vo_free_kick", "vo_free_kick_enemy",
   "vo_trap_miss", "vo_corner_kick_player", "vo_corner_kick_enemy",
   "vo_goal_kick_player", "vo_goal_kick_enemy",
   "vo_throw_in_player", "vo_throw_in_enemy",

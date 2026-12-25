@@ -354,18 +354,21 @@
         this.sound.setBgm('secondHalf');
         this.sound.sfx('whistle');
         this.sound.say('secondHalf', { priority: 3 });
+        this._triggerCrowdCheer(false, null, { force: true, duration: 2.8 });
       } else if (next === 'extra1') {
         this.period = 'extra1';
         this.periodTimeLeft = this.cfg.MATCH.extraHalfDurationSec;
         this._startKickoff('home', false);
         this.sound.setBgm('extra');
         this.sound.sfx('whistle');
+        this._triggerCrowdCheer(false, null, { force: true, duration: 2.8 });
       } else if (next === 'extra2') {
         this.period = 'extra2';
         this.periodTimeLeft = this.cfg.MATCH.extraHalfDurationSec;
         this._startKickoff('away', false);
         this.sound.setBgm('extra');
         this.sound.sfx('whistle');
+        this._triggerCrowdCheer(false, null, { force: true, duration: 2.8 });
       } else if (next === 'pk') {
         this._startPKShootout();
       }

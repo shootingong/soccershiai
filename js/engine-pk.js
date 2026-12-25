@@ -336,6 +336,10 @@
         this.particles.spawnBurst(saveX, saveY, saveZ, 28);
         this.sound.sfx('catch');
         this.sound.say(turn === 'home' ? 'pkMissHome' : 'pkSaveHome', { priority: 3, queueAfterCurrent: true });
+        if (turn === 'away') {
+          // PK HUDや「セーブ!!」ポップと重ならないよう、大歓声SE＆観客ウェーブのみ発生
+          this._triggerCrowdCheer(false, null, { force: true });
+        }
         this._spawnComicPop('セーブ!!', saveX, saveY + 0.9, saveZ, 'catch');
       };
 
@@ -368,6 +372,10 @@
         this._setPlayerMood(this.pk.kicker, 'happy', 2.2);
         this._setPlayerMood(this.pk.keeper, 'shock', 2.2);
         this.sound.say(turn === 'home' ? 'pkGoalHome' : 'pkGoalAway', { priority: 3, queueAfterCurrent: true });
+        if (turn === 'home') {
+          // PK HUDや「ゴーーール!!」ポップと重ならないよう、大歓声SE＆観客ウェーブのみ発生
+          this._triggerCrowdCheer(false, null, { force: true });
+        }
         this._spawnComicPop('ゴーーール!!', 0, 2.4, goalZ + inSign * 2, turn === 'home' ? 'special' : 'danger');
       } else {
         applySaveVisual();

@@ -144,7 +144,8 @@
       this.freeKick = { team: 'home', kicker: null, spotX: 0, spotZ: 0, aiTimer: 0 };
       this.pendingOut = null;
       this.setPiece = { type: 'cornerKick', team: 'home', kicker: null, spotX: 0, spotZ: 0, side: 1, aiTimer: 0 };
-      this.crowdCheerTimer = 11 + Math.random() * 7;
+      this.cheerCooldown = 0;         // 歓声の連続鳴りすぎ防止クールダウン（秒）
+      this._homeInChanceZone = false; // ペナルティエリア付近へ突入した瞬間の歓声エッジ判定
 
       // ピッチ上のタップ移動目標＆長押し1.5倍ダッシュ＆ダブルタップロブパス判定
       this.moveTarget = null;
@@ -450,6 +451,8 @@
       this.period = 'firstHalf';
       this.periodTimeLeft = this.cfg.MATCH.halfDurationSec;
       this.lastCountdownSec = 0;
+      this.cheerCooldown = 0;
+      this._homeInChanceZone = false;
       this.goalPerf = null;
       this._hideReferee();
       this.sound.setBgmTempo(1.0);
@@ -486,6 +489,8 @@
       this.sound.setBgm('firstHalf');
       this.sound.sfx('whistle');
       this.sound.say('kickoff', { priority: 3 });
+      // キックオフバナーと被らないよう、観客ウェーブ＆大歓声SEのみ発生
+      this._triggerCrowdCheer(false, null, { force: true, duration: 2.8 });
       this._emitHUD(true);
     }
 
@@ -646,13 +651,19 @@
       }
     }
 
-    /** 試合中の歓声を鳴らし、観客ウェーブ＆応援ポップを発生させる */
-    _triggerCrowdCheer(withPop = true) {
+    /** 試合の盛り上がりタイミングに合わせて歓声を鳴らし、観客ウェーブ＆応援ポップを発生させる */
+    _triggerCrowdCheer(withPop = true, chants = null, opts = {}) {
+      const force = Boolean(opts && opts.force);
+      if (!force && this.cheerCooldown > 0) return;
+      const duration = (opts && opts.duration) || 2.6;
+      this.cheerCooldown = force ? 4.2 : 5.5;
       this.sound.sfx('cheer');
-      this.stadium.triggerCrowdCheer(2.6);
+      this.stadium.triggerCrowdCheer(duration);
       if (withPop && this.cb.onComicPop) {
-        const chants = ['ワァァァーッ!!', 'イケーッ!!', 'ガンバレー!!', 'オーーッ!!'];
-        const txt = chants[Math.floor(Math.random() * chants.length)];
+        const list = (Array.isArray(chants) && chants.length > 0)
+          ? chants
+          : ['ワァァァーッ!!', 'イケーッ!!', 'ガンバレー!!', 'オーーッ!!'];
+        const txt = list[Math.floor(Math.random() * list.length)];
         const rect = this._getCanvasRect();
         const px = rect.width * (0.28 + Math.random() * 0.44);
         const py = 185 + Math.random() * 45;
@@ -1244,6 +1255,7 @@
         this.sound.sfx('tensionFull');
         this.sound.say('tensionFullHome', { priority: 2 });
         this._spawnComicPop('テンションMAX!!', 0, 2.2, this.ball.group.position.z, 'special');
+        this._triggerCrowdCheer(true, ['キターッ!!', 'ワァァァーッ!!']);
       }
     }
 
@@ -1449,6 +1461,9 @@
         striker.team === 'home' ? '#fde047' : '#f87171'
       );
 
+      if (striker.team === 'home') {
+        this._triggerCrowdCheer(true, ['オーーッ!!', 'スゴイッ!!', 'イケーッ!!']);
+      }
       this._initiateShot(striker, { aerialKind, startY: contactY });
     }
 
@@ -1618,7 +1633,7 @@
         kicker,
         spotX,
         spotZ,
-        aiTimer: team === 'away' ? 1.35 : 0
+        aiTimer: team === 'away' ? 2.15 : 0
       };
 
       this.phase = 'freeKick';
@@ -1627,8 +1642,9 @@
       this.goalTapGuide.group.visible = (team === 'home');
 
       this._spawnComicPop('フリーキック!!', spotX, 2.2, spotZ, team === 'home' ? 'special' : 'danger');
-      if (team === 'home') {
-        this.sound.say('freeKick', { priority: 2, queueAfterCurrent: true });
+      this.sound.say(team === 'home' ? 'freeKick' : 'freeKickAway', { priority: 2, queueAfterCurrent: true });
+      if (team === 'home' && spotZ < -10) {
+        this._triggerCrowdCheer(true, ['チャンスだー!!', 'イケーッ!!', 'ガンバレー!!']);
       }
       this._emitHUD(true);
     }
@@ -1876,6 +1892,9 @@
       this.tapPulse.trigger(spotX, spotZ, team === 'home' ? '#fde047' : '#ef4444');
       this._spawnComicPop('コーナーキック!!', spotX, 2.2, spotZ, team === 'home' ? 'special' : 'danger');
       this.sound.say(team === 'home' ? 'cornerKickHome' : 'cornerKickAway', { priority: 2, queueAfterCurrent: true });
+      if (team === 'home') {
+        this._triggerCrowdCheer(true, ['チャンスだー!!', 'イケーッ!!', 'ガンバレー!!']);
+      }
       this._emitHUD(true);
     }
 
@@ -2353,6 +2372,8 @@
 
         this.sound.sfx('special');
         this.sound.say(team === 'home' ? 'specialHome' : 'specialAway', { priority: 3 });
+        // カットイン表示と重ならないよう、大歓声SE＆観客ウェーブのみ発生
+        this._triggerCrowdCheer(false, null, { force: true, duration: 3.0 });
         if (this.cb.onCutin) {
           const cutinTitle = aerialKind === 'header'
             ? `${moveName}（ヘッド！）`
@@ -3740,9 +3761,9 @@
             if (secLeft !== this.lastCountdownSec) {
               this.lastCountdownSec = secLeft;
               if (secLeft === 10) {
-                // ラスト10秒突入：BGMテンポアップ＆観客ウェーブ＆専用実況！
+                // ラスト10秒突入：BGMテンポアップ＆大歓声（カウントダウン数字と被らないようポップなし）＆専用実況！
                 this.sound.setBgmTempo(1.16);
-                this.stadium.triggerCrowdCheer(3.5);
+                this._triggerCrowdCheer(false, null, { force: true, duration: 3.5 });
                 this.sound.say('last10Sec', { priority: 2, queueAfterCurrent: true });
               }
               this.sound.sfx(secLeft <= 3 ? 'countdownFinal' : 'countdownTick', secLeft);
@@ -3757,10 +3778,19 @@
       this._addTension('home', this.cfg.TENSION.perSecond * dt);
       this._addTension('away', this.cfg.TENSION.perSecond * dt);
 
-      this.crowdCheerTimer -= dt;
-      if (this.crowdCheerTimer <= 0) {
-        this.crowdCheerTimer = 13 + Math.random() * 9;
-        this._triggerCrowdCheer(true);
+      // 歓声クールダウン更新＆自チームが相手ペナルティエリア付近へ突入した瞬間に盛り上がり歓声！
+      if (this.cheerCooldown > 0) this.cheerCooldown = Math.max(0, this.cheerCooldown - dt);
+      const liveCarrier = this.ballState.mode === 'carried' ? this.ballState.carrier : null;
+      const inHomeDangerBox = Boolean(
+        liveCarrier &&
+        liveCarrier.team === 'home' &&
+        liveCarrier.z <= (-this.PITCH.halfL + this.PITCH.penaltyD + 3.0)
+      );
+      if (inHomeDangerBox && !this._homeInChanceZone) {
+        this._homeInChanceZone = true;
+        this._triggerCrowdCheer(true, ['チャンスだー!!', 'イケーッ!!', 'うてーっ!!']);
+      } else if (!liveCarrier || liveCarrier.team !== 'home' || liveCarrier.z > -21) {
+        this._homeInChanceZone = false;
       }
 
       // ピリオド終了判定（ボールがシュート飛翔中でなければ終了）
@@ -3909,6 +3939,9 @@
               if (bs.fromPlayer) this._setPlayerMood(bs.fromPlayer, 'shock', 1.7);
               this.particles.spawnBurst(bx, 1.0, bz, 16);
               this.sound.sfx('steal');
+              if (e.team === 'home') {
+                this._triggerCrowdCheer(true, ['ナイス!!', 'イケーッ!!', 'ワァァァーッ!!']);
+              }
               this._spawnComicPop(
                 e.team === 'home' ? 'カット!!' : 'とられた!!',
                 bx, 1.8, bz,
@@ -4113,7 +4146,9 @@
             this.catchRing.group.visible = false;
             defendGK.char.snapKeeperDivePeak();
             this._onKeeperCatch(defendGK);
-            if (defendGK.team === 'home') this._triggerCrowdCheer(false);
+            if (defendGK.team === 'home') {
+              this._triggerCrowdCheer(true, ['ナイスキーパー!!', 'ワァァァーッ!!', 'スゴイッ!!'], { force: true });
+            }
             return;
           }
         }
@@ -4168,6 +4203,7 @@
               if (bs.fromPlayer) this._setPlayerMood(bs.fromPlayer, 'shock', 1.4);
               this.sound.sfx('post');
               this.sound.say('postHit', { priority: 2, queueAfterCurrent: true });
+              this._triggerCrowdCheer(true, ['オォォーッ!!', 'おしいっ!!']);
               this._spawnComicPop('カーン!!', cx, Math.min(goalH + 0.4, cy + 0.5), bs.goalZ, 'danger');
               this.particles.spawnBurst(cx, Math.min(goalH, cy), bs.goalZ, 22);
               this.ball.setPosition(cx, Math.max(this.ball.radius, cy), bs.goalZ - bs.outSign * 0.45);
@@ -4216,7 +4252,9 @@
             if (!bs.willScore || bs.caughtByTap) {
               defendGK.char.snapKeeperDivePeak();
               this._onKeeperCatch(defendGK);
-              if (defendGK.team === 'home') this._triggerCrowdCheer(false);
+              if (defendGK.team === 'home') {
+                this._triggerCrowdCheer(true, ['ナイスキーパー!!', 'ワァァァーッ!!', 'スゴイッ!!'], { force: true });
+              }
               return;
             }
 
@@ -4790,7 +4828,9 @@
 
                 this.particles.spawnBurst(p.x, 1.1, p.z, 22);
                 this.sound.sfx('steal');
-                if (p.team === 'home' && Math.random() < 0.45) this._triggerCrowdCheer(false);
+                if (p.team === 'home') {
+                  this._triggerCrowdCheer(true, ['ナイス!!', 'イケーッ!!', 'ワァァァーッ!!']);
+                }
                 this._spawnComicPop(
                   p.team === 'home' ? 'うばった!!' : 'とられた!!',
                   p.x, 1.9, p.z,
@@ -5449,6 +5489,10 @@
         if (!p.sentOff) this._setPlayerMood(p, 'shock', 99);
       });
       this.confettiPool.burst(0, 4, 0, 72);
+      if (winnerTeam === 'home') {
+        // 試合終了モーダルと被らないよう、勝利の大歓声SE＆観客ウェーブのみ発生
+        this._triggerCrowdCheer(false, null, { force: true, duration: 4.5 });
+      }
 
       if (this.cb.onPKUpdate) this.cb.onPKUpdate(false, this.pk, '');
       if (this.cb.onMatchEnd) {

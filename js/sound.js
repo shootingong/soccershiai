@@ -48,6 +48,9 @@
     freeKick: [
       { id: 'free_kick_01', style: 'excited', text: 'さあ、フリーキックだ！パスかシュートを狙おう！', speak: 'さあ、フリーキックだ！パスか、シュートを、ねらおう！' }
     ],
+    freeKickAway: [
+      { id: 'free_kick_away_01', style: 'pinch', text: 'ピンチ！ライバルのフリーキックだ！しっかり守ろう！', speak: 'ピンチ！ライバルの、フリーキックだ！しっかり、まもろう！' }
+    ],
     trapMiss: [
       { id: 'trap_miss_01', style: 'pinch', text: 'おっと、トラップミス！ボールがこぼれたー！', speak: 'おっと、トラップミス！ボールが、こぼれたー！' }
     ],
@@ -222,7 +225,8 @@
     pkStart:         { id: 'vo_pk',             text: 'PKせんで けっちゃくだー！' },
     pass:            { id: 'vo_pass',           text: 'ナイスパス！つながったー！' },
     lobPass:         { id: 'vo_lob_pass',       text: 'フワッと うきだまパス！いいところへ だしたー！' },
-    freeKick:        { id: 'vo_free_kick',      text: 'さあ、フリーキックだ！パスか シュートを ねらおう！' },
+    freeKick:        { id: 'vo_free_kick',          text: 'さあ、フリーキックだ！パスか シュートを ねらおう！' },
+    freeKickAway:    { id: 'vo_free_kick_enemy',    text: 'ピンチ！ライバルの フリーキックだ！しっかり まもろう！' },
     trapMiss:        { id: 'vo_trap_miss',          text: 'おっと、トラップミス！ボールが こぼれたー！' },
     cornerKickHome:  { id: 'vo_corner_kick_player', text: 'コーナーキックだ！ゴールまえへ チャンス！' },
     cornerKickAway:  { id: 'vo_corner_kick_enemy',  text: 'ピンチ！ライバルの コーナーキックだ！' },
