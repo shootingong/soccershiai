@@ -22,6 +22,11 @@
     const scoreAwayEl = document.getElementById('score-away');
     const periodLabelEl = document.getElementById('period-label');
     const matchClockEl = document.getElementById('match-clock');
+    const clockBoxEl = document.getElementById('clock-box');
+    const countdownVignette = document.getElementById('countdown-vignette');
+    const countdownOverlay = document.getElementById('countdown-overlay');
+    const countdownLabel = document.getElementById('countdown-label');
+    const countdownNum = document.getElementById('countdown-num');
 
     const awayTensionWrap = document.querySelector('.away-tension-wrap');
     const awayTensionFill = document.getElementById('away-tension-fill');
@@ -312,6 +317,8 @@
     let lastHotChance = false;
     let lastFarFromGoal = false;
     let lastHudPhase = '';
+    let lastCountdownDisplay = -1;
+    let lastCountdownPopVis = false;
     let currentCircleAction = 'shoot'; // 'shoot' | 'defense' | 'pk'
 
     function renderStatPair(el, homeVal, awayVal) {
@@ -430,6 +437,40 @@
         if (state.clockText !== lastClock) {
           lastClock = state.clockText;
           matchClockEl.textContent = state.clockText;
+        }
+
+        // 残り10秒カウントダウン演出（スコアボード時計の緊迫化＋外周ビネット＋上部スタンド帯の弾む数字ポップ）
+        const cdSec = state.countdownSec || 0;
+        const cdPopVis = Boolean(state.countdownPopVisible && cdSec > 0);
+        if (cdSec !== lastCountdownDisplay || cdPopVis !== lastCountdownPopVis || state.force) {
+          const tickChanged = cdSec !== lastCountdownDisplay && cdSec > 0;
+          lastCountdownDisplay = cdSec;
+          lastCountdownPopVis = cdPopVis;
+          const isFinalThree = cdSec > 0 && cdSec <= 3;
+
+          if (clockBoxEl) {
+            clockBoxEl.classList.toggle('countdown-urgent', cdSec > 0);
+            clockBoxEl.classList.toggle('countdown-final', isFinalThree);
+          }
+          if (countdownVignette) {
+            countdownVignette.classList.toggle('hidden', !cdPopVis);
+            countdownVignette.classList.toggle('final-three', isFinalThree);
+          }
+          if (countdownOverlay) {
+            countdownOverlay.classList.toggle('hidden', !cdPopVis);
+            countdownOverlay.classList.toggle('final-three', isFinalThree);
+          }
+          if (cdPopVis && countdownNum) {
+            if (countdownLabel) {
+              countdownLabel.textContent = isFinalThree ? '⚡ まもなく しゅうりょう!!' : '🔥 ラストスパート！';
+            }
+            countdownNum.textContent = String(cdSec);
+            if (tickChanged) {
+              countdownNum.classList.remove('tick-pop');
+              void countdownNum.offsetWidth;
+              countdownNum.classList.add('tick-pop');
+            }
+          }
         }
 
         const ht = Math.round(state.homeTension);
@@ -626,6 +667,9 @@
         replayHud.classList.add('hidden');
         pkPanel.classList.add('hidden');
         if (playGuidePill) playGuidePill.classList.add('hidden');
+        if (clockBoxEl) clockBoxEl.classList.remove('countdown-urgent', 'countdown-final');
+        if (countdownVignette) countdownVignette.classList.add('hidden');
+        if (countdownOverlay) countdownOverlay.classList.add('hidden');
         resultTrophy.textContent = res.winner === 'home' ? '🏆' : '🥈';
         resultHeadline.textContent = res.winner === 'home' ? 'やったー！だいしょうり！' : 'おしかった！ナイスファイト！';
         resultScore.textContent = `${res.homeScore} - ${res.awayScore}`;
@@ -877,6 +921,11 @@
       replayHud.classList.add('hidden');
       halftimeOverlay.classList.add('hidden');
       pkPanel.classList.add('hidden');
+      if (clockBoxEl) clockBoxEl.classList.remove('countdown-urgent', 'countdown-final');
+      if (countdownVignette) countdownVignette.classList.add('hidden');
+      if (countdownOverlay) countdownOverlay.classList.add('hidden');
+      lastCountdownDisplay = -1;
+      lastCountdownPopVis = false;
       hud.classList.remove('hidden', 'setpiece-sim-mode', 'pk-active', 'replay-active', 'halftime-active', 'banner-showing', 'cutin-showing', 'catch-active');
       hudBottom.classList.remove('hidden');
       minimapWrap.classList.remove('hidden');
@@ -937,6 +986,11 @@
       replayHud.classList.add('hidden');
       pkPanel.classList.add('hidden');
       halftimeOverlay.classList.add('hidden');
+      if (clockBoxEl) clockBoxEl.classList.remove('countdown-urgent', 'countdown-final');
+      if (countdownVignette) countdownVignette.classList.add('hidden');
+      if (countdownOverlay) countdownOverlay.classList.add('hidden');
+      lastCountdownDisplay = -1;
+      lastCountdownPopVis = false;
       hud.classList.add('hidden');
       hud.classList.remove('setpiece-sim-mode', 'pk-active', 'replay-active', 'halftime-active', 'banner-showing', 'cutin-showing', 'catch-active');
       hideBanner();

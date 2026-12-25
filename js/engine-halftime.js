@@ -24,6 +24,8 @@
   Object.assign(MatchEngine.prototype, {
     /** 前半・後半・延長戦の終了遷移（後半・延長前半・延長後半・PK戦すべての前に休憩＆ボタン開始） */
     _onPeriodEnd() {
+      this.lastCountdownSec = 0;
+      this.sound.setBgmTempo(1.0);
       this.sound.sfx('whistle');
       this._clearMoveTarget();
       this.catchRing.group.visible = false;
@@ -343,6 +345,8 @@
     /** 小休止後の開始ボタンタップから次ステージへ遷移 */
     _advanceAfterBreak() {
       const next = this.pendingBreakNext;
+      this.lastCountdownSec = 0;
+      this.sound.setBgmTempo(1.0);
       if (next === 'secondHalf') {
         this.period = 'secondHalf';
         this.periodTimeLeft = this.cfg.MATCH.halfDurationSec;

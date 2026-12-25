@@ -69,6 +69,15 @@
 
     <!-- 試合中HUD -->
     <div id="hud" class="hud hidden">
+      <!-- 残り10秒カウントダウン用の画面端ビネット発光（中央キャラは絶対に遮らない） -->
+      <div id="countdown-vignette" class="countdown-vignette hidden" aria-hidden="true"></div>
+
+      <!-- 残り10秒カウントダウン数字ポップ（上部スタンド帯に配置し中央キャラに被らない） -->
+      <div id="countdown-overlay" class="countdown-pop-wrap hidden" aria-hidden="true">
+        <div id="countdown-label" class="countdown-pop-label">🔥 ラストスパート！</div>
+        <div id="countdown-num" class="countdown-pop-num">10</div>
+      </div>
+
       <!-- 上部スコアボード＆コントロール -->
       <header class="hud-top">
         <div class="scoreboard">
@@ -81,7 +90,7 @@
               <span id="score-home" class="team-score">0</span>
             </div>
           </div>
-          <div class="clock-box">
+          <div id="clock-box" class="clock-box">
             <div id="period-label" class="period-label">ぜんはん</div>
             <div id="match-clock" class="match-clock">03:00</div>
           </div>

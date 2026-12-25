@@ -75,7 +75,8 @@ $lines = @(
   @{ id = "vo_replay";               mood = "明るくワクワクした実況トーンで";             text = "もういちどスローリプレイで見てみよう！" },
   @{ id = "vo_special_clash";        mood = "大興奮してハラハラドキドキを煽るように叫んで"; text = "うおおっ！キーパーが受け止めたー！しかしボールがまだ唸っている！耐えられるかーっ！？" },
   @{ id = "vo_special_breakthrough"; mood = "限界突破の衝撃と大興奮で思い切り叫ぶように"; text = "耐えきれなーい！キーパーごと吹っ飛ばして、ゴーーール！！" },
-  @{ id = "vo_special_miracle_save"; mood = "信じられない奇跡に大感激して叫ぶように";     text = "止めたーっ！なんとひっさつシュートを完全にキャッチしたーっ！ミラクルセーブだーっ！" }
+  @{ id = "vo_special_miracle_save"; mood = "信じられない奇跡に大感激して叫ぶように";     text = "止めたーっ！なんとひっさつシュートを完全にキャッチしたーっ！ミラクルセーブだーっ！" },
+  @{ id = "vo_last_10sec";           mood = "残りわずかの興奮で元気よく叫ぶように";       text = "残り10秒！ラストスパートだーっ！" }
 )
 
 $endpoint = "https://generativelanguage.googleapis.com/v1beta/models/${Model}:generateContent?key=${ApiKey}"

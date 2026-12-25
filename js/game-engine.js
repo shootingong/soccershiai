@@ -235,6 +235,9 @@
       this.halftimeSetIndex = -1;        // 直前に選ばれたハーフタイム演出セット番号（連続重複回避）
       this.halftimeSet = null;           // 現在実行中のハーフタイム演出セット情報
       this.halftimeElapsed = 0;          // ハーフタイム演出の経過秒数
+      this.lastGoalPerfIndex = -1;       // 直前に選ばれたゴールパフォーマンス番号（連続重複回避）
+      this.goalPerf = null;              // 現在再生中のゴールパフォーマンス演出状態
+      this.lastCountdownSec = 0;         // 残り10秒カウントダウンの直前発火秒数（10〜1）
 
       // ゴール情報
       this.lastGoal = {
@@ -390,6 +393,9 @@
       };
       this.period = 'firstHalf';
       this.periodTimeLeft = this.cfg.MATCH.halfDurationSec;
+      this.lastCountdownSec = 0;
+      this.goalPerf = null;
+      this.sound.setBgmTempo(1.0);
       this.kickoffTeam = 'home';
       this.pendingBreakNext = 'secondHalf';
       this.foulResumePlayer = null;
@@ -435,7 +441,10 @@
     returnToTitle() {
       this.paused = false;
       this.sound.setBgmPaused(false);
+      this.sound.setBgmTempo(1.0);
       this.sound.setBgm('title');
+      this.lastCountdownSec = 0;
+      this.goalPerf = null;
       this.phase = 'title';
       this.replay.stop();
       this.ball.clearSpecialAura();
@@ -2783,24 +2792,13 @@
         this.specialVfx.setHeadOnly(true);
       }
 
-      // ゴールパフォーマンス開始（最低2.25秒、シュート＋ゴール／吹っ飛ばし実況音声がすべて鳴り終えてからリプレイへ進む！）
+      // ゴールパフォーマンス開始（6種バリエーションをランダム選出・最低2.5秒＆実況音声完走後にリプレイへ！）
       this.phase = 'goalPerf';
-      this.phaseTimer = 2.25;
+      this.phaseTimer = 2.55;
       this.phaseMaxWait = 12.5;
       this.voiceDoneDelay = 0.25;
 
-      // 得点チームは全員キラキラ大喜び表情＆喜びダンス、失点チームはガーン表情！
-      const teamList = team === 'home' ? this.homePlayers : this.awayPlayers;
-      const loseList = team === 'home' ? this.awayPlayers : this.homePlayers;
-      teamList.forEach(p => {
-        if (!p.sentOff) {
-          this._setPlayerMood(p, 'happy', 6.8);
-          if (!p.isGK) p.char.playAction('celebrate', { loop: true });
-        }
-      });
-      loseList.forEach(p => {
-        if (!p.sentOff) this._setPlayerMood(p, 'shock', 6.2);
-      });
+      const perfInfo = this._setupGoalPerformance(team, scorer, goalX, goalZ, isSpecial);
 
       if (this.cb.onBanner) {
         const mainText = isSpecial ? 'ネットはかい ゴール!!' : (team === 'home' ? 'ゴーーール!!' : 'ゴールされた…');
@@ -2812,9 +2810,326 @@
         this.cb.onBanner(mainText, subText, team === 'home' ? 'home' : 'away', 2.6);
       }
       if (this.cb.onReplayState) {
-        this.cb.onReplayState(true, 0, '🎉 ゴールパフォーマンス！');
+        this.cb.onReplayState(true, 0, perfInfo ? perfInfo.badge : '🎉 ゴールパフォーマンス！');
       }
       this._emitHUD(true);
+    }
+
+    /** 6種類のゴールパフォーマンスからランダム選出（連続重複回避）し、得点者・味方のモーションと初期配置を設定 */
+    _setupGoalPerformance(team, scorer, goalX, goalZ, isSpecial = false, forcedIdx = null) {
+      const GOAL_PERFS = [
+        { id: 'banzaiJump', badge: '🎉 バンザイ だいジャンプ！',     pop: 'やったーー!!' },
+        { id: 'kneeSlide',  badge: '🔥 ひざスライディング！',         pop: 'ズザァーッ!!' },
+        { id: 'airplane',   badge: '✈️ ひこうき ブーーン！',          pop: 'ブーーン!!' },
+        { id: 'backflip',   badge: '🌀 くるりん バク宙！',            pop: 'くるりんっ!!' },
+        { id: 'robotDance', badge: '🤖 カクカク ロボットダンス！',     pop: 'ピポパポ♪' },
+        { id: 'teamHuddle', badge: '⭕ みんなで わっしょい円陣！',     pop: 'みんな サイコー!!' }
+      ];
+
+      let idx;
+      if (forcedIdx !== null && forcedIdx !== undefined && isFinite(forcedIdx)) {
+        idx = ((Math.floor(forcedIdx) % GOAL_PERFS.length) + GOAL_PERFS.length) % GOAL_PERFS.length;
+      } else {
+        idx = Math.floor(Math.random() * GOAL_PERFS.length);
+        if (idx === this.lastGoalPerfIndex) {
+          idx = (idx + 1 + Math.floor(Math.random() * (GOAL_PERFS.length - 1))) % GOAL_PERFS.length;
+        }
+      }
+      this.lastGoalPerfIndex = idx;
+      const def = GOAL_PERFS[idx];
+
+      const teamList = team === 'home' ? this.homePlayers : this.awayPlayers;
+      const loseList = team === 'home' ? this.awayPlayers : this.homePlayers;
+      const star = (scorer && !scorer.sentOff)
+        ? scorer
+        : (teamList.find(p => !p.sentOff && !p.isGK) || teamList[0]);
+
+      // 得点チームは全員キラキラ大喜び表情、失点チームはガーン表情！
+      const activeMates = [];
+      teamList.forEach(p => {
+        if (p.sentOff) return;
+        this._setPlayerMood(p, 'happy', 6.8);
+        p.throwFollowTimer = 0;
+        p.shotFollowTimer = 0;
+        p.slideTimer = 0;
+        if (!p.isGK && p !== star) activeMates.push(p);
+      });
+      loseList.forEach(p => {
+        if (!p.sentOff) {
+          this._setPlayerMood(p, 'shock', 6.2);
+          if (!p.isGK || !isSpecial) p.char.playAction('idle', { loop: true });
+        }
+      });
+
+      // 得点者がゴール際すぎる場合はパフォーマンスしやすいピッチ内側へ微調整
+      if (star) {
+        star.x = clamp(star.x, -this.PITCH.halfW + 4.0, this.PITCH.halfW - 4.0);
+        star.z = clamp(star.z, -this.PITCH.halfL + 6.5, this.PITCH.halfL - 6.5);
+        star.char.root.position.set(star.x, 0, star.z);
+      }
+
+      // 得点者から近い順に味方を並べ替え（ロボットダンス隊・円陣メンバー選抜用）
+      activeMates.sort((a, b) => dist2D(a.x, a.z, star.x, star.z) - dist2D(b.x, b.z, star.x, star.z));
+
+      // スライディング／飛行機ランの向き（ピッチ中央〜タッチライン側の広いスペース方向へ）
+      const slideToX = star.x >= 0 ? (star.x - 6.0) : (star.x + 6.0);
+      const slideToZ = star.z + (team === 'home' ? 7.5 : -7.5);
+      const sLen = Math.max(0.01, Math.hypot(slideToX - star.x, slideToZ - star.z));
+      const dirX = (slideToX - star.x) / sLen;
+      const dirZ = (slideToZ - star.z) / sLen;
+
+      const circleMates = [];
+
+      if (def.id === 'banzaiJump') {
+        if (star) star.char.playAction('celebrate', { loop: true });
+        activeMates.forEach(m => m.char.playAction('celebrate', { loop: true }));
+      } else if (def.id === 'kneeSlide') {
+        if (star) {
+          star.rotY = Math.atan2(dirX, dirZ);
+          star.char.root.rotation.y = star.rotY;
+          star.char.playAction('goalKneeSlide', { loop: true });
+          this.dustPool.spawn(star.x, 0, star.z, 8);
+        }
+        activeMates.forEach((m, i) => {
+          m.rotY = Math.atan2(star.x - m.x, star.z - m.z);
+          m.char.root.rotation.y = m.rotY;
+          m.char.playAction('cheerClap', { loop: true });
+          m.char.action.wavePhase = i * 0.45;
+        });
+      } else if (def.id === 'airplane') {
+        if (star) {
+          star.rotY = Math.atan2(dirX, dirZ);
+          star.char.root.rotation.y = star.rotY;
+          star.char.playAction('goalAirplane', { loop: true });
+        }
+        activeMates.forEach((m, i) => {
+          m.rotY = Math.atan2(star.x - m.x, star.z - m.z);
+          m.char.root.rotation.y = m.rotY;
+          m.char.playAction('waveJump', { loop: true });
+          m.char.action.wavePhase = i * 0.25;
+        });
+      } else if (def.id === 'backflip') {
+        if (star) {
+          star.rotY = team === 'home' ? 0 : Math.PI;
+          star.char.root.rotation.y = star.rotY;
+          star.char.playAction('goalBackflip', { loop: true });
+        }
+        activeMates.forEach((m, i) => {
+          m.rotY = Math.atan2(star.x - m.x, star.z - m.z);
+          m.char.root.rotation.y = m.rotY;
+          m.char.playAction('cheerClap', { loop: true });
+          m.char.action.wavePhase = i * 0.35;
+        });
+      } else if (def.id === 'robotDance') {
+        const faceCameraY = 0; // カメラ側（南側 +Z 方向）へ正面を向いてロボットダンス披露！
+        if (star) {
+          star.rotY = faceCameraY;
+          star.char.root.rotation.y = faceCameraY;
+          star.char.playAction('goalRobot', { loop: true });
+          star.char.action.wavePhase = 0;
+        }
+        // 最寄り2人も得点者の左右に並んでシンクロロボットダンス！
+        const troupeOffsets = [-2.2, 2.2];
+        activeMates.forEach((m, i) => {
+          if (i < 2) {
+            m.x = clamp(star.x + troupeOffsets[i], -this.PITCH.halfW + 2.5, this.PITCH.halfW - 2.5);
+            m.z = clamp(star.z - 0.9, -this.PITCH.halfL + 4.5, this.PITCH.halfL - 4.5);
+            m.rotY = faceCameraY;
+            m.char.root.position.set(m.x, 0, m.z);
+            m.char.root.rotation.y = faceCameraY;
+            m.char.playAction('goalRobot', { loop: true });
+            m.char.action.wavePhase = 0;
+          } else {
+            m.rotY = faceCameraY;
+            m.char.root.rotation.y = faceCameraY;
+            m.char.playAction('cheerClap', { loop: true });
+            m.char.action.wavePhase = i * 0.4;
+          }
+        });
+      } else if (def.id === 'teamHuddle') {
+        if (star) {
+          star.char.playAction('goalSpinHero', { loop: true });
+        }
+        // 最寄り4人が得点者を囲む円陣スポットへ駆け寄って「エイ・エイ・オー!!」
+        const count = Math.min(4, activeMates.length);
+        for (let i = 0; i < activeMates.length; i++) {
+          const m = activeMates[i];
+          if (i < count) {
+            const ang = (i / count) * Math.PI * 2 + Math.PI * 0.25;
+            const tx = clamp(star.x + Math.cos(ang) * 2.55, -this.PITCH.halfW + 2.5, this.PITCH.halfW - 2.5);
+            const tz = clamp(star.z + Math.sin(ang) * 2.55, -this.PITCH.halfL + 4.5, this.PITCH.halfL - 4.5);
+            // 遠すぎる場合はスタート位置を少しだけ手前に寄せて2秒以内に必ず円陣が完成するようにする
+            const dCur = dist2D(m.x, m.z, tx, tz);
+            if (dCur > 6.5) {
+              const ux = (m.x - tx) / dCur;
+              const uz = (m.z - tz) / dCur;
+              m.x = clamp(tx + ux * 6.0, -this.PITCH.halfW + 2.2, this.PITCH.halfW - 2.2);
+              m.z = clamp(tz + uz * 6.0, -this.PITCH.halfL + 3.5, this.PITCH.halfL - 3.5);
+              m.char.root.position.set(m.x, 0, m.z);
+            }
+            m.char.playAction('run', { loop: true });
+            circleMates.push({ player: m, tx, tz, arrived: false });
+          } else {
+            m.rotY = Math.atan2(star.x - m.x, star.z - m.z);
+            m.char.root.rotation.y = m.rotY;
+            m.char.playAction('celebrate', { loop: true });
+          }
+        }
+      }
+
+      this.goalPerf = {
+        id: def.id,
+        badge: def.badge,
+        pop: def.pop,
+        scorer: star,
+        team,
+        elapsed: 0,
+        dirX,
+        dirZ,
+        turnAng: Math.atan2(dirX, dirZ),
+        fxTimer: 0.12,
+        flipLanded: false,
+        circleMates
+      };
+
+      if (star && def.pop) {
+        this._spawnComicPop(def.pop, star.x, 2.35, star.z, team === 'home' ? 'special' : 'danger');
+      }
+      return def;
+    }
+
+    /** 6種ゴールパフォーマンスの毎フレーム動き・エフェクト・専用カメラワークを更新 */
+    _updateGoalPerformance(dt) {
+      const gp = this.goalPerf;
+      if (gp) {
+        gp.elapsed += dt;
+        const star = gp.scorer;
+
+        if (gp.id === 'kneeSlide' && star) {
+          // 芝生を滑走しながら減速＆砂煙エフェクトを噴き上げる！
+          if (gp.elapsed < 1.32) {
+            const spd = 6.2 * Math.max(0.08, 1 - gp.elapsed / 1.38);
+            star.x = clamp(star.x + gp.dirX * spd * dt, -this.PITCH.halfW + 3.0, this.PITCH.halfW - 3.0);
+            star.z = clamp(star.z + gp.dirZ * spd * dt, -this.PITCH.halfL + 4.5, this.PITCH.halfL - 4.5);
+            star.char.root.position.set(star.x, 0, star.z);
+            gp.fxTimer -= dt;
+            if (gp.fxTimer <= 0) {
+              gp.fxTimer = 0.08;
+              this.dustPool.spawn(star.x - gp.dirX * 0.4, 0, star.z - gp.dirZ * 0.4, 3);
+            }
+          }
+        } else if (gp.id === 'airplane' && star) {
+          // 大きく旋回しながら両腕を翼にしてピッチを駆け抜ける！
+          gp.turnAng += dt * 1.15;
+          const spd = 5.4;
+          const vx = Math.sin(gp.turnAng) * spd;
+          const vz = Math.cos(gp.turnAng) * spd;
+          star.x = clamp(star.x + vx * dt, -this.PITCH.halfW + 3.5, this.PITCH.halfW - 3.5);
+          star.z = clamp(star.z + vz * dt, -this.PITCH.halfL + 5.0, this.PITCH.halfL - 5.0);
+          star.rotY = gp.turnAng;
+          star.char.root.position.set(star.x, 0, star.z);
+          star.char.root.rotation.y = star.rotY;
+          gp.fxTimer -= dt;
+          if (gp.fxTimer <= 0) {
+            gp.fxTimer = 0.16;
+            this.particles.spawnBurst(star.x, 1.25, star.z, 6);
+          }
+        } else if (gp.id === 'backflip' && star) {
+          // バク宙着地の瞬間に砂煙＋キラキラ爆裂＋「キマったー!!」ポップ！
+          const cyc = (gp.elapsed % 1.85) / 1.85;
+          if (cyc >= 0.64 && !gp.flipLanded) {
+            gp.flipLanded = true;
+            this.dustPool.spawn(star.x, 0, star.z, 8);
+            this.particles.spawnBurst(star.x, 1.4, star.z, 24);
+            this._spawnComicPop('キマったー!!', star.x, 2.35, star.z, gp.team === 'home' ? 'special' : 'danger');
+          } else if (cyc < 0.20) {
+            gp.flipLanded = false;
+          }
+        } else if (gp.id === 'teamHuddle' && star) {
+          // 味方4人が得点者を取り囲む位置へ駆け寄り、着いたら一斉に円陣ジャンプ！
+          let allArrived = true;
+          for (let i = 0; i < gp.circleMates.length; i++) {
+            const cm = gp.circleMates[i];
+            const m = cm.player;
+            if (!cm.arrived) {
+              const dx = cm.tx - m.x;
+              const dz = cm.tz - m.z;
+              const d = Math.hypot(dx, dz);
+              if (d <= 0.45) {
+                cm.arrived = true;
+                m.rotY = Math.atan2(star.x - m.x, star.z - m.z);
+                m.char.root.rotation.y = m.rotY;
+                m.char.playAction('huddle', { loop: true });
+              } else {
+                allArrived = false;
+                const step = Math.min(d, 7.6 * dt);
+                m.x += (dx / d) * step;
+                m.z += (dz / d) * step;
+                m.rotY = Math.atan2(dx, dz);
+                m.char.root.position.set(m.x, 0, m.z);
+                m.char.root.rotation.y = m.rotY;
+              }
+            }
+          }
+          if (allArrived) {
+            gp.fxTimer -= dt;
+            if (gp.fxTimer <= 0) {
+              gp.fxTimer = 0.85;
+              this.confettiPool.burst(star.x, 2.6, star.z, 22);
+            }
+          }
+        }
+      }
+
+      // 全選手のアニメーション更新（円陣やロボットダンスは同期タイマーで綺麗に揃える）
+      const syncTime = gp && (gp.id === 'teamHuddle' || gp.id === 'robotDance');
+      this.players.forEach((p, i) => {
+        if (!p.sentOff) {
+          SoccerGame.MatchAssets.updateMatchCharacter(p.char, dt, syncTime ? this.clockTime : (this.clockTime + i * 0.3));
+          p.yellowBadge.faceCamera(this.camera);
+        }
+      });
+      this.ball.update(dt, this.clockTime, this.particles);
+      this.specialVfx.update(dt, null, this.camera);
+
+      // パフォーマンス別の映えるカメラワーク
+      const sc = (gp && gp.scorer) || this.lastGoal.scorer;
+      const focusX = sc ? sc.x : this.lastGoal.goalX;
+      const focusZ = sc ? sc.z : this.lastGoal.goalZ * 0.8;
+      const perfId = gp ? gp.id : 'banzaiJump';
+
+      if (perfId === 'robotDance') {
+        // 正面からダンス隊全体がバッチリ見える低アングル固定寄りカメラ
+        const sway = Math.sin(this.clockTime * 1.4) * 1.8;
+        this._camTargetPos.set(focusX + sway, 3.2, focusZ + 8.6);
+        this.camera.position.lerp(this._camTargetPos, Math.min(1, dt * 6));
+        this.camera.lookAt(focusX, 1.35, focusZ);
+      } else if (perfId === 'kneeSlide') {
+        // 滑走を斜め前・低い目線からダイナミックに追うカメラ
+        const sideX = (gp.dirZ || 1) * 4.5 + (gp.dirX || 0) * 5.2;
+        const sideZ = -(gp.dirX || 0) * 4.5 + (gp.dirZ || 1) * 5.2;
+        this._camTargetPos.set(focusX + sideX, 2.65, focusZ + sideZ);
+        this.camera.position.lerp(this._camTargetPos, Math.min(1, dt * 5.5));
+        this.camera.lookAt(focusX, 1.15, focusZ);
+      } else if (perfId === 'backflip') {
+        // 空中バク宙が映えるやや近め＆見上げ気味のオービットカメラ
+        const orbit = this.clockTime * 1.25;
+        this._camTargetPos.set(focusX + Math.sin(orbit) * 6.8, 3.0, focusZ + Math.cos(orbit) * 6.8);
+        this.camera.position.lerp(this._camTargetPos, Math.min(1, dt * 5.5));
+        this.camera.lookAt(focusX, 1.65, focusZ);
+      } else if (perfId === 'teamHuddle') {
+        // 円陣全体が俯瞰でくっきり収まる広めのオービットカメラ
+        const orbit = this.clockTime * 0.95;
+        this._camTargetPos.set(focusX + Math.sin(orbit) * 9.0, 4.6, focusZ + Math.cos(orbit) * 9.0);
+        this.camera.position.lerp(this._camTargetPos, Math.min(1, dt * 5));
+        this.camera.lookAt(focusX, 1.45, focusZ);
+      } else {
+        // バンザイ大ジャンプ／ひこうきブーーン用の軽快なオービットカメラ
+        const orbit = this.clockTime * 1.1;
+        this._camTargetPos.set(focusX + Math.sin(orbit) * 7.5, 3.6, focusZ + Math.cos(orbit) * 7.5);
+        this.camera.position.lerp(this._camTargetPos, Math.min(1, dt * 5));
+        this.camera.lookAt(focusX, 1.4, focusZ);
+      }
     }
 
     /** ゴールパフォーマンス＆2回リプレイ終了後の再開 */
@@ -2944,26 +3259,12 @@
         return;
       }
 
-      // ゴールパフォーマンス（ゴール実況音声が最後まで鳴り終えてからリプレイ1回目へ移行）
+      // ゴールパフォーマンス（6種演出を実行し、ゴール実況音声が最後まで鳴り終えてからリプレイ1回目へ移行）
       if (this.phase === 'goalPerf') {
-        this.players.forEach((p, i) => {
-          if (!p.sentOff) {
-            SoccerGame.MatchAssets.updateMatchCharacter(p.char, dt, this.clockTime + i * 0.3);
-            p.yellowBadge.faceCamera(this.camera);
-          }
-        });
-        this.ball.update(dt, this.clockTime, this.particles);
-        this.specialVfx.update(dt, null, this.camera);
-
-        const sc = this.lastGoal.scorer;
-        const focusX = sc ? sc.x : this.lastGoal.goalX;
-        const focusZ = sc ? sc.z : this.lastGoal.goalZ * 0.8;
-        const orbit = this.clockTime * 1.1;
-        this._camTargetPos.set(focusX + Math.sin(orbit) * 7.5, 3.8, focusZ + Math.cos(orbit) * 7.5);
-        this.camera.position.lerp(this._camTargetPos, Math.min(1, dt * 5));
-        this.camera.lookAt(focusX, 1.4, focusZ);
+        this._updateGoalPerformance(dt);
 
         if (this._tickVoiceWaitPhase(dt)) {
+          this.goalPerf = null;
           if (this.cb.onBannerHide) this.cb.onBannerHide();
           if (this._startReplayPass(0)) {
             this.phase = 'replay1';
@@ -3323,11 +3624,30 @@
         return;
       }
 
-      // 1. 試合タイマー＆控えめな時間経過テンション上昇＆ときどき湧き上がる歓声（セットプレー練習中はタイマー停止）
+      // 1. 試合タイマー＆残り10秒カウントダウン演出＆控えめな時間経過テンション上昇（セットプレー練習中はタイマー停止）
       if (this.setPieceSimMode) {
         this.periodTimeLeft = 999;
       } else {
         this.periodTimeLeft = Math.max(0, this.periodTimeLeft - dt);
+        if (this.period !== 'pk') {
+          const secLeft = Math.ceil(this.periodTimeLeft);
+          if (secLeft >= 1 && secLeft <= 10) {
+            if (secLeft !== this.lastCountdownSec) {
+              this.lastCountdownSec = secLeft;
+              if (secLeft === 10) {
+                // ラスト10秒突入：BGMテンポアップ＆観客ウェーブ＆専用実況！
+                this.sound.setBgmTempo(1.16);
+                this.stadium.triggerCrowdCheer(3.5);
+                this.sound.say('last10Sec', { priority: 2, queueAfterCurrent: true });
+              }
+              this.sound.sfx(secLeft <= 3 ? 'countdownFinal' : 'countdownTick', secLeft);
+              this._emitHUD(true);
+            }
+          } else if (secLeft > 10 && this.lastCountdownSec !== 0) {
+            this.lastCountdownSec = 0;
+            this.sound.setBgmTempo(1.0);
+          }
+        }
       }
       this._addTension('home', this.cfg.TENSION.perSecond * dt);
       this._addTension('away', this.cfg.TENSION.perSecond * dt);
@@ -4868,6 +5188,8 @@
 
     _finishMatch(winnerTeam, byPK) {
       this.phase = 'finished';
+      this.lastCountdownSec = 0;
+      this.sound.setBgmTempo(1.0);
       this.catchRing.group.visible = false;
       this.goalTapGuide.group.visible = false;
       this.sound.setBgm(winnerTeam === 'home' ? 'title' : null);
@@ -5085,6 +5407,16 @@
         pk: 'PKせん'
       };
 
+      const countdownActive = Boolean(
+        !this.setPieceSimMode &&
+        !this.simMode &&
+        this.period !== 'pk' &&
+        (this.phase === 'playing' || this.phase === 'freeKick' || this.phase === 'cornerKick' || this.phase === 'goalKick' || this.phase === 'throwIn') &&
+        this.periodTimeLeft > 0 &&
+        this.periodTimeLeft <= 10
+      );
+      const countdownSec = countdownActive ? Math.ceil(this.periodTimeLeft) : 0;
+
       this.cb.onHUD({
         force,
         homeScore: this.scores.home,
@@ -5097,7 +5429,9 @@
         phase: this.phase,
         isHotChance,
         carrierFarFromGoal,
-        isMatchPK: Boolean(this.pk.isMatchPK)
+        isMatchPK: Boolean(this.pk.isMatchPK),
+        countdownSec,
+        countdownPopVisible: Boolean(countdownActive && this.phase === 'playing')
       });
     }
   }

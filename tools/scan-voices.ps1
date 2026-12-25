@@ -33,7 +33,7 @@ $requiredSlots = @(
   "vo_special_clash", "vo_special_breakthrough", "vo_special_miracle_save",
   "vo_save_player", "vo_save_enemy", "vo_gk_throw",
   "vo_post_hit", "vo_shot_miss",
-  "vo_goal_player", "vo_goal_enemy", "vo_tension_max",
+  "vo_goal_player", "vo_goal_enemy", "vo_tension_max", "vo_last_10sec",
   "vo_halftime", "vo_replay", "vo_win", "vo_lose"
 )
 

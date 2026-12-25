@@ -1385,6 +1385,146 @@
       return;
     }
 
+    if (type === 'goalKneeSlide') {
+      // ゴールパフォーマンス2：芝生を滑るひざスライディング → 立ち上がりガッツポーズ！
+      a.t += dt;
+      if (a.t < 1.38) {
+        const pump = Math.sin(a.t * 14) * 0.22;
+        ch.bodyRoot.position.set(0, -0.26, 0);
+        ch.bodyRoot.rotation.set(-0.34, 0, Math.sin(a.t * 9) * 0.06);
+        ch.headGroup.rotation.set(0.22, 0, 0);
+        ch.leftLeg.pivot.rotation.set(1.18, 0, -0.16);
+        ch.rightLeg.pivot.rotation.set(1.18, 0, 0.16);
+        ch.leftArm.rotation.set(-0.35, 0, -2.05 - pump);
+        ch.rightArm.rotation.set(-0.35, 0, 2.05 + pump);
+      } else {
+        const t2 = a.t - 1.38;
+        const hop = Math.abs(Math.sin(t2 * 7.2)) * 0.62;
+        const pump = Math.sin(t2 * 12) * 0.24;
+        ch.bodyRoot.position.set(0, hop, 0);
+        ch.bodyRoot.rotation.set(-0.08 * hop, 0, Math.sin(t2 * 6) * 0.08);
+        ch.headGroup.rotation.set(0, 0, Math.sin(t2 * 6) * 0.08);
+        ch.leftLeg.pivot.rotation.set(hop * 0.35, 0, 0);
+        ch.rightLeg.pivot.rotation.set(-hop * 0.35, 0, 0);
+        ch.leftArm.rotation.set(-0.4, 0, -2.55 - pump);
+        ch.rightArm.rotation.set(-0.4, 0, 2.55 + pump);
+      }
+      Soccer3D.updateCharacterShadow(ch);
+      return;
+    }
+
+    if (type === 'goalAirplane') {
+      // ゴールパフォーマンス3：両腕を翼みたいに大きく広げてブーーンと飛行機ラン！
+      a.t += dt;
+      const stride = Math.sin(a.t * 11.5);
+      const hop = Math.abs(stride) * 0.24;
+      const bank = Math.sin(a.t * 3.8) * 0.36;
+      ch.bodyRoot.position.set(0, hop, 0);
+      ch.bodyRoot.rotation.set(0.26, 0, bank);
+      ch.headGroup.rotation.set(-0.18, 0, -bank * 0.4);
+      ch.leftArm.rotation.set(0, 0, -1.56);
+      ch.rightArm.rotation.set(0, 0, 1.56);
+      ch.leftLeg.pivot.rotation.set(stride * 0.82, 0, 0);
+      ch.rightLeg.pivot.rotation.set(-stride * 0.82, 0, 0);
+      Soccer3D.updateCharacterShadow(ch);
+      return;
+    }
+
+    if (type === 'goalBackflip') {
+      // ゴールパフォーマンス4：タメ → 空中360度くるりんバク宙 → ヒーロー着地ポーズ！
+      a.t += dt;
+      const cyc = (a.t % 1.85) / 1.85;
+      if (cyc < 0.16) {
+        const p = cyc / 0.16;
+        ch.bodyRoot.position.set(0, -0.18 * p, 0);
+        ch.bodyRoot.rotation.set(0.34 * p, 0, 0);
+        ch.headGroup.rotation.set(-0.12 * p, 0, 0);
+        ch.leftArm.rotation.set(0.65 * p, 0, -0.45);
+        ch.rightArm.rotation.set(0.65 * p, 0, 0.45);
+        ch.leftLeg.pivot.rotation.set(-0.35 * p, 0, 0);
+        ch.rightLeg.pivot.rotation.set(-0.35 * p, 0, 0);
+      } else if (cyc < 0.64) {
+        const p = (cyc - 0.16) / 0.48;
+        const arc = Math.sin(p * Math.PI);
+        ch.bodyRoot.position.set(0, arc * 2.15, 0);
+        ch.bodyRoot.rotation.set(-Math.PI * 2 * p, 0, 0);
+        ch.headGroup.rotation.set(0.18 * arc, 0, 0);
+        ch.leftArm.rotation.set(-0.85 * arc, 0, -0.65);
+        ch.rightArm.rotation.set(-0.85 * arc, 0, 0.65);
+        ch.leftLeg.pivot.rotation.set(-0.98 * arc, 0, 0);
+        ch.rightLeg.pivot.rotation.set(-0.98 * arc, 0, 0);
+      } else {
+        const p = (cyc - 0.64) / 0.36;
+        const landDip = p < 0.22 ? -Math.sin((p / 0.22) * Math.PI) * 0.16 : Math.abs(Math.sin((p - 0.22) * Math.PI * 2)) * 0.32;
+        ch.bodyRoot.position.set(0, landDip, 0);
+        ch.bodyRoot.rotation.set(p < 0.22 ? 0.18 : -0.06, 0, 0);
+        ch.headGroup.rotation.set(0, 0, 0);
+        ch.leftArm.rotation.set(-0.25, 0, -2.65);
+        ch.rightArm.rotation.set(-0.25, 0, 2.65);
+        ch.leftLeg.pivot.rotation.set(0, 0, -0.14);
+        ch.rightLeg.pivot.rotation.set(0, 0, 0.14);
+      }
+      Soccer3D.updateCharacterShadow(ch);
+      return;
+    }
+
+    if (type === 'goalRobot') {
+      // ゴールパフォーマンス5：コマ送り風のカクカク・コミカルロボットダンス！
+      a.t += dt;
+      const step = Math.floor((a.t + (a.wavePhase || 0)) * 4.8);
+      const beat = ((step % 4) + 4) % 4;
+      if (beat === 0) {
+        ch.bodyRoot.position.set(0.08, 0.04, 0);
+        ch.bodyRoot.rotation.set(0, 0.14, 0.14);
+        ch.headGroup.rotation.set(0, 0.44, 0.14);
+        ch.leftArm.rotation.set(-1.55, 0, -1.55);
+        ch.rightArm.rotation.set(0.45, 0, 0.35);
+        ch.leftLeg.pivot.rotation.set(-0.36, 0, 0);
+        ch.rightLeg.pivot.rotation.set(0.18, 0, 0);
+      } else if (beat === 1) {
+        ch.bodyRoot.position.set(0, 0.20, 0);
+        ch.bodyRoot.rotation.set(0.08, 0, 0);
+        ch.headGroup.rotation.set(0.16, 0, 0);
+        ch.leftArm.rotation.set(-1.45, 0.4, -0.25);
+        ch.rightArm.rotation.set(-1.45, -0.4, 0.25);
+        ch.leftLeg.pivot.rotation.set(0, 0, -0.12);
+        ch.rightLeg.pivot.rotation.set(0, 0, 0.12);
+      } else if (beat === 2) {
+        ch.bodyRoot.position.set(-0.08, 0.04, 0);
+        ch.bodyRoot.rotation.set(0, -0.14, -0.14);
+        ch.headGroup.rotation.set(0, -0.44, -0.14);
+        ch.leftArm.rotation.set(0.45, 0, -0.35);
+        ch.rightArm.rotation.set(-1.55, 0, 1.55);
+        ch.leftLeg.pivot.rotation.set(0.18, 0, 0);
+        ch.rightLeg.pivot.rotation.set(-0.36, 0, 0);
+      } else {
+        ch.bodyRoot.position.set(0, 0.34, 0);
+        ch.bodyRoot.rotation.set(-0.12, 0, 0);
+        ch.headGroup.rotation.set(-0.18, 0, 0);
+        ch.leftArm.rotation.set(-0.2, 0, -2.45);
+        ch.rightArm.rotation.set(-0.2, 0, 2.45);
+        ch.leftLeg.pivot.rotation.set(-0.22, 0, -0.16);
+        ch.rightLeg.pivot.rotation.set(-0.22, 0, 0.16);
+      }
+      Soccer3D.updateCharacterShadow(ch);
+      return;
+    }
+
+    if (type === 'goalSpinHero') {
+      // ゴールパフォーマンス6：仲間円陣の真ん中でクルクル回るスター大ジャンプ！
+      a.t += dt;
+      const hop = Math.abs(Math.sin(a.t * 6.2)) * 0.78;
+      ch.bodyRoot.position.set(0, hop, 0);
+      ch.bodyRoot.rotation.set(0, a.t * 7.6, 0);
+      ch.headGroup.rotation.set(-0.10, 0, 0);
+      ch.leftArm.rotation.set(-0.2, 0, -2.42);
+      ch.rightArm.rotation.set(-0.2, 0, 2.42);
+      ch.leftLeg.pivot.rotation.set(0.22 * hop, 0, -0.18);
+      ch.rightLeg.pivot.rotation.set(-0.22 * hop, 0, 0.18);
+      Soccer3D.updateCharacterShadow(ch);
+      return;
+    }
+
     // 走る速度半減に合わせ、run モーションの足振りテンポを自然な歩調に調整
     if (type === 'run') {
       Soccer3D.updateCharacterPose(ch, dt, clockTime * 0.62);

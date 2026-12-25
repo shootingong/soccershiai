@@ -553,6 +553,126 @@ body {
   text-align: center;
   border: 2.5px solid #0284c7;
   min-width: 96px;
+  transition: background 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.clock-box.countdown-urgent {
+  background: linear-gradient(180deg, #dc2626 0%, #991b1b 100%);
+  color: #fde047;
+  border-color: #fde047;
+  box-shadow: 0 0 14px rgba(239, 68, 68, 0.85);
+}
+
+.clock-box.countdown-urgent .period-label {
+  color: #ffffff;
+}
+
+.clock-box.countdown-final {
+  animation: clockUrgentBeat 0.48s ease-in-out infinite alternate;
+}
+
+@keyframes clockUrgentBeat {
+  from { transform: scale(1); box-shadow: 0 0 12px rgba(239, 68, 68, 0.75); }
+  to { transform: scale(1.07); box-shadow: 0 0 22px rgba(253, 224, 71, 0.98); }
+}
+
+/* 残り10秒カウントダウン：画面外周の緊迫発光ビネット＆上部スタンド帯のアニメ数字ポップ */
+.countdown-vignette {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 16;
+  box-shadow: inset 0 0 54px rgba(239, 68, 68, 0.42), inset 0 0 18px rgba(250, 204, 21, 0.36);
+  animation: vignettePulse 0.95s ease-in-out infinite alternate;
+}
+
+.countdown-vignette.final-three {
+  box-shadow: inset 0 0 82px rgba(220, 38, 38, 0.62), inset 0 0 28px rgba(253, 224, 71, 0.55);
+  animation-duration: 0.45s;
+}
+
+@keyframes vignettePulse {
+  from { opacity: 0.52; }
+  to { opacity: 1; }
+}
+
+.countdown-pop-wrap {
+  position: absolute;
+  top: max(144px, calc(env(safe-area-inset-top) + 138px));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 21;
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+
+.countdown-pop-label {
+  background: rgba(15, 23, 42, 0.86);
+  color: #fde047;
+  border: 2.5px solid #fde047;
+  border-radius: 999px;
+  padding: 2px 12px;
+  font-size: clamp(12px, 2.4vw, 15px);
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.38);
+}
+
+.countdown-pop-wrap.final-three .countdown-pop-label {
+  background: rgba(185, 28, 28, 0.92);
+  color: #ffffff;
+  border-color: #fde047;
+}
+
+.countdown-pop-num {
+  font-size: clamp(54px, 11vw, 82px);
+  font-weight: 900;
+  line-height: 0.96;
+  color: #fde047;
+  text-shadow:
+    -3px -3px 0 #0f172a,
+     3px -3px 0 #0f172a,
+    -3px  3px 0 #0f172a,
+     3px  3px 0 #0f172a,
+     0    6px 0 #9a3412,
+     0    0  20px rgba(250, 204, 21, 0.85);
+}
+
+.countdown-pop-wrap.final-three .countdown-pop-num {
+  font-size: clamp(66px, 13vw, 96px);
+  color: #fef08a;
+  text-shadow:
+    -3.5px -3.5px 0 #7f1d1d,
+     3.5px -3.5px 0 #7f1d1d,
+    -3.5px  3.5px 0 #7f1d1d,
+     3.5px  3.5px 0 #7f1d1d,
+     0      7px   0 #450a0a,
+     0      0    28px rgba(239, 68, 68, 0.98);
+}
+
+.countdown-pop-num.tick-pop {
+  animation: countdownNumberPop 0.42s cubic-bezier(0.22, 1.35, 0.36, 1) both;
+}
+
+@keyframes countdownNumberPop {
+  0% { transform: scale(1.65); opacity: 0.2; }
+  65% { transform: scale(0.95); opacity: 1; }
+  100% { transform: scale(1); opacity: 0.92; }
+}
+
+/* バナー・カットイン・ハーフタイム・リプレイ・PK表示中はカウントダウンを自動退避 */
+.hud.banner-showing .countdown-pop-wrap,
+.hud.cutin-showing .countdown-pop-wrap,
+.hud.halftime-active .countdown-pop-wrap,
+.hud.replay-active .countdown-pop-wrap,
+.hud.pk-active .countdown-pop-wrap,
+.hud.halftime-active .countdown-vignette,
+.hud.replay-active .countdown-vignette,
+.hud.pk-active .countdown-vignette {
+  opacity: 0;
 }
 
 .period-label {

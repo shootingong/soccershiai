@@ -172,6 +172,9 @@
     tensionFullHome: [
       { id: 'tension_full_home_01', style: 'excited', text: 'テンション満タン！ひっさつシュートが打てるぞ！', speak: 'テンション、まんたん！ひっさつシュートが、うてるぞ！' }
     ],
+    last10Sec: [
+      { id: 'last_10sec_01', style: 'excited', text: '残り10秒！ラストスパートだーっ！', speak: 'のこり、じゅうびょう！ラストスパートだーっ！' }
+    ],
     halftime: [
       { id: 'halftime_01', style: 'calm', text: 'ここで前半終了！後半もがんばろう！', speak: 'ここで、ぜんはん、しゅうりょう！こうはんも、がんばろう！' }
     ],
@@ -255,6 +258,7 @@
     goalHome:        { id: 'vo_goal_player',    text: 'ゴーーール！きまったー！すごい シュートです！' },
     goalAway:        { id: 'vo_goal_enemy',     text: 'あーっと！ゴールを きめられた！まだまだ これからだ！' },
     tensionFullHome: { id: 'vo_tension_max',    text: 'テンション マックス！ひっさつシュートが うてるぞー！' },
+    last10Sec:       { id: 'vo_last_10sec',     text: 'のこり 10びょう！ラストスパートだーっ！' },
     halftime:        { id: 'vo_halftime',       text: 'ぜんはん しゅうりょう！ハーフタイムです！' },
     replay:          { id: 'vo_replay',         text: 'もういちど スローリプレイで みてみよう！' },
     pkGoalHome:      { id: 'vo_goal_player',    text: 'ゴーーール！ナイス PKゴール！' },
@@ -517,6 +521,7 @@
       this.isAudioPlaying = false;
       this.queuedSpeech = null;
       this.announcerPreloaded = false;
+      this.bgmTempoMult = 1.0;
       this.VOICE_LINES = VOICE_LINES;
       this.ANNOUNCER_MAP = ANNOUNCER_MAP;
 
@@ -804,11 +809,18 @@
         return;
       }
       this.bgmTrack = next;
+      this.bgmTempoMult = 1.0;
       this.bgmStep = 0;
       if (this.ctx) {
         this.bgmNextTime = this.ctx.currentTime + 0.06;
       }
       this._syncBgmScheduler();
+    }
+
+    /** 残り10秒ラストスパート等に向けてBGMテンポ倍率を調整（1.0 = 通常速度） */
+    setBgmTempo(mult) {
+      const clamped = Math.max(0.75, Math.min(1.5, Number(mult) || 1.0));
+      this.bgmTempoMult = clamped;
     }
 
     getCurrentBgm() {
@@ -858,7 +870,8 @@
         this.bgmNextTime = now + 0.04;
       }
 
-      const stepDur = (60 / track.bpm) / (track.stepSubdiv || 2);
+      const tempo = this.bgmTempoMult || 1.0;
+      const stepDur = (60 / (track.bpm * tempo)) / (track.stepSubdiv || 2);
       while (this.bgmNextTime < now + 0.16) {
         this._scheduleBgmStep(track, this.bgmStep, this.bgmNextTime, stepDur);
         this.bgmStep = (this.bgmStep + 1) % track.melody.length;
@@ -1391,7 +1404,7 @@
     }
 
     /** 各種効果音をWeb Audioで合成再生 */
-    sfx(name) {
+    sfx(name, param) {
       if (!this.sfxEnabled || this.tabMuted || !this.ctx) return;
       try {
         if (this.ctx.state === 'suspended') {
@@ -1531,6 +1544,22 @@
             this._tone(440, 293, 0.26, 'sawtooth', 0.16, now + 0.18);
             this._tone(220, 146, 0.30, 'triangle', 0.22, now + 0.22);
             break;
+          case 'countdownTick': {
+            // 残り10〜4秒の緊迫カウントダウン音（秒数が減るほど音程が少しずつ上昇）
+            const sec = Math.max(4, Math.min(10, Number(param) || 10));
+            const baseFreq = 580 + (10 - sec) * 38;
+            this._tone(baseFreq, baseFreq * 0.96, 0.085, 'triangle', 0.20, now);
+            this._tone(baseFreq * 1.5, baseFreq * 1.5, 0.05, 'sine', 0.10, now + 0.015);
+            break;
+          }
+          case 'countdownFinal': {
+            // 残り3・2・1秒のクライマックス高揚カウントダウン音！
+            const sec = Math.max(1, Math.min(3, Number(param) || 3));
+            const baseFreq = sec === 1 ? 1175 : (sec === 2 ? 988 : 880);
+            this._tone(baseFreq, baseFreq * 1.03, 0.15, 'triangle', 0.30, now);
+            this._tone(baseFreq * 0.5, baseFreq * 0.5, 0.13, 'sawtooth', 0.11, now);
+            break;
+          }
           default:
             break;
         }
