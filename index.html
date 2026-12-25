@@ -179,33 +179,40 @@
           <span class="big-btn-label">タップでキャッチ!!</span>
         </button>
 
-        <!-- 常時表示：丸型シュート／ひっさつボタン（外周にSVG円周テンションゲージを配置） -->
-        <div id="shoot-gauge-wrap" class="shoot-ring-wrap">
-          <svg class="shoot-ring-svg" viewBox="0 0 120 120" aria-hidden="true">
-            <defs>
-              <linearGradient id="tension-ring-grad" x1="0%" y1="0%" x2="100%" y2="100%">
-                <stop offset="0%" stop-color="#38bdf8" />
-                <stop offset="55%" stop-color="#fde047" />
-                <stop offset="100%" stop-color="#f97316" />
-              </linearGradient>
-              <linearGradient id="tension-ring-full-grad" x1="0%" y1="0%" x2="100%" y2="100%">
-                <stop offset="0%" stop-color="#fde047" />
-                <stop offset="35%" stop-color="#f97316" />
-                <stop offset="70%" stop-color="#ec4899" />
-                <stop offset="100%" stop-color="#38bdf8" />
-              </linearGradient>
-            </defs>
-            <!-- 外枠・背景トラック -->
-            <circle class="shoot-ring-outline" cx="60" cy="60" r="53" />
-            <circle class="shoot-ring-track" cx="60" cy="60" r="53" />
-            <!-- テンションゲージ進捗アーク（12時方向から時計回りに増加） -->
-            <circle id="home-tension-ring" class="shoot-ring-progress" cx="60" cy="60" r="53" />
-          </svg>
-          <button id="btn-shoot" class="shoot-circle-btn" type="button" aria-label="シュート">
-            <span id="btn-shoot-icon" class="shoot-circle-icon">⚽</span>
-            <span id="btn-shoot-label" class="shoot-circle-label">シュート</span>
+        <!-- 常時表示：左に「まえにパス／セットプレー／うばう」丸ボタン、右に丸型シュート／ひっさつボタン＋円周テンションゲージ -->
+        <div id="action-circles-group" class="action-circles-group">
+          <button id="btn-pass" class="pass-circle-btn standby" type="button" aria-label="まえにパス">
+            <span id="btn-pass-icon" class="pass-circle-icon">👟</span>
+            <span id="btn-pass-label" class="pass-circle-label">まえにパス</span>
           </button>
-          <div id="home-tension-pct" class="shoot-ring-pct">0%</div>
+
+          <div id="shoot-gauge-wrap" class="shoot-ring-wrap">
+            <svg class="shoot-ring-svg" viewBox="0 0 120 120" aria-hidden="true">
+              <defs>
+                <linearGradient id="tension-ring-grad" x1="0%" y1="0%" x2="100%" y2="100%">
+                  <stop offset="0%" stop-color="#38bdf8" />
+                  <stop offset="55%" stop-color="#fde047" />
+                  <stop offset="100%" stop-color="#f97316" />
+                </linearGradient>
+                <linearGradient id="tension-ring-full-grad" x1="0%" y1="0%" x2="100%" y2="100%">
+                  <stop offset="0%" stop-color="#fde047" />
+                  <stop offset="35%" stop-color="#f97316" />
+                  <stop offset="70%" stop-color="#ec4899" />
+                  <stop offset="100%" stop-color="#38bdf8" />
+                </linearGradient>
+              </defs>
+              <!-- 外枠・背景トラック -->
+              <circle class="shoot-ring-outline" cx="60" cy="60" r="53" />
+              <circle class="shoot-ring-track" cx="60" cy="60" r="53" />
+              <!-- テンションゲージ進捗アーク（12時方向から時計回りに増加） -->
+              <circle id="home-tension-ring" class="shoot-ring-progress" cx="60" cy="60" r="53" />
+            </svg>
+            <button id="btn-shoot" class="shoot-circle-btn" type="button" aria-label="シュート">
+              <span id="btn-shoot-icon" class="shoot-circle-icon">⚽</span>
+              <span id="btn-shoot-label" class="shoot-circle-label">シュート</span>
+            </button>
+            <div id="home-tension-pct" class="shoot-ring-pct">0%</div>
+          </div>
         </div>
       </footer>
     </div>
@@ -381,7 +388,7 @@
             <div class="howto-step-icon">👟</div>
             <div class="howto-step-body">
               <div class="howto-step-head">パス ＆ うきだま</div>
-              <p>みずいろリングの みかたをタップで <strong>パス！</strong><br />しばを <strong>2かいタップ</strong>で うきだまパス！</p>
+              <p><strong>まえにパス</strong>ボタン か みかたタップで パス！<br />しばを <strong>2かいタップ</strong>で うきだまパス！</p>
             </div>
           </div>
           <div class="howto-step-card step-dash">
@@ -395,14 +402,14 @@
             <div class="howto-step-icon">⚽</div>
             <div class="howto-step-body">
               <div class="howto-step-head">シュート ＆ ひっさつ</div>
-              <p>ゴール か まるボタンで <strong>シュート！</strong><br />リングまんたんで <strong>ひっさつシュート!!</strong></p>
+              <p>ゴール か <strong>シュート</strong>ボタンで シュート！<br />リングまんたんで <strong>ひっさつシュート!!</strong></p>
             </div>
           </div>
           <div class="howto-step-card step-slide">
             <div class="howto-step-icon">💨</div>
             <div class="howto-step-body">
               <div class="howto-step-head">ボールを うばう</div>
-              <p>ライバルが もったら まるボタン か<br />きいろリングの みかたをタップで <strong>うばう！</strong></p>
+              <p>ライバルが もったら <strong>うばう</strong>ボタン か<br />きいろリングの みかたをタップで <strong>うばう！</strong></p>
             </div>
           </div>
           <div class="howto-step-card step-catch">

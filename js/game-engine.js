@@ -1052,7 +1052,7 @@
       this.dashHold.exhausted = false;
     }
 
-    /** 「シュート！」（または満タン時「ひっさつシュート！」）ボタン（フリーキック・PK時も対応） */
+    /** 「シュート！」（または満タン時「ひっさつ！」・ダイレクト・PK）ボタン */
     triggerShootButton() {
       if (this.paused) return;
       if (this.phase === 'pkAim' && this.pk.turn === 'home') {
@@ -1060,18 +1060,6 @@
         const aimX = side * (1.8 + Math.random() * 1.4);
         const aimY = 1.0 + Math.random() * 1.45;
         this._launchPKShot(aimX, aimY);
-        return;
-      }
-      if (this.phase === 'throwIn' && this.setPiece.team === 'home' && this.setPiece.kicker) {
-        this._executeHomeThrowInAuto();
-        return;
-      }
-      if (this.phase === 'cornerKick' && this.setPiece.team === 'home' && this.setPiece.kicker) {
-        this._executeHomeCornerKickAuto();
-        return;
-      }
-      if (this.phase === 'goalKick' && this.setPiece.team === 'home' && this.setPiece.kicker) {
-        this._executeHomeGoalKickAuto();
         return;
       }
       if (this.phase === 'freeKick' && this.freeKick.team === 'home' && this.freeKick.kicker) {
@@ -1087,6 +1075,94 @@
       }
       if (this.ballState.mode !== 'carried' || !this.ballState.carrier || this.ballState.carrier.team !== 'home') return;
       this._initiateShot(this.ballState.carrier);
+    }
+
+    /**
+     * 自チーム保持者より前方にいる味方のうち、一番パスが通りやすい相手を1人選出（GK除外）
+     * 前方に有効な味方が誰もいない場合は null を返す
+     */
+    _findBestForwardPassTarget(fromP) {
+      if (!fromP || fromP.team !== 'home') return null;
+      const mates = this.homePlayers;
+      const enemies = this.awayPlayers;
+      let best = null;
+      let bestScore = -Infinity;
+
+      for (let i = 0; i < mates.length; i++) {
+        const m = mates[i];
+        if (m.sentOff || m.isGK || m === fromP || m.stunTimer > 0) continue;
+        // 自チームは -Z 方向（上ゴール）へ攻めるため、z が 0.8m 以上前方の味方のみ対象
+        const fwd = fromP.z - m.z;
+        if (fwd < 0.8) continue;
+        const d = dist2D(fromP.x, fromP.z, m.x, m.z);
+        if (d < 2.5 || d > 48) continue;
+
+        // 実際のリードパス到達点までのパスコース安全度（敵との最短距離）を最優先評価
+        const leadX = clamp(m.x, -this.PITCH.halfW + 1.5, this.PITCH.halfW - 1.5);
+        const leadZ = clamp(m.z - 1.4, -this.PITCH.halfL + 2, this.PITCH.halfL - 2);
+        const laneClear = this._computePassLaneClearance(fromP.x, fromP.z, leadX, leadZ, enemies);
+        const laneSafety = clamp(laneClear / 8, 0, 1);
+
+        // 受け手周囲のフリー度（マークが薄い味方を優先）
+        let recClear = 10;
+        for (let j = 0; j < enemies.length; j++) {
+          const e = enemies[j];
+          if (e.sentOff || e.isGK || e.stunTimer > 0) continue;
+          const ed = dist2D(e.x, e.z, leadX, leadZ);
+          if (ed < recClear) recClear = ed;
+        }
+        const openBonus = clamp(recClear / 6, 0, 1) * 10;
+        // 敵がパスラインを塞いでいる相手は強く減点
+        const interceptPenalty = laneClear < 2.2 ? -18 : 0;
+        const fwdBonus = clamp(fwd / 24, 0, 1) * 8;
+        const distPenalty = Math.abs(d - 16) * 0.22;
+
+        const score = laneSafety * 32 + openBonus + fwdBonus + interceptPenalty - distPenalty;
+        if (score > bestScore) {
+          bestScore = score;
+          best = m;
+        }
+      }
+      return best;
+    }
+
+    /** 「まえにパス」ボタン（コーナー＝クロス／ゴールキック＝ける／スローイン＝なげる／守備＝うばう を統合） */
+    triggerPassButton() {
+      if (this.paused) return;
+      if (this.phase === 'cornerKick' && this.setPiece.team === 'home' && this.setPiece.kicker) {
+        this._executeHomeCornerKickAuto();
+        return;
+      }
+      if (this.phase === 'goalKick' && this.setPiece.team === 'home' && this.setPiece.kicker) {
+        this._executeHomeGoalKickAuto();
+        return;
+      }
+      if (this.phase === 'throwIn' && this.setPiece.team === 'home' && this.setPiece.kicker) {
+        this._executeHomeThrowInAuto();
+        return;
+      }
+      if (this.phase === 'freeKick' && this.freeKick.team === 'home' && this.freeKick.kicker) {
+        const target = this._findBestForwardPassTarget(this.freeKick.kicker);
+        if (!target) return;
+        this.phase = 'playing';
+        this.moveMarker.hide();
+        this._executePass(this.freeKick.kicker, target);
+        this._emitHUD(true);
+        return;
+      }
+      if (this.phase !== 'playing') return;
+      if (this.ballState.mode === 'carried' && this.ballState.carrier) {
+        if (this.ballState.carrier.team === 'away') {
+          this.triggerSlideButton();
+          return;
+        }
+        if (this.ballState.carrier.team === 'home') {
+          const target = this._findBestForwardPassTarget(this.ballState.carrier);
+          if (!target) return;
+          this._executePass(this.ballState.carrier, target);
+          this._emitHUD(true);
+        }
+      }
     }
 
     /** 敵ボール保持者タップ時：ボールに一番近い味方へスライディング突進指令 */
@@ -5683,6 +5759,10 @@
         this.cfg.computeNormalShotGoalChance(carrier.x, carrier.z, -this.PITCH.halfL).isHot
       );
       const carrierFarFromGoal = Boolean(uiMode === 'attack' && carrier && carrier.z > -16);
+      const passOrigin = uiMode === 'attack'
+        ? carrier
+        : (uiMode === 'freeKickHome' ? this.freeKick.kicker : null);
+      const hasForwardPassTarget = Boolean(passOrigin && this._findBestForwardPassTarget(passOrigin));
 
       const periodLabels = {
         firstHalf: 'ぜんはん',
@@ -5714,6 +5794,7 @@
         phase: this.phase,
         isHotChance,
         carrierFarFromGoal,
+        hasForwardPassTarget,
         isMatchPK: Boolean(this.pk.isMatchPK),
         countdownSec,
         countdownPopVisible: Boolean(countdownActive && this.phase === 'playing')
