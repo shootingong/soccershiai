@@ -990,6 +990,12 @@
       ch.rightArm.rotation.set(-1.15, -0.55, 0.55);
       ch.leftArm.scale.set(1, 1, 1);
       ch.rightArm.scale.set(1, 1, 1);
+      if (p >= 1 && !a.loop) {
+        a.type = 'keeperIdle';
+        a.t = 0;
+        a.loop = true;
+        ch.resetPose();
+      }
       Soccer3D.updateCharacterShadow(ch);
       return;
     }

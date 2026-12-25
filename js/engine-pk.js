@@ -40,7 +40,7 @@
       // 前のイベントバナーが残っていれば消し、PKパネルだけで視界をクリアに保つ
       if (this.cb.onBannerHide) this.cb.onBannerHide();
       if (this.cb.onPKUpdate) this.cb.onPKUpdate(true, this.pk, 'まもなく PKせん スタート！');
-      this._setupPKPositions('home');
+      this._setupPKPositions('home', true);
     },
 
     /** 試合中のペナルティエリア内ファウルからPK（1本勝負）をセットアップ */
@@ -130,8 +130,8 @@
       this._emitHUD(true);
     },
 
-    /** PK戦の各キッカー・GK配置をセットアップ */
-    _setupPKPositions(turn) {
+    /** PK戦の各キッカー・GK配置をセットアップ（keepIntro=true のときは pkIntro 待機を維持） */
+    _setupPKPositions(turn, keepIntro = false) {
       this.pk.isMatchPK = false;
       this.pk.goalZ = -this.PITCH.halfL;
       this.pk.turn = turn;
@@ -187,7 +187,12 @@
 
       this.ball.setPosition(0, this.ball.radius, spotZ);
       this.goalTapGuide.group.position.set(0, 0, goalZ);
-      this.goalTapGuide.group.visible = (turn === 'home');
+      this.goalTapGuide.group.visible = (!keepIntro && turn === 'home');
+
+      if (keepIntro) {
+        this._emitHUD(true);
+        return;
+      }
 
       if (turn === 'home') {
         this.phase = 'pkAim';
@@ -198,6 +203,7 @@
         this.phaseTimer = 1.1; // 敵は1.1秒後に蹴ってくる
         if (this.cb.onPKUpdate) this.cb.onPKUpdate(true, this.pk, 'ライバルのキック！ とんでくるボールを タップでキャッチ！');
       }
+      this._emitHUD(true);
     },
 
     /** 画面タップ座標からゴール面上のPK狙い点を逆算してシュート */
@@ -268,15 +274,17 @@
       this.phase = 'pkShot';
     },
 
-    /** 敵PK時のキャッチタップ判定 */
+    /** 敵PK時のキャッチタップ判定（GKライン通過後はワープ取消しない） */
     _tryPKCatchTap(clientX, clientY, fromButton) {
       if (this.pk.tapSaved) return;
+      const bs = this.ballState;
+      const p = bs.t / Math.max(0.05, bs.dur);
+      if (p >= bs.pGkPlane) return;
       if (!fromButton) {
         const hitBall = this._isTapNearWorld(clientX, clientY, this.ball.group.position.x, this.ball.group.position.y, this.ball.group.position.z, 105);
         if (!hitBall) return;
       }
       this.pk.tapSaved = true;
-      const bs = this.ballState;
       bs.caughtByTap = true;
       bs.willScore = false;
 
@@ -350,7 +358,7 @@
         this._setPlayerMood(this.pk.kicker, 'happy', 2.2);
         this._setPlayerMood(this.pk.keeper, 'shock', 2.2);
         this.sound.say(turn === 'home' ? 'pkGoalHome' : 'pkGoalAway', { priority: 3 });
-        this._spawnComicPop('GOAL!!', 0, 2.4, goalZ + inSign * 2, turn === 'home' ? 'special' : 'danger');
+        this._spawnComicPop('ゴーーール!!', 0, 2.4, goalZ + inSign * 2, turn === 'home' ? 'special' : 'danger');
       } else {
         applySaveVisual();
       }

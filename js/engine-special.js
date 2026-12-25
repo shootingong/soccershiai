@@ -25,6 +25,8 @@
     enterSpecialSimMode() {
       this.simMode = true;
       this.paused = false;
+      this.scores.home = 0;
+      this.scores.away = 0;
       this.replay.stop();
       this.ball.clearSpecialAura();
       this.specialVfx.clear();
@@ -47,6 +49,8 @@
     exitSpecialSimMode() {
       this.simMode = false;
       this.returnToTitle();
+      if (this.cb.onBannerHide) this.cb.onBannerHide();
+      if (this.cb.onCutinHide) this.cb.onCutinHide();
       if (this.cb.onSimState) this.cb.onSimState(false, false);
     },
 
@@ -93,6 +97,8 @@
       const outSign = targetGoalZ < 0 ? -1 : 1; // 北:-1, 南:+1
 
       this.paused = false;
+      this.scores.home = 0;
+      this.scores.away = 0;
       this.replay.stop();
       this.replay.clear();
       this.ball.clearSpecialAura();
@@ -234,7 +240,7 @@
           this.specialVfx.triggerMeteorApex(ax, ay, az, this.camera);
           this.particles.spawnBurst(ax, ay, az, 26);
           this.sound.sfx('meteor');
-          this._spawnComicPop('急降下!!', ax, ay, az, 'special');
+          this._spawnComicPop('きゅうこうか!!', ax, ay, az, 'special');
         }
         const u = (q - qSplit) / (1 - qSplit);
         const e = u * u * 0.55 + u * 0.45;
@@ -406,10 +412,10 @@
         this._spawnComicPop('ブルブルブル!!', bx, by + 1.0, bz, 'special');
       } else if (sc.popStep === 1 && sc.elapsed >= 1.95) {
         sc.popStep = 2;
-        this._spawnComicPop('耐えられるか…!?', gk.x, 2.5, gk.z, 'danger');
+        this._spawnComicPop('たえられるか…!?', gk.x, 2.5, gk.z, 'danger');
       } else if (sc.popStep === 2 && sc.elapsed >= 3.2) {
         sc.popStep = 3;
-        this._spawnComicPop('限界だーっ!!', gk.x, 2.5, gk.z, 'special');
+        this._spawnComicPop('げんかいだーっ!!', gk.x, 2.5, gk.z, 'special');
       }
 
       // 迫力のクローズアップ＋微振動カメラ
@@ -441,7 +447,7 @@
           this._setPlayerMood(gk, 'shock', 6.5);
           this.sound.sfx('special');
           this.sound.say('specialBreakthrough', { priority: 3 });
-          this._spawnComicPop('吹っ飛んだーー!!', gk.x, 2.3, gk.z, 'special');
+          this._spawnComicPop('ふっとんだーー!!', gk.x, 2.3, gk.z, 'special');
           this.particles.spawnBurst(bx, by, bz, 36);
           this._tmpVec.set(0, 0, outSign);
           this.specialVfx.enableTrail(this.ball.group.position, this._tmpVec);
@@ -467,9 +473,9 @@
           this.sound.sfx('cheer');
           this.stadium.triggerCrowdCheer(3.2);
           this.sound.say('specialMiracleSave', { priority: 3 });
-          this._spawnComicPop('止めたーーっ!!', gk.x, 2.4, gk.z, 'catch');
+          this._spawnComicPop('とめたーーっ!!', gk.x, 2.4, gk.z, 'catch');
           if (this.cb.onBanner) {
-            this.cb.onBanner('🧤 MIRACLE SAVE!!', 'ひっさつシュートを とめたーっ!!', 'saveTop', null);
+            this.cb.onBanner('🧤 ミラクル キャッチ!!', 'ひっさつシュートを とめたーっ!!', 'saveTop', null);
           }
 
           this.phase = 'specialClashSave';
@@ -503,6 +509,7 @@
       this.players.forEach((p, i) => {
         if (!p.sentOff) {
           SoccerGame.MatchAssets.updateMatchCharacter(p.char, dt, this.clockTime + i * 0.3);
+          p.yellowBadge.faceCamera(this.camera);
         }
       });
 
@@ -531,7 +538,7 @@
         goalObj.triggerShake(1.6);
         this.sound.sfx('netRip');
         this.particles.spawnBurst(hitX, hitY, backNetZ, 42);
-        this._spawnComicPop('ブチ破ったーー!!', hitX, hitY + 0.9, backNetZ, 'special');
+        this._spawnComicPop('ブチやぶったーー!!', hitX, hitY + 0.9, backNetZ, 'special');
       }
       sc.prevBallZ = bz;
 
@@ -546,7 +553,7 @@
 
       if (q >= 1) {
         sc.active = false;
-        this._onGoalScored(sc.team, sc.shooter, sc.baseX, sc.goalZ, true, { skipGoalVoice: true });
+        this._onGoalScored(sc.team, sc.shooter, sc.baseX, sc.goalZ, true, { skipGoalVoice: true, fromClash: true });
       }
     },
 

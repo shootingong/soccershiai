@@ -39,6 +39,7 @@
     const btnShootIcon = document.getElementById('btn-shoot-icon');
     const btnShootLabel = document.getElementById('btn-shoot-label');
     const btnCatch = document.getElementById('btn-catch');
+    const playGuidePill = document.getElementById('play-guide-pill');
 
     const btnFullscreen = document.getElementById('btn-fullscreen');
     const fsIconEnter = document.getElementById('fs-icon-enter');
@@ -75,6 +76,9 @@
     const pkInstruction = document.getElementById('pk-instruction');
 
     const titleScreen = document.getElementById('title-screen');
+    const btnTitleSound = document.getElementById('btn-title-sound');
+    const titleSndIconOn = document.getElementById('title-snd-icon-on');
+    const titleSndIconOff = document.getElementById('title-snd-icon-off');
     const btnTitleFullscreen = document.getElementById('btn-title-fullscreen');
     const titleFsIconEnter = document.getElementById('title-fs-icon-enter');
     const titleFsIconExit = document.getElementById('title-fs-icon-exit');
@@ -104,6 +108,7 @@
     const btnPauseBgm = document.getElementById('btn-pause-bgm');
     const btnPauseVoice = document.getElementById('btn-pause-voice');
     const btnResume = document.getElementById('btn-resume');
+    const btnPauseHowto = document.getElementById('btn-pause-howto');
     const btnRestart = document.getElementById('btn-restart');
     const btnToTitle = document.getElementById('btn-to-title');
 
@@ -150,20 +155,34 @@
       scheduleCommentaryHide(2400);
     });
 
+    function syncTitleSoundButton() {
+      const anyOn = SoccerGame.Sound.isBgmEnabled() || SoccerGame.Sound.isVoiceEnabled();
+      const label = anyOn ? 'おと オン（タップで けす）' : 'おと オフ（タップで だす）';
+      if (btnTitleSound) {
+        btnTitleSound.classList.toggle('sound-muted', !anyOn);
+        btnTitleSound.setAttribute('title', label);
+        btnTitleSound.setAttribute('aria-label', label);
+      }
+      if (titleSndIconOn) titleSndIconOn.classList.toggle('hidden', !anyOn);
+      if (titleSndIconOff) titleSndIconOff.classList.toggle('hidden', anyOn);
+    }
+
     function syncVoiceButtons() {
       const on = SoccerGame.Sound.isVoiceEnabled();
       if (btnPauseVoice) {
         btnPauseVoice.classList.toggle('active', on);
-        btnPauseVoice.textContent = on ? 'ON' : 'OFF';
+        btnPauseVoice.textContent = on ? 'オン' : 'オフ';
       }
+      syncTitleSoundButton();
     }
 
     function syncBgmButtons() {
       const on = SoccerGame.Sound.isBgmEnabled();
       if (btnPauseBgm) {
         btnPauseBgm.classList.toggle('active', on);
-        btnPauseBgm.textContent = on ? 'ON' : 'OFF';
+        btnPauseBgm.textContent = on ? 'オン' : 'オフ';
       }
+      syncTitleSoundButton();
     }
 
     function isFullscreenActive() {
@@ -222,13 +241,16 @@
       bannerBox.className = 'banner-box';
       if (kind === 'away') bannerBox.classList.add('away-goal');
       if (kind === 'info' || kind === 'clashTop') bannerBox.classList.add('info-banner');
+      if (kind === 'saveTop') bannerBox.classList.add('save-banner');
       if (kind === 'yellow') bannerBox.classList.add('yellow-card');
       if (kind === 'red') bannerBox.classList.add('red-card');
       bannerOverlay.classList.remove('hidden');
+      hud.classList.add('banner-showing');
       if (bannerTimeout) clearTimeout(bannerTimeout);
       if (durationSec) {
         bannerTimeout = setTimeout(() => {
           bannerOverlay.classList.add('hidden');
+          hud.classList.remove('banner-showing');
         }, durationSec * 1000);
       }
     }
@@ -236,6 +258,7 @@
     function hideBanner() {
       if (bannerTimeout) clearTimeout(bannerTimeout);
       bannerOverlay.classList.add('hidden');
+      hud.classList.remove('banner-showing');
     }
 
     function renderPKDots(container, arr) {
@@ -273,6 +296,14 @@
     let lastHomeTension = -1;
     let lastAwayTension = -1;
     let lastUiMode = '';
+    let lastHotChance = false;
+    let lastFarFromGoal = false;
+    let lastHudPhase = '';
+    let currentCircleAction = 'shoot'; // 'shoot' | 'defense' | 'pk'
+
+    function renderStatPair(el, homeVal, awayVal) {
+      el.innerHTML = `<span class="stat-home">${homeVal}</span><span class="stat-sep">-</span><span class="stat-away">${awayVal}</span>`;
+    }
 
     // エンジン初期化
     const engine = new SoccerGame.MatchEngine(canvas, {
@@ -286,9 +317,11 @@
         cutinTeamBadge.textContent = team === 'home' ? '★ ひっさつシュート はつどう!! ★' : '⚠ ライバルの ひっさつシュート!! ⚠';
         cutinTitle.textContent = title;
         cutinSub.textContent = sub;
+        hud.classList.add('cutin-showing');
       },
       onCutinHide() {
         cutinOverlay.classList.add('hidden');
+        hud.classList.remove('cutin-showing');
       },
       onReplayState(active, passNum, labelText) {
         if (engine.simMode) {
@@ -324,7 +357,7 @@
           if (halftimeBadge && info.badge) halftimeBadge.textContent = info.badge;
           halftimeScore.textContent = `キミ ${info.homeScore} - ${info.awayScore} ライバル`;
           if (info.ready) {
-            halftimeMsg.textContent = info.readyMsg || 'じゅんび OK！ ボタンを押してスタート！';
+            halftimeMsg.textContent = info.readyMsg || 'じゅんび OK！ したの ボタンを タップして スタート！';
             btnStartSecondHalf.textContent = info.readyBtn || '⚽ タップして こうはんスタート!!';
             halftimeProgressWrap.classList.add('hidden');
             halftimeReadyBox.classList.remove('hidden');
@@ -369,12 +402,35 @@
 
         const ht = Math.round(state.homeTension);
         const isPKAim = state.uiMode === 'pkAim';
-        const isPKPeriod = state.periodLabel === 'PKせん';
+        const isPKPhase = (state.phase === 'pkIntro' || state.phase === 'pkAim' || state.phase === 'pkShot' || state.phase === 'pkResultWait');
+        const isPKMode = (state.periodLabel === 'PKせん') || isPKPhase;
         const isAttack = state.uiMode === 'attack' || state.uiMode === 'freeKickHome';
-        const canShoot = isAttack || isPKAim;
-        if (ht !== lastHomeTension || state.uiMode !== lastUiMode || state.force) {
+        const isDefense = state.uiMode === 'defense';
+        const isCatch = state.uiMode === 'catch';
+        const isHotChance = Boolean(state.isHotChance);
+        const carrierFar = Boolean(state.carrierFarFromGoal);
+        const hideCircleBtn =
+          isCatch ||
+          state.uiMode === 'pkEnemyAim' ||
+          state.phase === 'pkIntro' ||
+          state.phase === 'pkResultWait' ||
+          state.uiMode === 'specialClash' ||
+          state.uiMode === 'specialClashSave';
+
+        const visualChanged =
+          ht !== lastHomeTension ||
+          state.uiMode !== lastUiMode ||
+          isHotChance !== lastHotChance ||
+          carrierFar !== lastFarFromGoal ||
+          state.phase !== lastHudPhase ||
+          state.force;
+
+        if (visualChanged) {
           lastHomeTension = ht;
-          const full = ht >= 100 && !isPKPeriod;
+          lastHotChance = isHotChance;
+          lastFarFromGoal = carrierFar;
+          lastHudPhase = state.phase;
+          const full = ht >= 100 && !isPKMode;
           if (homeTensionRing) {
             const offset = RING_CIRC * (1 - Math.max(0, Math.min(100, ht)) / 100);
             homeTensionRing.style.strokeDashoffset = offset.toFixed(2);
@@ -383,22 +439,79 @@
             homeTensionPct.textContent = full ? 'MAX!' : `${ht}%`;
           }
           if (shootGaugeWrap) {
-            shootGaugeWrap.classList.toggle('special-ready', full && !isPKAim);
-            shootGaugeWrap.classList.toggle('pk-mode', isPKPeriod);
+            shootGaugeWrap.classList.toggle('hidden', hideCircleBtn);
+            shootGaugeWrap.classList.toggle('special-ready', full && !isPKAim && !isDefense);
+            shootGaugeWrap.classList.toggle('pk-mode', isPKMode);
           }
-          btnShoot.classList.toggle('standby', !canShoot);
+
+          btnShoot.classList.toggle('defense-mode', isDefense);
+          btnShoot.classList.toggle('chance-hot', isAttack && isHotChance && !full);
+          btnShoot.classList.toggle('standby', !isAttack && !isPKAim && !isDefense);
+
           if (isPKAim) {
+            currentCircleAction = 'pk';
             btnShootIcon.textContent = '⚽';
             btnShootLabel.textContent = 'PK';
             btnShoot.setAttribute('aria-label', 'PKシュート');
+          } else if (isDefense) {
+            currentCircleAction = 'defense';
+            btnShootIcon.textContent = '💨';
+            btnShootLabel.textContent = 'うばう';
+            btnShoot.setAttribute('aria-label', 'スライディングでボールをうばう');
           } else if (full) {
+            currentCircleAction = 'shoot';
             btnShootIcon.textContent = '🔥';
             btnShootLabel.textContent = 'ひっさつ';
             btnShoot.setAttribute('aria-label', 'ひっさつシュート');
+          } else if (isAttack && isHotChance) {
+            currentCircleAction = 'shoot';
+            btnShootIcon.textContent = '✨';
+            btnShootLabel.textContent = 'チャンス!';
+            btnShoot.setAttribute('aria-label', 'チャンス！シュート');
           } else {
+            currentCircleAction = 'shoot';
             btnShootIcon.textContent = '⚽';
             btnShootLabel.textContent = 'シュート';
             btnShoot.setAttribute('aria-label', 'シュート');
+          }
+
+          // 左下の状況連動ガイド（5歳児でも迷わない1行ナビ・キャッチ中やPK戦パネル表示中は非表示）
+          if (playGuidePill) {
+            let guideText = '';
+            let guideCls = 'play-guide-pill';
+            if (!isCatch) {
+              if (state.isMatchPK && isPKAim) {
+                guideText = '🥅 キミの PK！ ゴールを タップして けろう！';
+                guideCls += ' guide-pk';
+              } else if (state.isMatchPK && state.uiMode === 'pkEnemyAim') {
+                guideText = '🧤 ライバルの PK！ とんでくる ボールを キャッチ！';
+                guideCls += ' guide-pk';
+              } else if (state.uiMode === 'freeKickHome') {
+                guideText = '⚽ フリーキック！ みかた か ゴールを タップ！';
+                guideCls += ' guide-chance';
+              } else if (state.uiMode === 'attack') {
+                if (full) {
+                  guideText = '🔥 ひっさつ まんたん！ まるボタンで はっしゃ！';
+                  guideCls += ' guide-chance';
+                } else if (isHotChance) {
+                  guideText = '✨ チャンス！ まるボタンで シュートしよう！';
+                  guideCls += ' guide-chance';
+                } else if (carrierFar) {
+                  guideText = '⬆ うえの ゴールへ！ みかたタップで パス';
+                } else {
+                  guideText = '⚽ みかたタップで パス！ ゴールへ シュート！';
+                }
+              } else if (isDefense) {
+                guideText = '💨 まるボタン か きいろのみかたタップで うばう！';
+                guideCls += ' guide-defense';
+              }
+            }
+            if (guideText) {
+              playGuidePill.textContent = guideText;
+              playGuidePill.className = guideCls;
+            } else {
+              playGuidePill.className = 'play-guide-pill hidden';
+            }
           }
         }
 
@@ -406,28 +519,28 @@
         if (at !== lastAwayTension || state.force) {
           lastAwayTension = at;
           awayTensionFill.style.width = `${at}%`;
-          awayTensionPct.textContent = `${at}%`;
+          awayTensionPct.textContent = at >= 100 ? 'MAX!' : `${at}%`;
           awayTensionWrap.classList.toggle('full', at >= 100);
         }
 
-        // 操作モード別のボタン表示制御（丸型シュート／ひっさつボタンは常時表示、キャッチボタンのみ敵シュート時に表示）
         if (state.uiMode !== lastUiMode || state.force) {
           lastUiMode = state.uiMode;
-          const isCatch = state.uiMode === 'catch';
           btnCatch.classList.toggle('hidden', !isCatch);
+          hud.classList.toggle('catch-active', isCatch);
         }
       },
       onMatchEnd(res) {
         replayHud.classList.add('hidden');
         pkPanel.classList.add('hidden');
+        if (playGuidePill) playGuidePill.classList.add('hidden');
         resultTrophy.textContent = res.winner === 'home' ? '🏆' : '🥈';
-        resultHeadline.textContent = res.winner === 'home' ? 'やったー！大しょうり！' : 'おしかった！ナイスファイト！';
+        resultHeadline.textContent = res.winner === 'home' ? 'やったー！だいしょうり！' : 'おしかった！ナイスファイト！';
         resultScore.textContent = `${res.homeScore} - ${res.awayScore}`;
         resultSubscore.textContent = res.byPK ? `（PKせん ${res.pkHome} - ${res.pkAway}）` : '';
-        statShots.textContent = `${res.stats.shots.home} - ${res.stats.shots.away}`;
-        statSpecials.textContent = `${res.stats.specials.home} - ${res.stats.specials.away}`;
-        statSteals.textContent = `${res.stats.steals.home} - ${res.stats.steals.away}`;
-        statSaves.textContent = `${res.stats.saves.home} - ${res.stats.saves.away}`;
+        renderStatPair(statShots, res.stats.shots.home, res.stats.shots.away);
+        renderStatPair(statSpecials, res.stats.specials.home, res.stats.specials.away);
+        renderStatPair(statSteals, res.stats.steals.home, res.stats.steals.away);
+        renderStatPair(statSaves, res.stats.saves.home, res.stats.saves.away);
         resultScreen.classList.remove('hidden');
       }
     });
@@ -449,11 +562,21 @@
     window.addEventListener('pointercancel', (e) => {
       engine.handleCanvasUp(e.pointerId);
     });
+    window.addEventListener('blur', () => {
+      engine.handleCanvasUp();
+    });
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) engine.handleCanvasUp();
+    });
 
     btnShoot.addEventListener('pointerdown', (e) => {
       e.preventDefault();
       SoccerGame.Sound.unlock();
-      engine.triggerShootButton();
+      if (currentCircleAction === 'defense') {
+        engine.triggerSlideButton();
+      } else {
+        engine.triggerShootButton();
+      }
     });
 
     btnCatch.addEventListener('pointerdown', (e) => {
@@ -486,21 +609,37 @@
     }
     if (btnPauseBgm) btnPauseBgm.addEventListener('click', toggleBgm);
 
+    if (btnTitleSound) {
+      btnTitleSound.addEventListener('click', () => {
+        SoccerGame.Sound.unlock();
+        const nextOn = !(SoccerGame.Sound.isBgmEnabled() || SoccerGame.Sound.isVoiceEnabled());
+        SoccerGame.Sound.setBgmEnabled(nextOn);
+        SoccerGame.Sound.setVoiceEnabled(nextOn);
+        syncBgmButtons();
+        syncVoiceButtons();
+      });
+    }
+
+    const onFullscreenChanged = () => {
+      syncFullscreenButtons();
+      engine.resize();
+      setTimeout(() => engine.resize(), 180);
+    };
     if (btnFullscreen) btnFullscreen.addEventListener('click', toggleFullscreen);
     if (btnTitleFullscreen) btnTitleFullscreen.addEventListener('click', toggleFullscreen);
-    document.addEventListener('fullscreenchange', () => {
-      syncFullscreenButtons();
-      engine.resize();
-    });
-    document.addEventListener('webkitfullscreenchange', () => {
-      syncFullscreenButtons();
-      engine.resize();
-    });
+    document.addEventListener('fullscreenchange', onFullscreenChanged);
+    document.addEventListener('webkitfullscreenchange', onFullscreenChanged);
+    document.addEventListener('msfullscreenchange', onFullscreenChanged);
 
-    // あそびかたモーダルの開閉
+    // あそびかたモーダルの開閉（タイトル画面およびポーズ画面の両方から起動可）
     if (btnOpenHowto && howtoScreen) {
       btnOpenHowto.addEventListener('click', () => {
         SoccerGame.Sound.unlock();
+        howtoScreen.classList.remove('hidden');
+      });
+    }
+    if (btnPauseHowto && howtoScreen) {
+      btnPauseHowto.addEventListener('click', () => {
         howtoScreen.classList.remove('hidden');
       });
     }
@@ -518,6 +657,9 @@
     if (btnSimExit) {
       btnSimExit.addEventListener('click', () => {
         SoccerGame.Sound.unlock();
+        hideBanner();
+        cutinOverlay.classList.add('hidden');
+        hud.classList.remove('cutin-showing');
         engine.exitSpecialSimMode();
         if (simOverlay) simOverlay.classList.add('hidden');
         titleScreen.classList.remove('hidden');
@@ -574,6 +716,8 @@
 
     function beginNewMatch() {
       SoccerGame.Sound.unlock();
+      hideBanner();
+      cutinOverlay.classList.add('hidden');
       titleScreen.classList.add('hidden');
       if (howtoScreen) howtoScreen.classList.add('hidden');
       if (simOverlay) simOverlay.classList.add('hidden');
@@ -583,7 +727,7 @@
       replayHud.classList.add('hidden');
       halftimeOverlay.classList.add('hidden');
       pkPanel.classList.add('hidden');
-      hud.classList.remove('hidden', 'pk-active', 'replay-active', 'halftime-active');
+      hud.classList.remove('hidden', 'pk-active', 'replay-active', 'halftime-active', 'banner-showing', 'cutin-showing', 'catch-active');
       hudBottom.classList.remove('hidden');
       minimapWrap.classList.remove('hidden');
       engine.startMatch();
@@ -619,13 +763,14 @@
       engine.setPaused(true);
       syncBgmButtons();
       syncVoiceButtons();
-      pauseStats.textContent = `スコア：キミ ${engine.scores.home} - ${engine.scores.away} ライバル`;
+      pauseStats.textContent = `${periodLabelEl.textContent} ${matchClockEl.textContent} ／ キミ ${engine.scores.home} - ${engine.scores.away} ライバル`;
       closeConfirmModal();
       pauseScreen.classList.remove('hidden');
     });
 
     btnResume.addEventListener('click', () => {
       closeConfirmModal();
+      if (howtoScreen) howtoScreen.classList.add('hidden');
       pauseScreen.classList.add('hidden');
       engine.setPaused(false);
     });
@@ -635,11 +780,14 @@
       if (howtoScreen) howtoScreen.classList.add('hidden');
       if (simOverlay) simOverlay.classList.add('hidden');
       if (simReplayBar) simReplayBar.classList.add('hidden');
+      if (playGuidePill) playGuidePill.classList.add('hidden');
       pauseScreen.classList.add('hidden');
       resultScreen.classList.add('hidden');
+      replayHud.classList.add('hidden');
+      pkPanel.classList.add('hidden');
       halftimeOverlay.classList.add('hidden');
       hud.classList.add('hidden');
-      hud.classList.remove('pk-active', 'replay-active', 'halftime-active');
+      hud.classList.remove('pk-active', 'replay-active', 'halftime-active', 'banner-showing', 'cutin-showing', 'catch-active');
       hideBanner();
       cutinOverlay.classList.add('hidden');
       engine.returnToTitle();
@@ -665,53 +813,75 @@
        ミニマップ描画（11vs11 のフォーメーションとボール位置をリアルタイム表示）
        ===================================================================== */
     let minimapCounter = 0;
+    const MINIMAP_PHASES = new Set(['playing', 'kickoffWait', 'freeKick', 'foulPause', 'cutin', 'specialClash', 'specialClashBreak', 'specialClashSave', 'pkAim', 'pkShot']);
     function drawMinimap() {
-      if (engine.phase !== 'playing' && engine.phase !== 'kickoffWait' && engine.phase !== 'freeKick') return;
+      if (!MINIMAP_PHASES.has(engine.phase)) return;
       const ctx = minimapCtx;
       const W = minimapCanvas.width;
       const H = minimapCanvas.height;
       const P = SoccerGame.Config.PITCH;
+      const pad = 8;
 
-      ctx.fillStyle = '#16a34a';
+      ctx.fillStyle = '#15803d';
       ctx.fillRect(0, 0, W, H);
 
-      // 白線
-      ctx.strokeStyle = 'rgba(255,255,255,0.7)';
-      ctx.lineWidth = 1.2;
-      ctx.strokeRect(4, 4, W - 8, H - 8);
+      // 白線（2倍解像度キャンバスにくっきり描画）
+      ctx.strokeStyle = 'rgba(255,255,255,0.78)';
+      ctx.lineWidth = 2.2;
+      ctx.strokeRect(pad, pad, W - pad * 2, H - pad * 2);
       ctx.beginPath();
-      ctx.moveTo(4, H / 2);
-      ctx.lineTo(W - 4, H / 2);
+      ctx.moveTo(pad, H / 2);
+      ctx.lineTo(W - pad, H / 2);
       ctx.stroke();
       ctx.beginPath();
-      ctx.arc(W / 2, H / 2, 11, 0, Math.PI * 2);
+      ctx.arc(W / 2, H / 2, 20, 0, Math.PI * 2);
       ctx.stroke();
 
       // ペナルティエリア
-      const pw = (P.penaltyW / P.width) * (W - 8);
-      const ph = (P.penaltyD / P.length) * (H - 8);
-      ctx.strokeRect((W - pw) / 2, 4, pw, ph);
-      ctx.strokeRect((W - pw) / 2, H - 4 - ph, pw, ph);
+      const pw = (P.penaltyW / P.width) * (W - pad * 2);
+      const ph = (P.penaltyD / P.length) * (H - pad * 2);
+      ctx.strokeRect((W - pw) / 2, pad, pw, ph);
+      ctx.strokeRect((W - pw) / 2, H - pad - ph, pw, ph);
 
-      const toX = (wx) => 4 + ((wx + P.halfW) / P.width) * (W - 8);
-      const toY = (wz) => 4 + ((wz + P.halfL) / P.length) * (H - 8);
+      // 攻める方向（上＝相手ゴール）を黄色ラインで強調
+      const gw = (P.goalWidth / P.width) * (W - pad * 2) * 1.4;
+      ctx.fillStyle = '#fde047';
+      ctx.fillRect((W - gw) / 2, pad - 3, gw, 6);
 
-      // 未退場の選手のみミニマップへ描画
+      const toX = (wx) => pad + ((wx + P.halfW) / P.width) * (W - pad * 2);
+      const toY = (wz) => pad + ((wz + P.halfL) / P.length) * (H - pad * 2);
+
+      // 未退場の選手をくっきり描画（敵GKは芝に埋もれない明るいマゼンタ＋白縁）
       for (const p of engine.players) {
         if (p.sentOff) continue;
-        ctx.fillStyle = p.team === 'home' ? (p.isGK ? '#f97316' : '#38bdf8') : (p.isGK ? '#84cc16' : '#ef4444');
+        const px = toX(p.x);
+        const py = toY(p.z);
+        const isCar = (p === engine.ballState.carrier);
+        if (isCar) {
+          ctx.strokeStyle = '#fde047';
+          ctx.lineWidth = 2.6;
+          ctx.beginPath();
+          ctx.arc(px, py, 9.2, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+        ctx.fillStyle = p.team === 'home' ? (p.isGK ? '#f97316' : '#38bdf8') : (p.isGK ? '#e879f9' : '#ef4444');
         ctx.beginPath();
-        ctx.arc(toX(p.x), toY(p.z), p === engine.ballState.carrier ? 3.8 : 2.7, 0, Math.PI * 2);
+        ctx.arc(px, py, isCar ? 6.8 : 5.2, 0, Math.PI * 2);
         ctx.fill();
+        if (p.isGK) {
+          ctx.strokeStyle = '#ffffff';
+          ctx.lineWidth = 1.6;
+          ctx.stroke();
+        }
       }
 
       // ボール
       const bp = engine.ball.group.position;
       ctx.fillStyle = '#fde047';
       ctx.strokeStyle = '#0f172a';
-      ctx.lineWidth = 1.2;
+      ctx.lineWidth = 2.2;
       ctx.beginPath();
-      ctx.arc(toX(bp.x), toY(bp.z), 3.6, 0, Math.PI * 2);
+      ctx.arc(toX(bp.x), toY(bp.z), 6.2, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
     }
@@ -727,7 +897,7 @@
     let lastTime = performance.now();
     function loop(now) {
       requestAnimationFrame(loop);
-      const dt = Math.min(0.05, (now - lastTime) / 1000 || 0.016);
+      const dt = Math.max(0, Math.min(0.05, (now - lastTime) / 1000 || 0.016));
       lastTime = now;
 
       engine.update(dt);

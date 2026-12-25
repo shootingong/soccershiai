@@ -64,25 +64,25 @@
           badge: '☕ ハーフタイム きゅうけい',
           waitPrefix: 'こうはんまで',
           readyBtn: '⚽ タップして こうはんスタート!!',
-          readyMsg: 'じゅんび OK！ ボタンを押して こうはんスタート！'
+          readyMsg: 'じゅんび OK！ したの ボタンを タップして こうはんスタート！'
         },
         extra1: {
-          badge: '🔥 どうてん！えんちょうせん まえ きゅうけい',
+          badge: '🔥 おなじ てん！えんちょうせん まえ きゅうけい',
           waitPrefix: 'えんちょう ぜんはんまで',
           readyBtn: '⚽ タップして えんちょうぜんはん スタート!!',
-          readyMsg: 'えんちょうせん（1.5ふん×2）！ ボタンを押してスタート！'
+          readyMsg: 'えんちょうせん！ したの ボタンを タップして スタート！'
         },
         extra2: {
           badge: '⚡ えんちょう ハーフタイム',
           waitPrefix: 'えんちょう こうはんまで',
           readyBtn: '⚽ タップして えんちょうこうはん スタート!!',
-          readyMsg: 'ラスト1.5ふん！ ボタンを押してスタート！'
+          readyMsg: 'ラストしょうぶ！ したの ボタンを タップして スタート！'
         },
         pk: {
-          badge: '🥅 どうてん！うんめいの PKせん まえ きゅうけい',
+          badge: '🥅 おなじ てん！うんめいの PKせん まえ きゅうけい',
           waitPrefix: 'PKせんまで',
           readyBtn: '⚽ タップして PKせん スタート!!',
-          readyMsg: 'うんめいのPKせん！ ボタンを押してスタート！'
+          readyMsg: 'うんめいの PKせん！ したの ボタンを タップして スタート！'
         }
       };
       const meta = map[this.pendingBreakNext] || map.secondHalf;
@@ -271,6 +271,7 @@
         if (p.sentOff) return;
         const tArg = syncMotion ? this.halftimeElapsed : (this.clockTime + i * 0.35);
         SoccerGame.MatchAssets.updateMatchCharacter(p.char, dt, tArg);
+        p.yellowBadge.faceCamera(this.camera);
       });
       this.ball.update(dt, this.clockTime, this.particles);
 

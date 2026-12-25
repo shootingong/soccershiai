@@ -186,47 +186,47 @@
    * 全31スロットすべて感情豊かな音声ファイルを Web Audio API で低遅延再生（未配置時のみ Web Speech API）
    */
   const ANNOUNCER_MAP = {
-    kickoff:         { id: 'vo_kickoff',        text: 'キックオフ！試合スタートです！' },
-    secondHalf:      { id: 'vo_second_half',    text: '後半キックオフ！さあ勝負だー！' },
-    extraTime:       { id: 'vo_extratime',      text: '同点！延長戦に突入です！' },
-    pkStart:         { id: 'vo_pk',             text: 'PK戦で決着だー！' },
+    kickoff:         { id: 'vo_kickoff',        text: 'キックオフ！しあい スタートです！' },
+    secondHalf:      { id: 'vo_second_half',    text: 'こうはん キックオフ！さあ しょうぶだー！' },
+    extraTime:       { id: 'vo_extratime',      text: 'おなじ てん！えんちょうせんに とつにゅうです！' },
+    pkStart:         { id: 'vo_pk',             text: 'PKせんで けっちゃくだー！' },
     pass:            { id: 'vo_pass',           text: 'ナイスパス！つながったー！' },
-    lobPass:         { id: 'vo_lob_pass',       text: 'フワッと浮き球パス！スペースへ出したー！' },
-    freeKick:        { id: 'vo_free_kick',      text: 'さあ、フリーキックだ！パスかシュートを狙おう！' },
-    interceptHome:   { id: 'vo_steal_player',   text: 'ナイスディフェンス！ボールを奪ったー！' },
-    interceptAway:   { id: 'vo_steal_enemy',    text: 'あーっと！ボールを奪われたー！' },
-    slideStealHome:  { id: 'vo_steal_player',   text: 'ナイススライディング！ボールを奪ったー！' },
-    slideStealAway:  { id: 'vo_steal_enemy',    text: 'あーっと！ライバルのスライディング！奪われたー！' },
-    slideMiss:       { id: 'vo_dodge',          text: 'かわしたー！ナイスドリブル！' },
-    foul:            { id: 'vo_foul',           text: 'ピーッ！後ろからのスライディング！ファウルだー！' },
-    foulPK:          { id: 'vo_foul_pk',        text: 'ピーッ！ペナルティエリア内のファウル！PKだーっ！' },
-    yellowCard:      { id: 'vo_yellow_card',    text: 'あーっと！イエローカードが出たー！気をつけて！' },
-    redCard:         { id: 'vo_red_card',       text: 'なんとレッドカード！一発退場だーっ！' },
-    secondYellow:    { id: 'vo_second_yellow',  text: 'イエローカード2枚目！退場になってしまったーっ！' },
-    shootNormal:     { id: 'vo_shot_player',    text: 'シュートを打ったー！' },
-    shootLong:       { id: 'vo_shot_player',    text: 'ロングシュートを打ったー！' },
-    shootEnemy:      { id: 'vo_shot_enemy',     text: 'ライバルのシュートだ！キーパー守れー！' },
-    specialHome:          { id: 'vo_special_player',       text: 'きたーっ！ひっさつミラクルシュートだー！' },
-    specialAway:          { id: 'vo_special_enemy',        text: 'うわーっ！ライバルのひっさつシュート！' },
-    specialClash:         { id: 'vo_special_clash',        text: 'うおおっ！キーパーが受け止めたー！しかしボールがまだ唸っている！耐えられるかーっ！？' },
-    specialBreakthrough:  { id: 'vo_special_breakthrough', text: '耐えきれなーい！キーパーごと吹っ飛ばして、ゴーーール！！' },
-    specialMiracleSave:   { id: 'vo_special_miracle_save', text: '止めたーっ！なんとひっさつシュートを完全にキャッチしたーっ！ミラクルセーブだーっ！' },
+    lobPass:         { id: 'vo_lob_pass',       text: 'フワッと うきだまパス！いいところへ だしたー！' },
+    freeKick:        { id: 'vo_free_kick',      text: 'さあ、フリーキックだ！パスか シュートを ねらおう！' },
+    interceptHome:   { id: 'vo_steal_player',   text: 'ナイス ディフェンス！ボールを うばったー！' },
+    interceptAway:   { id: 'vo_steal_enemy',    text: 'あーっと！ボールを うばわれたー！' },
+    slideStealHome:  { id: 'vo_steal_player',   text: 'ナイス スライディング！ボールを うばったー！' },
+    slideStealAway:  { id: 'vo_steal_enemy',    text: 'あーっと！ライバルの スライディング！うばわれたー！' },
+    slideMiss:       { id: 'vo_dodge',          text: 'かわしたー！ナイス ドリブル！' },
+    foul:            { id: 'vo_foul',           text: 'ピーッ！うしろからの スライディング！ファウルだー！' },
+    foulPK:          { id: 'vo_foul_pk',        text: 'ピーッ！ゴールまえの ファウル！PKだーっ！' },
+    yellowCard:      { id: 'vo_yellow_card',    text: 'あーっと！イエローカードが でたー！きをつけて！' },
+    redCard:         { id: 'vo_red_card',       text: 'なんと レッドカード！いっぱつ たいじょうだーっ！' },
+    secondYellow:    { id: 'vo_second_yellow',  text: 'イエローカード 2まいめ！たいじょうに なってしまったーっ！' },
+    shootNormal:     { id: 'vo_shot_player',    text: 'シュートを うったー！' },
+    shootLong:       { id: 'vo_shot_player',    text: 'ロングシュートを うったー！' },
+    shootEnemy:      { id: 'vo_shot_enemy',     text: 'ライバルの シュートだ！キーパー まもれー！' },
+    specialHome:          { id: 'vo_special_player',       text: 'きたーっ！ひっさつ ミラクルシュートだー！' },
+    specialAway:          { id: 'vo_special_enemy',        text: 'うわーっ！ライバルの ひっさつシュート！' },
+    specialClash:         { id: 'vo_special_clash',        text: 'うおおっ！キーパーが とめたー！でも ボールが まだ ブルブル！たえられるかーっ！？' },
+    specialBreakthrough:  { id: 'vo_special_breakthrough', text: 'たえきれなーい！キーパーごと ふっとばして、ゴーーール！！' },
+    specialMiracleSave:   { id: 'vo_special_miracle_save', text: 'とめたーっ！なんと ひっさつシュートを キャッチしたーっ！ミラクルセーブだーっ！' },
     gkCatchHome:     { id: 'vo_save_player',    text: 'スーパーキャッチ！ナイスキーパー！' },
-    gkCatchAway:     { id: 'vo_save_enemy',     text: 'おしいっ！相手キーパーに止められたー！' },
-    gkThrow:         { id: 'vo_gk_throw',       text: 'キーパー、すかさず味方へスロー！' },
-    postHit:         { id: 'vo_post_hit',       text: 'カーン！なんとポストにはじかれたー！' },
-    sideNet:         { id: 'vo_side_net',       text: 'おっと、外側のネットに当たった！わくの外だ！' },
-    goalHome:        { id: 'vo_goal_player',    text: 'ゴーーール！決まったー！素晴らしいシュートです！' },
-    goalAway:        { id: 'vo_goal_enemy',     text: 'あーっと！ゴールを決められた！まだまだこれからだ！' },
-    tensionFullHome: { id: 'vo_tension_max',    text: 'テンションマックス！ひっさつシュートが打てるぞー！' },
-    halftime:        { id: 'vo_halftime',       text: '前半終了！ハーフタイムです！' },
-    replay:          { id: 'vo_replay',         text: 'もういちどスローリプレイで見てみよう！' },
-    pkGoalHome:      { id: 'vo_goal_player',    text: 'ゴーーール！ナイスPKゴール！' },
-    pkMissHome:      { id: 'vo_save_enemy',     text: 'おしいっ！相手キーパーに止められたー！' },
+    gkCatchAway:     { id: 'vo_save_enemy',     text: 'おしいっ！あいての キーパーに とめられたー！' },
+    gkThrow:         { id: 'vo_gk_throw',       text: 'キーパー、すぐに みかたへ スロー！' },
+    postHit:         { id: 'vo_post_hit',       text: 'カーン！なんと ポストに はじかれたー！' },
+    sideNet:         { id: 'vo_side_net',       text: 'おっと、そとの ネットに あたった！わくの そとだ！' },
+    goalHome:        { id: 'vo_goal_player',    text: 'ゴーーール！きまったー！すごい シュートです！' },
+    goalAway:        { id: 'vo_goal_enemy',     text: 'あーっと！ゴールを きめられた！まだまだ これからだ！' },
+    tensionFullHome: { id: 'vo_tension_max',    text: 'テンション マックス！ひっさつシュートが うてるぞー！' },
+    halftime:        { id: 'vo_halftime',       text: 'ぜんはん しゅうりょう！ハーフタイムです！' },
+    replay:          { id: 'vo_replay',         text: 'もういちど スローリプレイで みてみよう！' },
+    pkGoalHome:      { id: 'vo_goal_player',    text: 'ゴーーール！ナイス PKゴール！' },
+    pkMissHome:      { id: 'vo_save_enemy',     text: 'おしいっ！あいての キーパーに とめられたー！' },
     pkSaveHome:      { id: 'vo_save_player',    text: 'スーパーキャッチ！ナイスキーパー！' },
-    pkGoalAway:      { id: 'vo_goal_enemy',     text: 'あーっと！決められた！落ち着いていこう！' },
-    win:             { id: 'vo_win',            text: '試合終了！キミのチームの大勝利だー！' },
-    lose:            { id: 'vo_lose',           text: '試合終了！惜しくも負けた！次はリベンジだ！' }
+    pkGoalAway:      { id: 'vo_goal_enemy',     text: 'あーっと！きめられた！おちついて いこう！' },
+    win:             { id: 'vo_win',            text: 'しあい しゅうりょう！キミの チームの だいしょうりだー！' },
+    lose:            { id: 'vo_lose',           text: 'しあい しゅうりょう！おしくも まけた！つぎは リベンジだ！' }
   };
 
   /** ブラウザ音声合成で誤読しやすい略語・表記のみ自然な読みへ軽く補正（自然な日本語文の抑揚を維持） */
@@ -703,6 +703,14 @@
         primer.lang = 'ja-JP';
         primer.volume = 0;
         synth.speak(primer);
+        // ブラウザ環境によって無音プライマーが pending のまま詰まるのを防止
+        setTimeout(() => {
+          try {
+            if (!this.isSpeechPlaying && !this.currentUtterance && (synth.pending || synth.speaking)) {
+              synth.cancel();
+            }
+          } catch (e) {}
+        }, 350);
       } catch (e) {
         // 非対応環境では無視
       }
@@ -984,6 +992,10 @@
         if (this.currentAudio.error || (pastGrace && this.currentAudio.ended)) {
           this.currentAudio = null;
           this.isAudioPlaying = false;
+          this._syncBgmScheduler();
+          if (this.queuedSpeech) {
+            setTimeout(() => this._flushQueuedSpeech(), 0);
+          }
         }
       }
       if (this.isAudioPlaying || this.isSpeechPlaying) return true;
@@ -1097,21 +1109,22 @@
 
       const prevSpeakTime = this.lastSpeakTime;
       const prevPriority = this.lastPriority;
-      this.lastSpeakTime = now;
-      this.lastPriority = priority;
 
-      // 画面上の吹き出し実況テロップを表示
-      if (this.onCommentaryCallback) {
-        this.onCommentaryCallback(displayText);
-      }
-
-      // 再生中の割り込み制御（大事な実況は前の発話を即キャンセルして再生、重要度1は再生中を邪魔しない）
+      // 再生中の割り込み制御（キャンセルされる発話が字幕・lastPriority を先書きしないよう先に判定）
       if (priority >= 3) {
         this.stopVoice();
       } else if (this._isSpeakingNow()) {
         if (priority <= 1) return;
         if (prevPriority >= 3 && now - prevSpeakTime < 1400) return;
         this.stopVoice();
+      }
+
+      this.lastSpeakTime = now;
+      this.lastPriority = priority;
+
+      // 画面上の吹き出し実況テロップを表示
+      if (this.onCommentaryCallback) {
+        this.onCommentaryCallback(displayText);
       }
 
       if (announcerUrl) {
@@ -1150,6 +1163,7 @@
             if (token !== this.voicePlayToken || !this.ctx || !this.voiceGain || !this.voiceEnabled || this.tabMuted) {
               if (token === this.voicePlayToken) {
                 this.isAudioPlaying = false;
+                if (!this.voiceEnabled || this.tabMuted) this.queuedSpeech = null;
                 this._syncBgmScheduler();
               }
               return;
@@ -1262,8 +1276,14 @@
 
     /** ブラウザ標準 Web Speech API による感情・テンション調整済み日本語実況 */
     _speakWebSpeech(speakText, styleName, opts = {}) {
-      if (!this.voiceEnabled || this.tabMuted) return;
-      if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+      if (!this.voiceEnabled || this.tabMuted) {
+        this.queuedSpeech = null;
+        return;
+      }
+      if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
+        this.queuedSpeech = null;
+        return;
+      }
 
       try {
         const synth = window.speechSynthesis;

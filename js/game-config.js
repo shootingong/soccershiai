@@ -94,16 +94,16 @@
    */
   const FORMATION_433 = [
     { role: 'GK',  num: '1',  variant: 0, x:   0, z: 41.2, name: 'キーパー' },
-    { role: 'LB',  num: '2',  variant: 1, x: -19, z: 26.5, name: 'ひだりDF' },
-    { role: 'LCB', num: '4',  variant: 2, x:  -7, z: 28.5, name: 'センターDF' },
-    { role: 'RCB', num: '5',  variant: 3, x:   7, z: 28.5, name: 'センターDF' },
-    { role: 'RB',  num: '3',  variant: 0, x:  19, z: 26.5, name: 'みぎDF' },
-    { role: 'LCM', num: '6',  variant: 3, x: -14, z: 13.5, name: 'ひだりMF' },
-    { role: 'CM',  num: '8',  variant: 2, x:   0, z: 16.0, name: 'センターMF' },
-    { role: 'RCM', num: '7',  variant: 1, x:  14, z: 13.5, name: 'みぎMF' },
-    { role: 'LW',  num: '11', variant: 1, x: -18, z:  2.8, name: 'ひだりFW' },
-    { role: 'ST',  num: '10', variant: 0, x:   0, z:  1.6, name: 'エースFW' },
-    { role: 'RW',  num: '9',  variant: 2, x:  18, z:  2.8, name: 'みぎFW' }
+    { role: 'LB',  num: '2',  variant: 1, x: -19, z: 26.5, name: 'ひだりまもり' },
+    { role: 'LCB', num: '4',  variant: 2, x:  -7, z: 28.5, name: 'まもり' },
+    { role: 'RCB', num: '5',  variant: 3, x:   7, z: 28.5, name: 'まもり' },
+    { role: 'RB',  num: '3',  variant: 0, x:  19, z: 26.5, name: 'みぎまもり' },
+    { role: 'LCM', num: '6',  variant: 3, x: -14, z: 13.5, name: 'ひだりまんなか' },
+    { role: 'CM',  num: '8',  variant: 2, x:   0, z: 16.0, name: 'まんなか' },
+    { role: 'RCM', num: '7',  variant: 1, x:  14, z: 13.5, name: 'みぎまんなか' },
+    { role: 'LW',  num: '11', variant: 1, x: -18, z:  2.8, name: 'ひだりせめ' },
+    { role: 'ST',  num: '10', variant: 0, x:   0, z:  1.6, name: 'エース' },
+    { role: 'RW',  num: '9',  variant: 2, x:  18, z:  2.8, name: 'みぎせめ' }
   ];
 
   /**

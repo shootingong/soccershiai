@@ -72,10 +72,14 @@
       <!-- 上部スコアボード＆コントロール -->
       <header class="hud-top">
         <div class="scoreboard">
-          <div class="team-pill team-home">
-            <span class="team-dot"></span>
-            <span class="team-name">キミ</span>
-            <span id="score-home" class="team-score">0</span>
+          <div class="team-home-col">
+            <div class="team-pill team-home">
+              <span class="team-label-group">
+                <span class="team-dot"></span>
+                <span class="team-name">キミ</span>
+              </span>
+              <span id="score-home" class="team-score">0</span>
+            </div>
           </div>
           <div class="clock-box">
             <div id="period-label" class="period-label">ぜんはん</div>
@@ -84,8 +88,10 @@
           <div class="team-away-col">
             <div class="team-pill team-away">
               <span id="score-away" class="team-score">0</span>
-              <span class="team-name">ライバル</span>
-              <span class="team-dot"></span>
+              <span class="team-label-group">
+                <span class="team-name">ライバル</span>
+                <span class="team-dot"></span>
+              </span>
             </div>
             <!-- 敵チームのテンションゲージ（「ライバル」の得点表示の真下に配置） -->
             <div class="away-tension-wrap" title="ライバルのテンション">
@@ -124,9 +130,9 @@
         <span id="commentary-text" class="commentary-text">さあ、キックオフ！</span>
       </div>
 
-      <!-- 2D ミニマップ（11vs11 の陣形・現在地が一目で分かる） -->
+      <!-- 2D ミニマップ（11vs11 の陣形・現在地が一目で分かる高精細2倍キャンバス） -->
       <div id="minimap-wrap" class="minimap-wrap" aria-hidden="true">
-        <canvas id="minimap-canvas" width="96" height="148"></canvas>
+        <canvas id="minimap-canvas" width="180" height="276"></canvas>
       </div>
 
       <!-- PK戦スコアパネル（PK戦時のみ表示） -->
@@ -148,12 +154,17 @@
       <!-- リプレイ表示＆スキップボタン（リプレイ／ゴールパフォーマンス時） -->
       <div id="replay-hud" class="replay-hud hidden">
         <div id="replay-badge" class="replay-badge">📺 リプレイ 1 / 2</div>
-        <button id="btn-skip-replay" class="skip-replay-btn" type="button">⏭️ スキップ</button>
+        <button id="btn-skip-replay" class="skip-replay-btn" type="button">⏭️ とばす</button>
       </div>
 
-      <!-- 下部アクションエリア（丸型シュート／ひっさつ切替ボタン＋円周テンションゲージを常時表示） -->
+      <!-- 下部アクションエリア（左下に操作ガイドまたはキャッチボタン、右下に状況連動の丸型ボタン＋円周テンションゲージ） -->
       <footer id="hud-bottom" class="hud-bottom">
-        <!-- 敵シュート飛来時のみ表示：GKキャッチボタン（丸型シュートボタンと重ならない左下側へ配置） -->
+        <!-- 状況連動の1行かんたん操作ガイド（中央キャラを隠さない左下配置） -->
+        <div id="play-guide-pill" class="play-guide-pill hidden" aria-live="polite">
+          ⬆ うえの ゴールへ！ みかたタップで パス
+        </div>
+
+        <!-- 敵シュート飛来時のみ表示：GKキャッチボタン -->
         <button id="btn-catch" class="big-btn btn-catch hidden" type="button">
           <span class="big-btn-icon">🧤</span>
           <span class="big-btn-label">タップでキャッチ!!</span>
@@ -192,15 +203,27 @@
 
     <!-- タイトル画面（3Dスタジアムが映えるすっきりレイアウト） -->
     <section id="title-screen" class="title-screen-clean">
-      <!-- 右上はじっこ：全画面表示アイコンボタン -->
-      <button id="btn-title-fullscreen" class="icon-btn icon-only-btn title-corner-fs" type="button" aria-label="全画面表示の切り替え" title="ぜんがめん">
-        <svg id="title-fs-icon-enter" class="ctrl-svg" viewBox="0 0 24 24" aria-hidden="true">
-          <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
-        </svg>
-        <svg id="title-fs-icon-exit" class="ctrl-svg hidden" viewBox="0 0 24 24" aria-hidden="true">
-          <path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
-        </svg>
-      </button>
+      <!-- 右上はじっこ：おと切替＆全画面表示アイコンボタン -->
+      <div class="title-top-controls">
+        <button id="btn-title-sound" class="icon-btn icon-only-btn title-corner-btn" type="button" aria-label="おとのオンオフ" title="おと">
+          <svg id="title-snd-icon-on" class="ctrl-svg" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M4 9.5h4l5-4.5v14l-5-4.5H4z" fill="currentColor"/>
+            <path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>
+          </svg>
+          <svg id="title-snd-icon-off" class="ctrl-svg hidden" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M4 9.5h4l5-4.5v14l-5-4.5H4z" fill="currentColor"/>
+            <path d="M16.5 9l5 6M21.5 9l-5 6" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/>
+          </svg>
+        </button>
+        <button id="btn-title-fullscreen" class="icon-btn icon-only-btn title-corner-btn" type="button" aria-label="全画面表示の切り替え" title="ぜんがめん">
+          <svg id="title-fs-icon-enter" class="ctrl-svg" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          <svg id="title-fs-icon-exit" class="ctrl-svg hidden" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </button>
+      </div>
 
       <!-- 中央上部：デカデカとかっこいいタイトルロゴ -->
       <div class="title-hero-logo-wrap">
@@ -217,9 +240,9 @@
         </button>
       </div>
 
-      <!-- 左下はじっこ：小さい「ひっさつ」シミュレーターボタン -->
+      <!-- 左下はじっこ：小さい「ひっさつ」練習・鑑賞ボタン -->
       <button id="btn-open-sim" class="title-corner-sim" type="button">
-        🔥 ひっさつ
+        🔥 わざをみる
       </button>
 
       <!-- 右下はじっこ：小さい「あそびかた」ボタン -->
@@ -228,7 +251,7 @@
       </button>
     </section>
 
-    <!-- ひっさつシュート シミュレーターUI（タイトル画面のすみっこから起動） -->
+    <!-- ひっさつシュート れんしゅう（シミュレーター）UI -->
     <section id="sim-overlay" class="sim-overlay hidden">
       <!-- 上部バー：タイトルへ戻る＆演出中の中断ボタン -->
       <div class="sim-top-bar">
@@ -239,17 +262,17 @@
       <!-- 演出中のリプレイ表示＆スキップ（シミュレーター専用） -->
       <div id="sim-replay-bar" class="sim-replay-bar hidden">
         <div id="sim-replay-badge" class="sim-replay-badge">📺 リプレイ 1 / 2</div>
-        <button id="btn-sim-skip" class="skip-replay-btn sim-skip-btn" type="button">⏭️ スキップ</button>
+        <button id="btn-sim-skip" class="skip-replay-btn sim-skip-btn" type="button">⏭️ とばす</button>
       </div>
 
       <!-- 下部コントロールパネル（技をタップすると即座に発動し、演出中は自動で隠れて3Dを全面表示） -->
       <div id="sim-panel" class="sim-panel">
         <div class="sim-header">
-          <span class="sim-title">🔥 ひっさつ シミュレーター</span>
+          <span class="sim-title">🔥 ひっさつ れんしゅう</span>
           <span class="sim-sub">わざをタップで すぐはつどう！</span>
         </div>
 
-        <!-- 距離＆キーパー対決オプション -->
+        <!-- 距離＆キーパー勝負オプション -->
         <div class="sim-options-row">
           <div class="sim-opt-group">
             <span class="sim-opt-label">きょり</span>
@@ -260,9 +283,9 @@
             </div>
           </div>
           <div class="sim-opt-group">
-            <span class="sim-opt-label">GKたいけつ</span>
+            <span class="sim-opt-label">キーパーしょうぶ</span>
             <div class="sim-seg" id="sim-clash-seg">
-              <button type="button" class="sim-seg-btn active" data-clash="none">なし</button>
+              <button type="button" class="sim-seg-btn active" data-clash="none">そのまま</button>
               <button type="button" class="sim-seg-btn" data-clash="break">ふっとばし</button>
               <button type="button" class="sim-seg-btn" data-clash="save">キャッチ</button>
             </div>
@@ -288,8 +311,8 @@
       </div>
     </section>
 
-    <!-- あそびかたモーダル（1ページで子供でもすぐわかる操作ガイド） -->
-    <section id="howto-screen" class="modal-screen hidden">
+    <!-- あそびかたモーダル（1ページで子供でもすぐわかる操作ガイド・ポーズ上にも重ねて表示可） -->
+    <section id="howto-screen" class="modal-screen howto-modal hidden">
       <div class="modal-card howto-card">
         <h2 class="modal-title howto-title">📘 あそびかた</h2>
         <div class="howto-list-grid">
@@ -297,42 +320,42 @@
             <div class="howto-step-icon">👟</div>
             <div class="howto-step-body">
               <div class="howto-step-head">パス ＆ うきだま</div>
-              <p>みかたをタップで <strong>パス！</strong><br />しばを <strong>2かいタップ</strong>で うきだまパス！</p>
+              <p>みずいろリングの みかたをタップで <strong>パス！</strong><br />しばを <strong>2かいタップ</strong>で うきだまパス！</p>
             </div>
           </div>
           <div class="howto-step-card step-dash">
             <div class="howto-step-icon">🏃</div>
             <div class="howto-step-body">
               <div class="howto-step-head">いどう ＆ ダッシュ</div>
-              <p>しばをタップで そこへいどう！<br /><strong>ながおし</strong>すると 1.5ばいダッシュ！</p>
+              <p>しばをタップで そこへいどう！<br /><strong>ながおし</strong>すると もっと はやく はしる！</p>
             </div>
           </div>
           <div class="howto-step-card step-shoot">
             <div class="howto-step-icon">⚽</div>
             <div class="howto-step-body">
               <div class="howto-step-head">シュート ＆ ひっさつ</div>
-              <p>ゴール か ボタンで <strong>シュート！</strong><br />ゲージMAXで <strong>ひっさつシュート!!</strong></p>
+              <p>ゴール か まるボタンで <strong>シュート！</strong><br />リングまんたんで <strong>ひっさつシュート!!</strong></p>
             </div>
           </div>
           <div class="howto-step-card step-slide">
             <div class="howto-step-icon">💨</div>
             <div class="howto-step-body">
               <div class="howto-step-head">ボールを うばう</div>
-              <p>てきが もったら みかたをタップ！<br />スライディング！（うしろはファウルちゅうい）</p>
+              <p>ライバルが もったら まるボタン か<br />きいろリングの みかたをタップで <strong>うばう！</strong></p>
             </div>
           </div>
           <div class="howto-step-card step-catch">
             <div class="howto-step-icon">🧤</div>
             <div class="howto-step-body">
               <div class="howto-step-head">キーパー キャッチ</div>
-              <p>てきが うったら ボール か<br />ボタンをタップで <strong>スーパーキャッチ!!</strong></p>
+              <p>ライバルが うったら ボール か<br />みどりボタンをタップで <strong>スーパーキャッチ!!</strong></p>
             </div>
           </div>
           <div class="howto-step-card step-rule">
             <div class="howto-step-icon">🏆</div>
             <div class="howto-step-body">
               <div class="howto-step-head">しあいルール</div>
-              <p>ぜんはん3ふん・こうはん3ふん！<br />どうてんなら <strong>えんちょう → PKせん！</strong></p>
+              <p>ぜんはん3ふん・こうはん3ふん！<br />おなじ てんなら <strong>えんちょう → PKせん！</strong></p>
             </div>
           </div>
         </div>
@@ -342,23 +365,24 @@
       </div>
     </section>
 
-    <!-- 一時停止モーダル（BGM・実況オンオフもここに集約・ひらがな表記） -->
+    <!-- 一時停止モーダル（おんがく・じっきょう切替とあそびかた導線を集約） -->
     <section id="pause-screen" class="modal-screen hidden">
       <div class="modal-card">
         <h2 class="modal-title">⏸ いちじていし</h2>
-        <div class="pause-stats" id="pause-stats">スコア：0 - 0</div>
+        <div class="pause-stats" id="pause-stats">ぜんはん 03:00 ／ キミ 0 - 0 ライバル</div>
         <div class="pause-sound-box">
           <div class="pause-setting-row">
-            <span>🎵 BGM</span>
-            <button id="btn-pause-bgm" class="pill-toggle active" type="button">ON</button>
+            <span>🎵 おんがく</span>
+            <button id="btn-pause-bgm" class="pill-toggle active" type="button">オン</button>
           </div>
           <div class="pause-setting-row">
             <span>🔊 じっきょう</span>
-            <button id="btn-pause-voice" class="pill-toggle active" type="button">ON</button>
+            <button id="btn-pause-voice" class="pill-toggle active" type="button">オン</button>
           </div>
         </div>
         <div class="modal-actions">
           <button id="btn-resume" class="primary-cta" type="button">▶ しあいをつづける</button>
+          <button id="btn-pause-howto" class="secondary-cta" type="button">📘 あそびかたを みる</button>
           <button id="btn-restart" class="secondary-cta" type="button">🔄 さいしょからやりなおす</button>
           <button id="btn-to-title" class="ghost-cta" type="button">🏠 タイトルへもどる</button>
         </div>
@@ -377,29 +401,33 @@
       </div>
     </section>
 
-    <!-- 試合終了リザルト画面 -->
+    <!-- 試合終了リザルト画面（キミ青 vs ライバル赤の左右色分け＆ひらがな表記） -->
     <section id="result-screen" class="modal-screen hidden">
       <div class="modal-card result-card">
         <div id="result-trophy" class="result-trophy">🏆</div>
-        <h2 id="result-headline" class="result-headline">やったー！大しょうり！</h2>
-        <div id="result-score" class="result-score">3 - 1</div>
+        <h2 id="result-headline" class="result-headline">やったー！だいしょうり！</h2>
+        <div class="result-score-row">
+          <span class="result-team-pill home">キミ</span>
+          <div id="result-score" class="result-score">3 - 1</div>
+          <span class="result-team-pill away">ライバル</span>
+        </div>
         <div id="result-subscore" class="result-subscore"></div>
 
         <div class="stats-grid">
           <div class="stat-box">
-            <div class="stat-label">シュート数</div>
+            <div class="stat-label">⚽ シュート</div>
             <div id="stat-shots" class="stat-val">0 - 0</div>
           </div>
           <div class="stat-box">
-            <div class="stat-label">ひっさつシュート</div>
+            <div class="stat-label">🔥 ひっさつシュート</div>
             <div id="stat-specials" class="stat-val">0 - 0</div>
           </div>
           <div class="stat-box">
-            <div class="stat-label">ボール奪取</div>
+            <div class="stat-label">💨 ボールうばった</div>
             <div id="stat-steals" class="stat-val">0 - 0</div>
           </div>
           <div class="stat-box">
-            <div class="stat-label">GKキャッチ</div>
+            <div class="stat-label">🧤 キーパーとめた</div>
             <div id="stat-saves" class="stat-val">0 - 0</div>
           </div>
         </div>
