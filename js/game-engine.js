@@ -1431,7 +1431,7 @@
 
       this._spawnComicPop('フリーキック!!', spotX, 2.2, spotZ, team === 'home' ? 'special' : 'danger');
       if (team === 'home') {
-        this.sound.say('freeKick', { priority: 2 });
+        this.sound.say('freeKick', { priority: 2, queueAfterCurrent: true });
       }
       this._emitHUD(true);
     }
@@ -1482,7 +1482,7 @@
       this.dustPool.spawn(player.x, 0, player.z, 5);
       this.sound.sfx('trapMiss');
       this._spawnComicPop('トラップミス!!', bx, 1.9, bz, player.team === 'home' ? 'danger' : 'steal');
-      this.sound.say('trapMiss', { priority: 2 });
+      this.sound.say('trapMiss', { priority: 2, queueAfterCurrent: true });
     }
 
     /** ゴールライン割れ／タッチライン割れ／外ネット当たりの一時停止フェーズ（実況終了を待って各セットプレーへ遷移） */
@@ -1510,8 +1510,8 @@
       };
       this.phase = 'outPause';
       this.phaseTimer = reason === 'sideNet' ? 1.25 : 1.05;
-      this.phaseMaxWait = 6.5;
-      this.voiceDoneDelay = 0.18;
+      this.phaseMaxWait = 10.5;
+      this.voiceDoneDelay = 0.22;
 
       this.sound.sfx('whistle');
       if (this.cb.onBanner) {
@@ -1672,7 +1672,7 @@
       this.moveMarker.show(spotX, spotZ);
       this.tapPulse.trigger(spotX, spotZ, team === 'home' ? '#fde047' : '#ef4444');
       this._spawnComicPop('コーナーキック!!', spotX, 2.2, spotZ, team === 'home' ? 'special' : 'danger');
-      this.sound.say(team === 'home' ? 'cornerKickHome' : 'cornerKickAway', { priority: 2 });
+      this.sound.say(team === 'home' ? 'cornerKickHome' : 'cornerKickAway', { priority: 2, queueAfterCurrent: true });
       this._emitHUD(true);
     }
 
@@ -1781,7 +1781,7 @@
       this.moveMarker.show(spotX, spotZ);
       this.tapPulse.trigger(spotX, spotZ, team === 'home' ? '#38bdf8' : '#ef4444');
       this._spawnComicPop('ゴールキック!!', spotX, 2.2, spotZ, team === 'home' ? 'steal' : 'normal');
-      this.sound.say(team === 'home' ? 'goalKickHome' : 'goalKickAway', { priority: 2 });
+      this.sound.say(team === 'home' ? 'goalKickHome' : 'goalKickAway', { priority: 2, queueAfterCurrent: true });
       this._emitHUD(true);
     }
 
@@ -1971,7 +1971,7 @@
       this.moveMarker.show(tSide * (this.PITCH.halfW - 0.6), spotZ);
       this.tapPulse.trigger(tSide * (this.PITCH.halfW - 0.6), spotZ, team === 'home' ? '#fde047' : '#ef4444');
       this._spawnComicPop('スローイン!!', thrower.x + inward * 1.4, 2.4, thrower.z, team === 'home' ? 'special' : 'danger');
-      this.sound.say(team === 'home' ? 'throwInHome' : 'throwInAway', { priority: 2 });
+      this.sound.say(team === 'home' ? 'throwInHome' : 'throwInAway', { priority: 2, queueAfterCurrent: true });
       this._emitHUD(true);
     }
 
@@ -2656,7 +2656,7 @@
         return;
       }
       if (this.setPieceSimMode) {
-        this.stopSetPieceSimPlayback();
+        this._finishSetPieceSimPlay();
         return;
       }
       // ロスタイム（残り0秒）のゴール後はキックオフ待ちを挟まずそのままピリオド終了へ遷移

@@ -59,10 +59,16 @@
       if (this.cb.onSetPieceSimState) this.cb.onSetPieceSimState(false, false);
     },
 
-    /** 練習中のセットプレーを中断して選択パネルへ戻る */
+    /** 練習中のセットプレーを手動中断して選択パネルへ戻る */
     stopSetPieceSimPlayback() {
       if (!this.setPieceSimMode) return;
       this.sound.stopVoice();
+      this._finishSetPieceSimPlay();
+    },
+
+    /** 1回の練習完了後（ゴール・PKセーブ後）に音声を止めず選択パネルへ戻る */
+    _finishSetPieceSimPlay() {
+      if (!this.setPieceSimMode) return;
       this.replay.stop();
       this.ball.clearSpecialAura();
       this.specialVfx.clear();

@@ -485,6 +485,7 @@
       this.isSpeechPlaying = false;
       this.voiceStartAt = 0;
       this.htmlAudioStartAt = 0;
+      this.lastSpeechCancelAt = 0;
       this.speechFallbackTimer = null;
       this.lastSpeakTime = 0;
       this.lastPriority = 0;
@@ -970,6 +971,8 @@
     stopVoice() {
       this.voicePlayToken++;
       this.queuedSpeech = null;
+      this.lastSpeakTime = 0;
+      this.lastPriority = 0;
       if (this.activeVoiceSource) {
         try {
           this.activeVoiceSource.onended = null;
@@ -994,6 +997,7 @@
         this.currentAudio = null;
       }
       this.isAudioPlaying = false;
+      const hadSpeech = this.isSpeechPlaying || Boolean(this.currentUtterance);
       this.isSpeechPlaying = false;
       this.currentUtterance = null;
       if (this.speechFallbackTimer) {
@@ -1003,7 +1007,11 @@
 
       try {
         if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
-          window.speechSynthesis.cancel();
+          const synth = window.speechSynthesis;
+          if (hadSpeech || synth.speaking || synth.pending) {
+            synth.cancel();
+            this.lastSpeechCancelAt = performance.now();
+          }
         }
       } catch (e) {
         // 無視
@@ -1094,11 +1102,12 @@
     say(key, opts = {}) {
       const priority = opts.priority !== undefined ? opts.priority : 2;
       const queueAfterCurrent = Boolean(opts.queueAfterCurrent);
+      const forceInterrupt = Boolean(opts.interrupt);
       const now = performance.now();
 
-      // 連続発声の間隔制御（ゴール・ひっさつ等の重要度3および予約キュー指定は即時受理）
+      // 連続発声の間隔制御（重要度3・予約キュー指定・強制割り込みは即時受理）
       const cooldown = priority >= 3 ? 300 : (priority === 2 ? 1100 : 2800);
-      if (!queueAfterCurrent && now - this.lastSpeakTime < cooldown && priority <= this.lastPriority && priority < 3) {
+      if (!queueAfterCurrent && !forceInterrupt && now - this.lastSpeakTime < cooldown && priority <= this.lastPriority && priority < 3) {
         return;
       }
 
@@ -1119,31 +1128,29 @@
         return;
       }
 
-      // 前の音声（シュート実況など）が鳴っている最中にゴール・キャッチ等が来た場合：
-      // 前の声を途中で切ったり重ねたりせず、言い終わった瞬間に間髪入れず連結再生する！
+      // 再生中の音声がある場合は途中でブツ切りキャンセルせず、重要実況は終了直後へ予約連結・それ以外は自然にスキップする
       const audioActuallyPlaying = this._isSpeakingNow() && !(this.activeVoiceSource && this.ctx && this.ctx.state !== 'running');
-      if (queueAfterCurrent && audioActuallyPlaying) {
-        this.queuedSpeech = {
-          key,
-          displayText,
-          speechText,
-          announcerUrl,
-          styleName,
-          opts,
-          priority
-        };
+      if (audioActuallyPlaying && !forceInterrupt) {
+        if (queueAfterCurrent || priority >= 3) {
+          // 既に優先度の高い音声が予約済みなら上書きしない
+          if (!this.queuedSpeech || priority >= this.queuedSpeech.priority) {
+            this.queuedSpeech = {
+              key,
+              displayText,
+              speechText,
+              announcerUrl,
+              styleName,
+              opts,
+              priority
+            };
+          }
+          return;
+        }
+        // 再生中の実況を途中で切らないよう、通常の割り込み（優先度1〜2）は破棄する
         return;
       }
 
-      const prevSpeakTime = this.lastSpeakTime;
-      const prevPriority = this.lastPriority;
-
-      // 再生中の割り込み制御（キャンセルされる発話が字幕・lastPriority を先書きしないよう先に判定）
-      if (priority >= 3) {
-        this.stopVoice();
-      } else if (this._isSpeakingNow()) {
-        if (priority <= 1) return;
-        if (prevPriority >= 3 && now - prevSpeakTime < 1400) return;
+      if (forceInterrupt) {
         this.stopVoice();
       }
 
@@ -1357,7 +1364,18 @@
         utter.onend = finish;
         utter.onerror = finish;
 
-        synth.speak(utter);
+        // Chromium / Fire HD 8 Silk で cancel() 直後の同期 speak() が破棄される現象を防ぐため微小遅延を挟む
+        const token = this.voicePlayToken;
+        const sinceCancel = performance.now() - (this.lastSpeechCancelAt || 0);
+        if (sinceCancel < 90) {
+          setTimeout(() => {
+            if (token === this.voicePlayToken && this.currentUtterance === utter && this.voiceEnabled && !this.tabMuted) {
+              try { synth.speak(utter); } catch (e) { finish(); }
+            }
+          }, 75);
+        } else {
+          synth.speak(utter);
+        }
       } catch (e) {
         this.currentUtterance = null;
         this.isSpeechPlaying = false;

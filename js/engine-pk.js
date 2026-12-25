@@ -33,10 +33,12 @@
         tapSaved: false
       };
       this.phase = 'pkIntro';
-      this.phaseTimer = 2.2;
+      this.phaseTimer = 2.0;
+      this.phaseMaxWait = 7.5;
+      this.voiceDoneDelay = 0.2;
       this.sound.setBgm('pk');
       this.sound.sfx('whistle');
-      this.sound.say('pkStart', { priority: 3 });
+      this.sound.say('pkStart', { priority: 3, queueAfterCurrent: true });
       // 前のイベントバナーが残っていれば消し、PKパネルだけで視界をクリアに保つ
       if (this.cb.onBannerHide) this.cb.onBannerHide();
       if (this.cb.onPKUpdate) this.cb.onPKUpdate(true, this.pk, 'まもなく PKせん スタート！');
@@ -333,7 +335,7 @@
         this.ball.setPosition(saveX, Math.max(this.ball.radius, saveY), saveZ);
         this.particles.spawnBurst(saveX, saveY, saveZ, 28);
         this.sound.sfx('catch');
-        this.sound.say(turn === 'home' ? 'pkMissHome' : 'pkSaveHome', { priority: 3 });
+        this.sound.say(turn === 'home' ? 'pkMissHome' : 'pkSaveHome', { priority: 3, queueAfterCurrent: true });
         this._spawnComicPop('セーブ!!', saveX, saveY + 0.9, saveZ, 'catch');
       };
 
@@ -349,7 +351,9 @@
         this.stats.saves[this.pk.keeper.team]++;
         applySaveVisual();
         this.phase = 'pkResultWait';
-        this.phaseTimer = 1.0;
+        this.phaseTimer = 1.1;
+        this.phaseMaxWait = 7.5;
+        this.voiceDoneDelay = 0.22;
         return;
       }
 
@@ -363,7 +367,7 @@
         this.pk.kicker.char.playAction('celebrate', { loop: true });
         this._setPlayerMood(this.pk.kicker, 'happy', 2.2);
         this._setPlayerMood(this.pk.keeper, 'shock', 2.2);
-        this.sound.say(turn === 'home' ? 'pkGoalHome' : 'pkGoalAway', { priority: 3 });
+        this.sound.say(turn === 'home' ? 'pkGoalHome' : 'pkGoalAway', { priority: 3, queueAfterCurrent: true });
         this._spawnComicPop('ゴーーール!!', 0, 2.4, goalZ + inSign * 2, turn === 'home' ? 'special' : 'danger');
       } else {
         applySaveVisual();
@@ -374,6 +378,8 @@
       }
       this.phase = 'pkResultWait';
       this.phaseTimer = 1.45;
+      this.phaseMaxWait = 7.5;
+      this.voiceDoneDelay = 0.22;
     },
 
     /** PK戦の勝敗決着判定（5本勝負＋サドンデス） */
@@ -425,8 +431,7 @@
       this.camera.lookAt(this._camCurLook);
 
       if (this.phase === 'pkIntro') {
-        this.phaseTimer -= dt;
-        if (this.phaseTimer <= 0) {
+        if (this._tickVoiceWaitPhase(dt)) {
           if (this.cb.onBannerHide) this.cb.onBannerHide();
           this._setupPKPositions('home');
         }
@@ -529,13 +534,13 @@
             this.ball.setPosition(gx, gy, k.z + inSign * 0.48);
           }
         }
-        this.phaseTimer -= dt;
-        if (this.phaseTimer <= 0) {
+        // 実況音声が最後まで鳴り終えてから次へ進む（途中キャンセル防止）
+        if (this._tickVoiceWaitPhase(dt)) {
           // 試合中PKがセーブされた場合：セットプレー練習中なら選択画面へ戻り、通常試合ならGK保持から続行
           if (this.pk.isMatchPK) {
             if (this.setPieceSimMode) {
               this.pk.isMatchPK = false;
-              this.stopSetPieceSimPlayback();
+              this._finishSetPieceSimPlay();
               return;
             }
             const gk = this.pk.keeper;
