@@ -197,7 +197,10 @@
         looseVy: 0,
         looseVz: 0,
         loosePickupDelay: 0,
-        looseReason: ''
+        looseReason: '',
+        directShotEligible: false,
+        directShotQueued: false,
+        directShotPrefKind: null
       };
 
       // ひっさつシュート待機情報（カットイン後に発射）
@@ -588,6 +591,9 @@
       this.catchRing.group.visible = false;
       this.netRip.reset();
       this._clearMoveTarget();
+      this.ballState.directShotEligible = false;
+      this.ballState.directShotQueued = false;
+      this.ballState.directShotPrefKind = null;
 
       const teamList = team === 'home' ? this.homePlayers : this.awayPlayers;
       const kickerCandidate =
@@ -827,6 +833,29 @@
         }
       }
 
+      // 1.5. ゴール前への味方浮き球クロス飛翔中：ゴール・ボール・落下点・受け手タップでダイレクトシュート予約！
+      if (
+        this.ballState.mode === 'lobPass' &&
+        this.ballState.lastTeam === 'home' &&
+        this.ballState.directShotEligible
+      ) {
+        const bs = this.ballState;
+        const hitGoal =
+          Soccer3D.pickObject(this.camera, clientX, clientY, [this.stadium.northGoal], this.canvas) >= 0 ||
+          this._isTapNearGoal(clientX, clientY, -this.PITCH.halfL);
+        const hitBall = this._isTapNearWorld(
+          clientX, clientY,
+          this.ball.group.position.x, this.ball.group.position.y, this.ball.group.position.z,
+          105
+        );
+        const hitSpot = this._isTapNearWorld(clientX, clientY, bs.endPos.x, 0.8, bs.endPos.z, 105);
+        const hitReceiver = bs.toPlayer && this._isTapNearWorld(clientX, clientY, bs.toPlayer.x, 1.2, bs.toPlayer.z, 95);
+        if (hitGoal || hitBall || hitSpot || hitReceiver) {
+          this._queueHomeDirectShot();
+          return;
+        }
+      }
+
       // 2. 自チーム攻撃中（ボール保持時）：
       //    相手ゴールタップ → シュート / 味方タップ → パス / 地面ダブルタップ → 弧を描く浮き球パス / 地面シングルタップ → 移動（長押しで1.5倍ダッシュ！）
       if (this.ballState.mode === 'carried' && this.ballState.carrier && this.ballState.carrier.team === 'home') {
@@ -956,6 +985,10 @@
         return;
       }
       if (this.phase !== 'playing') return;
+      if (this.ballState.mode === 'lobPass' && this.ballState.lastTeam === 'home' && this.ballState.directShotEligible) {
+        this._queueHomeDirectShot();
+        return;
+      }
       if (this.ballState.mode !== 'carried' || !this.ballState.carrier || this.ballState.carrier.team !== 'home') return;
       this._initiateShot(this.ballState.carrier);
     }
@@ -1194,6 +1227,9 @@
       bs.dur = dur;
       bs.speedMult = speedMult;
       bs.arcH = clamp(dist * 0.06, 0.2, 1.8);
+      bs.directShotEligible = false;
+      bs.directShotQueued = false;
+      bs.directShotPrefKind = null;
 
       this.sound.sfx('pass');
       if (fromP.team === 'home') {
@@ -1247,8 +1283,22 @@
       // 敵の頭上を越える大きくきれいな弧（ロブ弾道）
       bs.arcH = clamp(2.8 + dist * 0.16, 3.2, 8.2);
 
+      // 相手ペナルティエリア付近へ飛ぶ浮き球クロスなら、ダイレクトヘディング／ボレー対象にする
+      const oppGoalZ = fromP.team === 'home' ? -this.PITCH.halfL : this.PITCH.halfL;
+      const distToOppGoal = Math.abs(targetZ - oppGoalZ);
+      const inBoxZone = !allowOutX &&
+        distToOppGoal <= (this.PITCH.penaltyD + 3.5) &&
+        Math.abs(targetX) <= (this.PITCH.penaltyW / 2 + 2.5);
+      bs.directShotEligible = Boolean(inBoxZone && receiver);
+      bs.directShotQueued = false;
+      bs.directShotPrefKind = bs.directShotEligible ? (Math.random() < 0.55 ? 'header' : 'volley') : null;
+      if (bs.directShotEligible && fromP.team === 'away') {
+        // 敵チームのゴール前クロスは設定確率（45%）でダイレクト空中シュートを狙う
+        bs.directShotQueued = Math.random() < (this.cfg.DEFENSE.enemyDirectShotChance || 0.45);
+      }
+
       this.moveMarker.show(targetX, targetZ);
-      this.tapPulse.trigger(targetX, targetZ, '#38bdf8');
+      this.tapPulse.trigger(targetX, targetZ, bs.directShotEligible && fromP.team === 'home' ? '#fde047' : '#38bdf8');
       this.sound.sfx('lobPass');
       if (fromP.team === 'home') {
         const isCornerArea = Math.abs(fromP.x) > this.PITCH.halfW - 3.2 && Math.abs(fromP.z) > this.PITCH.halfL - 3.2;
@@ -1257,7 +1307,65 @@
         if (!fromP.isGK && !isCornerArea) {
           this.sound.say('lobPass', { priority: 1 });
         }
+        if (bs.directShotEligible) {
+          this._emitHUD(true);
+        }
       }
+    }
+
+    /** ゴール前の浮き球クロス飛翔中：ダイレクトヘディング／ボレー（満タン時は空中ひっさつ）を予約 */
+    _queueHomeDirectShot() {
+      const bs = this.ballState;
+      if (bs.mode !== 'lobPass' || bs.lastTeam !== 'home' || !bs.directShotEligible || bs.directShotQueued) return;
+      bs.directShotQueued = true;
+      this.sound.sfx('directReady');
+      const tgt = bs.toPlayer || { x: bs.endPos.x, z: bs.endPos.z };
+      this.tapPulse.trigger(bs.endPos.x, bs.endPos.z, '#4ade80');
+      const isFull = this.tension.home >= this.cfg.TENSION.max;
+      this._spawnComicPop(isFull ? 'くうちゅう ひっさつ!!' : 'ねらった!!', tgt.x, 2.35, tgt.z, isFull ? 'special' : 'steal');
+      this._emitHUD(true);
+    }
+
+    /** 浮き球クロスを空中で直接叩き込むジャンピングヘディング／ボレー（テンション満タン時は空中ひっさつ！） */
+    _executeDirectAerialShot(striker, bx, by, bz, forcedKind = null) {
+      const bs = this.ballState;
+      bs.directShotEligible = false;
+      bs.directShotQueued = false;
+      bs.directShotPrefKind = null;
+      this.moveMarker.hide();
+
+      // ボール落下点へ向けて踏み込みジャンプ（最大1.6mの自然な飛び込み）
+      const dx = bx - striker.x;
+      const dz = bz - striker.z;
+      const d = Math.hypot(dx, dz);
+      if (d > 0.35) {
+        const step = Math.min(d, 1.6);
+        striker.x = clamp(striker.x + (dx / d) * step, -this.PITCH.halfW + 1.8, this.PITCH.halfW - 1.8);
+        striker.z = clamp(striker.z + (dz / d) * step, -this.PITCH.halfL + 2.2, this.PITCH.halfL - 2.2);
+        striker.char.root.position.set(striker.x, 0, striker.z);
+      }
+
+      const aerialKind = forcedKind || (by >= 1.65 ? 'header' : 'volley');
+      const contactY = aerialKind === 'header'
+        ? clamp(by, 1.80, 2.35)
+        : clamp(by, 1.05, 1.55);
+
+      const targetGoalZ = striker.team === 'home' ? -this.PITCH.halfL : this.PITCH.halfL;
+      striker.rotY = Math.atan2(0 - striker.x, targetGoalZ - striker.z);
+      striker.char.root.rotation.y = striker.rotY;
+
+      // 空中ミートの衝撃パーティクル＆衝撃波リング
+      this.particles.spawnBurst(striker.x, contactY, striker.z, 24);
+      this._tmpVec.set(0 - striker.x, 0, targetGoalZ - striker.z);
+      if (this._tmpVec.lengthSq() < 0.001) this._tmpVec.set(0, 0, targetGoalZ < 0 ? -1 : 1);
+      this._tmpVec.normalize();
+      this.shockwaves.spawn(
+        new THREE.Vector3(striker.x, contactY, striker.z),
+        this._tmpVec,
+        striker.team === 'home' ? '#fde047' : '#f87171'
+      );
+
+      this._initiateShot(striker, { aerialKind, startY: contactY });
     }
 
     /** ファウル地点からフリーキック配置をセットアップ（壁配置＆キッカー構え） */
@@ -1481,6 +1589,9 @@
       bs.looseVz = dirZ * spillSpeed;
       bs.loosePickupDelay = 0.22;
       bs.looseReason = 'trapMiss';
+      bs.directShotEligible = false;
+      bs.directShotQueued = false;
+      bs.directShotPrefKind = null;
 
       this.ball.setPosition(bx, Math.max(this.ball.radius, 0.45), bz);
       this.particles.spawnBurst(bx, 0.85, bz, 12);
@@ -1505,6 +1616,9 @@
       bs.looseVx = 0;
       bs.looseVy = 0;
       bs.looseVz = 0;
+      bs.directShotEligible = false;
+      bs.directShotQueued = false;
+      bs.directShotPrefKind = null;
 
       this.pendingOut = {
         type,
@@ -2002,6 +2116,9 @@
       bs.endPos.set(targetX, this.ball.radius, targetZ);
       bs.t = 0;
       bs.speedMult = 1.0;
+      bs.directShotEligible = false;
+      bs.directShotQueued = false;
+      bs.directShotPrefKind = null;
 
       if (targetPlayer) {
         bs.mode = 'pass';
@@ -2097,19 +2214,21 @@
       this._spawnComicPop('ズサァーッ!', defender.x, 1.4, defender.z, 'steal');
     }
 
-    /** シュート開始（テンション満タンならひっさつシュート！） */
-    _initiateShot(shooter) {
+    /** シュート開始（テンション満タンならひっさつシュート！浮き球クロスからの空中シュートにも対応） */
+    _initiateShot(shooter, opts = {}) {
       this._clearMoveTarget();
       const team = shooter.team;
       const targetGoalZ = team === 'home' ? -this.PITCH.halfL : this.PITCH.halfL;
       const isSpecial = this.tension[team] >= this.cfg.TENSION.max;
+      const aerialKind = opts && opts.aerialKind ? opts.aerialKind : null;
+      const startY = opts && typeof opts.startY === 'number' ? opts.startY : null;
 
       shooter.rotY = Math.atan2(0 - shooter.x, targetGoalZ - shooter.z);
       shooter.char.root.rotation.y = shooter.rotY;
       this.stats.shots[team]++;
 
       if (isSpecial) {
-        // ひっさつシュート発動！技ごとの専用カットイン＆ヘッドオーラ展開！
+        // ひっさつシュート発動！技ごとの専用カットイン＆ヘッドオーラ展開（空中ならジャンプ姿勢のまま展開！）
         this.tension[team] = 0;
         if (team === 'home') this.tensionNotifiedFull = false;
         this.stats.specials[team]++;
@@ -2119,50 +2238,77 @@
         const shotDef = forcedDef || shotPool[Math.floor(Math.random() * shotPool.length)];
         const moveName = shotDef.name;
 
-        this.pendingSpecialShot = { shooter, team, targetGoalZ, shotDef, moveName };
+        this.pendingSpecialShot = { shooter, team, targetGoalZ, shotDef, moveName, aerialKind, startY };
         this.phase = 'cutin';
         this.phaseTimer = 0.95;
         this.phaseMaxWait = 9.5; // ひっさつシュート発動音声（敵4.4秒・味方3.1秒＋読込余裕）を確実に鳴らし切る上限
         this.voiceDoneDelay = 0.16;
-        shooter.char.playAction('kick', { loop: false, dur: 1.2 });
+        if (aerialKind === 'header') {
+          shooter.char.playAction('headJump', { loop: false, dur: 1.25 });
+        } else if (aerialKind === 'volley') {
+          shooter.char.playAction('liftKick', { loop: false, dur: 1.25, jumpH: 0.72, dir: shooter.x >= 0 ? -1 : 1 });
+        } else {
+          shooter.char.playAction('kick', { loop: false, dur: 1.2 });
+        }
         this._setPlayerMood(shooter, 'shoot', 6.4);
 
-        // ボールをキッカー足元へ整え、技専用のヘッドエフェクトをカットイン中から出現させる！
+        // ボールをキッカー正面（空中ひっさつ時は空中打点）へ整え、技専用のヘッドエフェクトをカットイン中から出現させる！
+        if (aerialKind && startY !== null) {
+          this.ball.setPosition(
+            shooter.x + Math.sin(shooter.rotY) * 0.55,
+            startY,
+            shooter.z + Math.cos(shooter.rotY) * 0.55
+          );
+        }
         this.ball.clearSpecialAura();
         const outSignCutin = targetGoalZ < 0 ? -1 : 1;
         this._tmpVec.set(0 - shooter.x, 0.25, targetGoalZ - shooter.z);
         if (this._tmpVec.lengthSq() < 0.001) this._tmpVec.set(0, 0, outSignCutin);
         this.specialVfx.start(shotDef.id, this._tmpVec, true);
-        this.particles.spawnBurst(shooter.x, 1.4, shooter.z, 30);
+        this.particles.spawnBurst(shooter.x, startY || 1.4, shooter.z, 30);
 
         this.sound.sfx('special');
         this.sound.say(team === 'home' ? 'specialHome' : 'specialAway', { priority: 3 });
         if (this.cb.onCutin) {
-          this.cb.onCutin(team, moveName, `${shooter.num}ばん ${shooter.name}`, shotDef.cutinTheme);
+          const cutinTitle = aerialKind === 'header'
+            ? `${moveName}（ヘッド！）`
+            : (aerialKind === 'volley' ? `${moveName}（ボレー！）` : moveName);
+          this.cb.onCutin(team, cutinTitle, `${shooter.num}ばん ${shooter.name}`, shotDef.cutinTheme);
         }
         return;
       }
 
-      // 通常シュート：打ったチームのテンションを大きく上昇＆キッカーと相手GKが気合い顔に！
+      // 通常シュート（ダイレクトヘディング／ボレー時はゴール確率はそのまま、テンションだけ少し多めに上昇！）
       this._setPlayerMood(shooter, 'shoot', 1.4);
       const enemyGK = team === 'home' ? this.awayPlayers[0] : this.homePlayers[0];
       this._setPlayerMood(enemyGK, 'shoot', 1.3);
-      this._addTension(team, this.cfg.TENSION.onNormalShot);
-      this._launchShotBall(shooter, team, targetGoalZ, false, null);
+      const tensionGain = aerialKind
+        ? (this.cfg.TENSION.onDirectShot || this.cfg.TENSION.onNormalShot)
+        : this.cfg.TENSION.onNormalShot;
+      this._addTension(team, tensionGain);
+      this._launchShotBall(shooter, team, targetGoalZ, false, null, { aerialKind, startY });
     }
 
-    _launchShotBall(shooter, team, targetGoalZ, isSpecial, shotDef = null) {
+    _launchShotBall(shooter, team, targetGoalZ, isSpecial, shotDef = null, opts = {}) {
       const bs = this.ballState;
+      const aerialKind = opts && opts.aerialKind ? opts.aerialKind : null;
+      const startY = opts && typeof opts.startY === 'number' ? opts.startY : (this.ball.radius + 0.1);
       const goalInfo = this.cfg.computeNormalShotGoalChance(shooter.x, shooter.z, targetGoalZ);
       const outSign = targetGoalZ < 0 ? -1 : 1; // 北ゴール:-1, 南ゴール:+1
       const halfGW = this.PITCH.goalWidth / 2;
       const goalH = this.PITCH.goalHeight;
       const goalD = this.PITCH.goalDepth;
 
-      const followDur = isSpecial ? 1.05 : 0.88;
+      const followDur = isSpecial ? 1.05 : (aerialKind ? 0.86 : 0.88);
       shooter.shotFollowTimer = followDur; // シュート後のフォロースルー余韻（その場でボールを見送る）
-      shooter.char.playAction('shootKick', { loop: false, dur: followDur });
-      if (!isSpecial) this.sound.sfx('kick');
+      if (aerialKind === 'header') {
+        shooter.char.playAction('headJump', { loop: false, dur: followDur });
+      } else if (aerialKind === 'volley') {
+        shooter.char.playAction('liftKick', { loop: false, dur: followDur, jumpH: 0.72, dir: shooter.x >= 0 ? -1 : 1 });
+      } else {
+        shooter.char.playAction('shootKick', { loop: false, dur: followDur });
+      }
+      if (!isSpecial) this.sound.sfx(aerialKind ? 'aerialHit' : 'kick');
 
       // ゴールライン手前からの距離（ピッチ内側なら正）
       const forwardDist = (targetGoalZ - shooter.z) * outSign;
@@ -2293,12 +2439,15 @@
       bs.zigzagCornerPassed = 0;
       bs.meteorApexTriggered = false;
       bs.clawTriggered = false;
+      bs.directShotEligible = false;
+      bs.directShotQueued = false;
+      bs.directShotPrefKind = null;
 
-      // 始点（ピッチ内側を保証）
+      // 始点（ピッチ内側を保証。空中ダイレクト時は実際のジャンプ打点の高さから発射！）
       const startZ = targetGoalZ < 0
         ? Math.max(shooter.z, targetGoalZ + 1.2)
         : Math.min(shooter.z, targetGoalZ - 1.2);
-      bs.startPos.set(shooter.x, this.ball.radius + 0.1, startZ);
+      bs.startPos.set(shooter.x, startY, startZ);
       bs.prevPos.copy(bs.startPos);
 
       // ゴールライン通過点（ここを必ず正面通過するように弾道設計！）
@@ -2410,10 +2559,22 @@
           dark_hurricane: 'くろい かぜ!!',
           crimson_fang: 'あかい ツメ!!'
         };
-        this._spawnComicPop(popMap[activeDef.id] || 'ドカーーン!!', shooter.x, 2.0, shooter.z, 'special');
+        this._spawnComicPop(popMap[activeDef.id] || 'ドカーーン!!', shooter.x, Math.max(2.0, startY + 0.4), shooter.z, 'special');
       } else {
-        bs.arcH = clamp(dist * 0.08, 0.5, 4.2);
-        if (team === 'home') {
+        if (aerialKind === 'header') {
+          bs.arcH = 0.35;
+        } else if (aerialKind === 'volley') {
+          bs.arcH = clamp(dist * 0.045, 0.35, 1.8);
+        } else {
+          bs.arcH = clamp(dist * 0.08, 0.5, 4.2);
+        }
+        if (aerialKind === 'header') {
+          this._spawnComicPop('ヘディング!!', shooter.x, startY + 0.5, shooter.z, team === 'home' ? 'special' : 'danger');
+          this.sound.say('headerShot', { priority: 2, queueAfterCurrent: true });
+        } else if (aerialKind === 'volley') {
+          this._spawnComicPop('ボレー!!', shooter.x, startY + 0.5, shooter.z, team === 'home' ? 'special' : 'danger');
+          this.sound.say('volleyShot', { priority: 2, queueAfterCurrent: true });
+        } else if (team === 'home') {
           this._spawnComicPop('シュート!!', shooter.x, 1.8, shooter.z, 'normal');
           this.sound.say(goalInfo.zone === 'longRange' ? 'shootLong' : 'shootNormal', { priority: 2 });
         } else {
@@ -2550,6 +2711,9 @@
       bs.dur = clamp(dist / this.cfg.SPEED.gkThrowSpeed, 0.35, 1.35);
       bs.speedMult = 1.0;
       bs.arcH = clamp(dist * 0.14, 1.4, 4.2);
+      bs.directShotEligible = false;
+      bs.directShotQueued = false;
+      bs.directShotPrefKind = null;
 
       this.sound.sfx('pass');
       if (gk.team === 'home') {
@@ -2733,10 +2897,11 @@
           const sh = info.shooter;
           SoccerGame.MatchAssets.updateMatchCharacter(sh.char, dt * 0.22, this.clockTime);
           this.ball.update(dt, this.clockTime, this.particles);
-          // キッカーにクローズアップ
+          // キッカーにクローズアップ（空中ひっさつ時はジャンプ打点に合わせて少し高めを映す）
           const side = info.team === 'home' ? 1 : -1;
-          this._camTargetPos.set(sh.x + 5.5, 3.2, sh.z + side * 7.5);
-          this._camLookAt.set(sh.x, 1.3, sh.z);
+          const lookY = info.aerialKind ? Math.max(1.8, (info.startY || 1.8)) : 1.3;
+          this._camTargetPos.set(sh.x + 5.5, info.aerialKind ? 3.8 : 3.2, sh.z + side * 7.5);
+          this._camLookAt.set(sh.x, lookY, sh.z);
           this.camera.position.lerp(this._camTargetPos, Math.min(1, dt * 10));
           this._camCurLook.lerp(this._camLookAt, Math.min(1, dt * 12));
           this.camera.lookAt(this._camCurLook);
@@ -2747,7 +2912,10 @@
           if (this.cb.onCutinHide) this.cb.onCutinHide();
           this.phase = 'playing';
           if (info) {
-            this._launchShotBall(info.shooter, info.team, info.targetGoalZ, true, info.shotDef);
+            this._launchShotBall(info.shooter, info.team, info.targetGoalZ, true, info.shotDef, {
+              aerialKind: info.aerialKind || null,
+              startY: info.startY
+            });
             this.pendingSpecialShot = null;
           }
         }
@@ -3253,14 +3421,51 @@
           return;
         }
 
+        // 予約済みダイレクト空中シュート（ゴール前クロスの落下タイミングでジャンピングヘディング／ボレー発射！）
+        if (bs.mode === 'lobPass' && bs.directShotEligible && bs.directShotQueued && p >= 0.78) {
+          const strikePool = bs.lastTeam === 'home' ? this.homePlayers : this.awayPlayers;
+          let striker = null;
+          if (
+            bs.toPlayer &&
+            !bs.toPlayer.sentOff &&
+            !bs.toPlayer.isGK &&
+            bs.toPlayer.stunTimer <= 0 &&
+            bs.toPlayer !== bs.fromPlayer &&
+            dist2D(bs.toPlayer.x, bs.toPlayer.z, bx, bz) <= 5.2
+          ) {
+            striker = bs.toPlayer;
+          } else {
+            let bestD = 4.6;
+            for (const m of strikePool) {
+              if (m.sentOff || m.isGK || m.stunTimer > 0 || m === bs.fromPlayer) continue;
+              const d = dist2D(m.x, m.z, bx, bz);
+              if (d < bestD) { bestD = d; striker = m; }
+            }
+          }
+          if (striker) {
+            const pref = bs.directShotPrefKind || 'header';
+            const readyHeader = pref === 'header' && p >= 0.82 && by <= 2.38;
+            const readyVolley = pref === 'volley' && p >= 0.86 && by <= 1.58;
+            if (readyHeader || readyVolley || p >= 0.94) {
+              const kind = by >= 1.65 ? 'header' : 'volley';
+              this._executeDirectAerialShot(striker, bx, by, bz, kind);
+              return;
+            }
+          }
+        }
+
         // パス軌道上のインターセプト判定（ロブパスは高く頭上を越えている間はカットされず、低い高度 by < 2.15 のときだけインターセプト可能！）
-        if ((bs.mode === 'pass' || bs.mode === 'lobPass') && p > 0.12 && p < 0.94 && by < 2.15) {
+        const skipDirectDuelCut = bs.mode === 'lobPass' && bs.directShotQueued && p >= 0.80;
+        if ((bs.mode === 'pass' || bs.mode === 'lobPass') && !skipDirectDuelCut && p > 0.12 && p < 0.94 && by < 2.15) {
           const enemies = bs.lastTeam === 'home' ? this.awayPlayers : this.homePlayers;
           for (const e of enemies) {
             if (e.sentOff || e.isGK || e.stunTimer > 0) continue;
             if (dist2D(e.x, e.z, bx, bz) <= this.cfg.DEFENSE.interceptRadius) {
               // インターセプト判定（5%でトラップミスしてボールがこぼれる！）
               this.moveMarker.hide();
+              bs.directShotEligible = false;
+              bs.directShotQueued = false;
+              bs.directShotPrefKind = null;
               const victimTeam = bs.lastTeam;
               if (Math.random() < (this.cfg.DEFENSE.trapMissChance || 0.05)) {
                 this._triggerTrapMiss(e, bx, bz, bs.endPos.x - bs.startPos.x, bs.endPos.z - bs.startPos.z);
@@ -3311,6 +3516,14 @@
               }
             }
             if (trapper) {
+              // 予約済みダイレクトシュートが着弾寸前で間に合った場合は即ボレーで叩き込む！
+              if (bs.directShotEligible && bs.directShotQueued && trapper.team === bs.lastTeam && trapper !== bs.fromPlayer) {
+                this._executeDirectAerialShot(trapper, bx, 1.25, bz, 'volley');
+                return;
+              }
+              bs.directShotEligible = false;
+              bs.directShotQueued = false;
+              bs.directShotPrefKind = null;
               // 5%の確率でトラップミス（ボールがこぼれる）
               if (!trapper.isGK && Math.random() < (this.cfg.DEFENSE.trapMissChance || 0.05)) {
                 this._triggerTrapMiss(trapper, bx, bz, bs.endPos.x - bs.startPos.x, bs.endPos.z - bs.startPos.z);
@@ -3322,6 +3535,9 @@
               bs.lastTouchTeam = trapper.team;
               this.enemyActionCooldown = 1.1;
             } else {
+              bs.directShotEligible = false;
+              bs.directShotQueued = false;
+              bs.directShotPrefKind = null;
               // 落下点にまだ選手がいなければ軽くバウンドさせて走り込む味方が拾えるようにする
               const dx = bs.endPos.x - bs.startPos.x;
               const dz = bs.endPos.z - bs.startPos.z;
@@ -4265,9 +4481,11 @@
           p.chaseCarrier = false;
         }
 
-        // 6. パス／ロブパスの受け手はボール落下点へ全力で向かう
+        // 6. パス／ロブパスの受け手はボール落下点へ全力で向かう（ダイレクト予約中はさらにスピードアップして飛び込む！）
         if ((bs.mode === 'pass' || bs.mode === 'lobPass' || bs.mode === 'gkThrow') && bs.toPlayer === p) {
-          const chaseSpd = bs.mode === 'lobPass' ? this.cfg.SPEED.chaseRun : (this.cfg.SPEED.supportRun * 1.15);
+          const chaseSpd = bs.mode === 'lobPass'
+            ? (bs.directShotQueued ? this.cfg.SPEED.chaseRun * 1.38 : this.cfg.SPEED.chaseRun)
+            : (this.cfg.SPEED.supportRun * 1.15);
           this._movePlayerToward(p, bs.endPos.x, bs.endPos.z, chaseSpd, dt);
           SoccerGame.MatchAssets.updateMatchCharacter(p.char, dt, this.clockTime + i * 0.3);
           continue;
@@ -4361,7 +4579,15 @@
         p.rotY = lerpAngle(p.rotY, Math.atan2(dx, dz), Math.min(1, dt * 10));
         p.char.root.position.set(p.x, 0, p.z);
         p.char.root.rotation.y = p.rotY;
-        if (p.char.action.type !== 'run' && p.char.action.type !== 'kick' && p.char.action.type !== 'bump' && p.char.action.type !== 'throwInThrow' && p.char.action.type !== 'shootKick') {
+        if (
+          p.char.action.type !== 'run' &&
+          p.char.action.type !== 'kick' &&
+          p.char.action.type !== 'bump' &&
+          p.char.action.type !== 'throwInThrow' &&
+          p.char.action.type !== 'shootKick' &&
+          p.char.action.type !== 'headJump' &&
+          p.char.action.type !== 'liftKick'
+        ) {
           p.char.playAction('run', { loop: true });
         }
       } else {
@@ -4556,14 +4782,18 @@
       const carrier = bs.mode === 'carried' ? bs.carrier : null;
       const homeAttack = carrier && carrier.team === 'home';
       const awayAttack = carrier && carrier.team === 'away';
+      const homeDirectChance = this.phase === 'playing' && bs.mode === 'lobPass' && bs.lastTeam === 'home' && bs.directShotEligible;
       const specialReady = this.tension.home >= this.cfg.TENSION.max;
 
-      // 相手ゴールタップガイド（ゴールキック・スローイン中は表示せず、攻撃・FK・CK時に表示）
-      const showGoalGuide = Boolean(homeAttack) && this.phase !== 'goalKick' && this.phase !== 'throwIn';
+      // 相手ゴールタップガイド（ゴールキック・スローイン中は表示せず、攻撃・FK・CK・ダイレクトチャンス時に表示）
+      const showGoalGuide = (Boolean(homeAttack) && this.phase !== 'goalKick' && this.phase !== 'throwIn') || homeDirectChance;
       this.goalTapGuide.group.visible = showGoalGuide;
       if (showGoalGuide) {
-        const pulse = 0.5 + 0.5 * Math.sin(this.clockTime * (specialReady ? 14 : 6));
-        this.goalTapGuide.barMat.color.set(specialReady ? '#f97316' : '#fde047');
+        const pulse = 0.5 + 0.5 * Math.sin(this.clockTime * ((specialReady || homeDirectChance) ? 14 : 6));
+        const guideCol = homeDirectChance
+          ? (bs.directShotQueued ? '#4ade80' : (specialReady ? '#f97316' : '#fde047'))
+          : (specialReady ? '#f97316' : '#fde047');
+        this.goalTapGuide.barMat.color.set(guideCol);
         this.goalTapGuide.barMat.opacity = 0.45 + pulse * 0.45;
         this.goalTapGuide.arrow.position.y = this.PITCH.goalHeight + 1.3 + pulse * 0.55;
       }
@@ -4576,13 +4806,23 @@
           continue;
         }
         const isCarrier = p === carrier;
-        p.marker.visible = isCarrier || p.chaseCarrier;
+        const isDirectTarget = homeDirectChance && p === bs.toPlayer;
+        p.marker.visible = isCarrier || p.chaseCarrier || isDirectTarget;
         if (p.marker.visible) {
           p.marker.position.y = 2.85 + Math.sin(this.clockTime * 8) * 0.16;
-          p.marker.material.color.set(p.chaseCarrier ? '#22d3ee' : (p.team === 'home' ? '#fde047' : '#ef4444'));
+          if (isDirectTarget) {
+            p.marker.material.color.set(bs.directShotQueued ? '#4ade80' : '#fde047');
+          } else {
+            p.marker.material.color.set(p.chaseCarrier ? '#22d3ee' : (p.team === 'home' ? '#fde047' : '#ef4444'));
+          }
         }
 
-        if (isCarrier) {
+        if (isDirectTarget) {
+          p.ring.visible = true;
+          p.ring.material.color.set(bs.directShotQueued ? '#4ade80' : '#fde047');
+          p.ring.material.opacity = 0.95;
+          p.ring.scale.setScalar(1.12 + Math.sin(this.clockTime * 12) * 0.14);
+        } else if (isCarrier) {
           p.ring.visible = true;
           p.ring.material.color.set(p.team === 'home' ? (specialReady ? '#fde047' : '#38bdf8') : '#ef4444');
           p.ring.material.opacity = 0.9;
@@ -4813,6 +5053,8 @@
           bs.shotOutcome !== 'sideNet'
         ) {
           uiMode = 'catch';
+        } else if (bs.mode === 'lobPass' && bs.lastTeam === 'home' && bs.directShotEligible) {
+          uiMode = bs.directShotQueued ? 'directReady' : 'directChance';
         } else if (carrier && carrier.team === 'home') {
           uiMode = 'attack';
         } else if (carrier && carrier.team === 'away') {

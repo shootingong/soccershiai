@@ -113,6 +113,12 @@
       { id: 'shoot_long_01', style: 'excited', text: 'おおっと！超ロングシュートだー！', speak: 'おおっと！ちょう、ロングシュートだー！' },
       { id: 'shoot_long_02', style: 'excited', text: 'ハーフウェイライン手前から狙ったー！', speak: 'ハーフウェイライン、てまえから、ねらったー！' }
     ],
+    headerShot: [
+      { id: 'header_shot_01', style: 'excited', text: 'ジャンピング ヘディングシュートだーっ！', speak: 'ジャンピング、ヘディングシュートだーっ！' }
+    ],
+    volleyShot: [
+      { id: 'volley_shot_01', style: 'excited', text: 'ダイレクト ボレーシュートだーっ！', speak: 'ダイレクト、ボレーシュートだーっ！' }
+    ],
     shootEnemy: [
       { id: 'shoot_enemy_01', style: 'pinch', text: 'あぶない！ライバルのシュートだ！キャッチしよう！', speak: 'あぶない！ライバルのシュートだ！キャッチしよう！' },
       { id: 'shoot_enemy_02', style: 'pinch', text: 'シュートが来るぞ！ボールをタップでキャッチだ！', speak: 'シュートが、くるぞ！ボールをタップで、キャッチだ！' }
@@ -233,6 +239,8 @@
     secondYellow:    { id: 'vo_second_yellow',  text: 'イエローカード 2まいめ！たいじょうに なってしまったーっ！' },
     shootNormal:     { id: 'vo_shot_player',    text: 'シュートを うったー！' },
     shootLong:       { id: 'vo_shot_player',    text: 'ロングシュートを うったー！' },
+    headerShot:      { id: 'vo_header_shot',    text: 'ジャンピング ヘディングシュートだーっ！' },
+    volleyShot:      { id: 'vo_volley_shot',    text: 'ダイレクト ボレーシュートだーっ！' },
     shootEnemy:      { id: 'vo_shot_enemy',     text: 'ライバルの シュートだ！キーパー まもれー！' },
     specialHome:          { id: 'vo_special_player',       text: 'きたーっ！ひっさつ ミラクルシュートだー！' },
     specialAway:          { id: 'vo_special_enemy',        text: 'うわーっ！ライバルの ひっさつシュート！' },
@@ -1402,6 +1410,17 @@
             // フワッと弧を描く浮き球ロブパス音
             this._tone(200, 420, 0.16, 'sine', 0.22, now);
             this._tone(340, 180, 0.12, 'triangle', 0.14, now + 0.02);
+            break;
+          case 'directReady':
+            // ダイレクトシュート予約完了の気持ちいいキラッ音
+            this._tone(587, 880, 0.10, 'triangle', 0.22, now);
+            this._tone(880, 1175, 0.13, 'sine', 0.20, now + 0.06);
+            break;
+          case 'aerialHit':
+            // 空中ヘディング／ボレーのパワフルなインパクト音
+            this._tone(190, 56, 0.18, 'triangle', 0.36, now);
+            this._tone(520, 220, 0.12, 'sawtooth', 0.14, now);
+            this._noise(0.08, 1200, 0.18, now);
             break;
           case 'slide':
             this._noise(0.28, 1200, 0.22, now, 320);

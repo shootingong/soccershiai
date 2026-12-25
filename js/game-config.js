@@ -64,6 +64,7 @@
     specialClashBreakChance: 0.50, // ブルブル焦らし後にGKを吹っ飛ばしてゴールになる確率 50%（残り50%は完全キャッチ）
     interceptRadius: 2.15,  // パス軌道上のインターセプト判定半径
     trapMissChance: 0.05,   // パス／スロー受け取り時にトラップミスでボールがこぼれる確率（5%）
+    enemyDirectShotChance: 0.45, // 敵のゴール前クロス時にヘディング／ボレーで直接合わせてくる確率（45%）
     enemySlideInterval: 3.3,// 敵がスライディングを仕掛ける目安間隔（秒）
     stunDurationSteal: 1.15,// ボールを奪われて転んだときの硬直（秒）
     stunDurationMiss: 0.85  // スライディング空振り時の硬直（秒）
@@ -85,6 +86,7 @@
     max: 100,
     perSecond: 0.11,      // 時間経過は控えめ（6分で約40%）
     onNormalShot: 11,     // 通常シュートを打ったときに大きく上昇
+    onDirectShot: 15,     // 浮き球ダイレクト（ヘディング／ボレー）時はさらに少し多めに上昇
     onBallStolen: 16,     // ボールを奪われたときに特に大きく上昇
     onPassIntercepted: 14,// パスをインターセプトされたときも大きく上昇
     onGoalConceded: 8     // 失点時も少し闘志が燃える

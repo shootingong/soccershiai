@@ -445,6 +445,8 @@
         const isCornerHome = state.uiMode === 'cornerKickHome';
         const isGoalKickHome = state.uiMode === 'goalKickHome';
         const isThrowInHome = state.uiMode === 'throwInHome';
+        const isDirectChance = state.uiMode === 'directChance';
+        const isDirectReady = state.uiMode === 'directReady';
         const isDefense = state.uiMode === 'defense';
         const isCatch = state.uiMode === 'catch';
         const isHotChance = Boolean(state.isHotChance);
@@ -480,19 +482,30 @@
           }
           if (shootGaugeWrap) {
             shootGaugeWrap.classList.toggle('hidden', hideCircleBtn);
-            shootGaugeWrap.classList.toggle('special-ready', full && !isPKAim && !isDefense && !isCornerHome && !isGoalKickHome && !isThrowInHome);
+            shootGaugeWrap.classList.toggle('special-ready', full && !isPKAim && !isDefense && !isCornerHome && !isGoalKickHome && !isThrowInHome && !isDirectReady);
             shootGaugeWrap.classList.toggle('pk-mode', isPKMode);
           }
 
           btnShoot.classList.toggle('defense-mode', isDefense);
-          btnShoot.classList.toggle('chance-hot', isAttack && isHotChance && !full);
-          btnShoot.classList.toggle('standby', !isAttack && !isPKAim && !isDefense);
+          btnShoot.classList.toggle('direct-ready', isDirectReady);
+          btnShoot.classList.toggle('chance-hot', ((isAttack && isHotChance) || isDirectChance) && !full);
+          btnShoot.classList.toggle('standby', !isAttack && !isPKAim && !isDefense && !isDirectChance && !isDirectReady);
 
           if (isPKAim) {
             currentCircleAction = 'pk';
             btnShootIcon.textContent = '⚽';
             btnShootLabel.textContent = 'PK';
             btnShoot.setAttribute('aria-label', 'PKシュート');
+          } else if (isDirectReady) {
+            currentCircleAction = 'shoot';
+            btnShootIcon.textContent = '✅';
+            btnShootLabel.textContent = 'よやくOK';
+            btnShoot.setAttribute('aria-label', 'ダイレクトシュート よやくOK');
+          } else if (isDirectChance) {
+            currentCircleAction = 'shoot';
+            btnShootIcon.textContent = full ? '🔥' : '💥';
+            btnShootLabel.textContent = full ? 'ひっさつ' : 'ダイレクト';
+            btnShoot.setAttribute('aria-label', full ? 'くうちゅう ひっさつシュート' : 'ダイレクトシュート');
           } else if (isCornerHome) {
             currentCircleAction = 'shoot';
             btnShootIcon.textContent = '🚩';
@@ -541,6 +554,14 @@
               } else if (state.isMatchPK && state.uiMode === 'pkEnemyAim') {
                 guideText = '🧤 ライバルの PK！ とんでくる ボールを キャッチ！';
                 guideCls += ' guide-pk';
+              } else if (isDirectReady) {
+                guideText = '✅ よやく OK！ ボールに あわせて ジャンプシュート！';
+                guideCls += ' guide-direct-ready';
+              } else if (isDirectChance) {
+                guideText = full
+                  ? '🔥 いま タップで くうちゅう ひっさつシュート！'
+                  : '⚡ いま タップで ヘディング／ボレー シュート！';
+                guideCls += ' guide-chance';
               } else if (state.uiMode === 'freeKickHome') {
                 guideText = '⚽ フリーキック！ みかた か ゴールを タップ！';
                 guideCls += ' guide-chance';

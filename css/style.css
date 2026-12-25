@@ -935,6 +935,12 @@ body {
   background: rgba(30, 27, 75, 0.9);
 }
 
+.play-guide-pill.guide-direct-ready {
+  border-color: #4ade80;
+  color: #ecfdf5;
+  background: rgba(6, 95, 70, 0.92);
+}
+
 .shoot-ring-wrap {
   margin-left: auto;
 }
@@ -1089,6 +1095,16 @@ body {
   border-color: #ffffff;
   color: #ffffff;
   box-shadow: inset 0 4px 0 rgba(255, 255, 255, 0.55), 0 4px 0 #0f172a, 0 0 18px rgba(250, 204, 21, 0.92);
+  animation: specialCirclePulse 0.55s ease-in-out infinite alternate;
+}
+
+.shoot-circle-btn.direct-ready {
+  opacity: 1;
+  filter: none;
+  background: linear-gradient(180deg, #4ade80 0%, #16a34a 100%);
+  border-color: #fef08a;
+  color: #ffffff;
+  box-shadow: inset 0 4px 0 rgba(255, 255, 255, 0.55), 0 4px 0 #0f172a, 0 0 18px rgba(74, 222, 128, 0.92);
   animation: specialCirclePulse 0.55s ease-in-out infinite alternate;
 }
 
