@@ -11,6 +11,7 @@
   const MAX_FRAMES = 105;         // 最大約3.5秒分保持
   const REPLAY_SPEED = 0.44;      // スローモーション倍率（0.44倍速）
   const REPLAY_SPAN_SEC = 2.45;   // 再生する直前の長さ（秒）
+  const PLAYER_STRIDE = 18;       // 各選手の記録要素数（位置・体3軸・脚・腕3軸・腕スケール）
   const EXPR_LIST = ['normal', 'shoot', 'steal', 'shock', 'happy', 'angry'];
 
   class ReplaySystem {
@@ -24,8 +25,8 @@
           ballRx: 0, ballRy: 0,
           specialKind: null,
           inClash: false,
-          // 各選手の [x, z, rotY, bodyX, bodyY, bodyRx, bodyRz, leftLegX, rightLegX, leftArmZ, rightArmZ, armScaleY]
-          pData: new Float32Array(playerCount * 12),
+          // 各選手の [x, z, rotY, bodyX, bodyY, bodyZ, bodyRx, bodyRy, bodyRz, leftLegX, rightLegX, lArmX, lArmY, lArmZ, rArmX, rArmY, rArmZ, armScaleY]
+          pData: new Float32Array(playerCount * PLAYER_STRIDE),
           // 各選手の表情コード（EXPR_LIST のインデックス）
           pExpr: new Uint8Array(playerCount)
         };
@@ -85,19 +86,25 @@
       const exprArr = slot.pExpr;
       for (let i = 0; i < players.length; i++) {
         const ch = players[i].char;
-        const base = i * 12;
+        const base = i * PLAYER_STRIDE;
         arr[base]      = ch.root.position.x;
         arr[base + 1]  = ch.root.position.z;
         arr[base + 2]  = ch.root.rotation.y;
         arr[base + 3]  = ch.bodyRoot.position.x;
         arr[base + 4]  = ch.bodyRoot.position.y;
-        arr[base + 5]  = ch.bodyRoot.rotation.x;
-        arr[base + 6]  = ch.bodyRoot.rotation.z;
-        arr[base + 7]  = ch.leftLeg.pivot.rotation.x;
-        arr[base + 8]  = ch.rightLeg.pivot.rotation.x;
-        arr[base + 9]  = ch.leftArm.rotation.z;
-        arr[base + 10] = ch.rightArm.rotation.z;
-        arr[base + 11] = ch.leftArm.scale.y || 1;
+        arr[base + 5]  = ch.bodyRoot.position.z;
+        arr[base + 6]  = ch.bodyRoot.rotation.x;
+        arr[base + 7]  = ch.bodyRoot.rotation.y;
+        arr[base + 8]  = ch.bodyRoot.rotation.z;
+        arr[base + 9]  = ch.leftLeg.pivot.rotation.x;
+        arr[base + 10] = ch.rightLeg.pivot.rotation.x;
+        arr[base + 11] = ch.leftArm.rotation.x;
+        arr[base + 12] = ch.leftArm.rotation.y;
+        arr[base + 13] = ch.leftArm.rotation.z;
+        arr[base + 14] = ch.rightArm.rotation.x;
+        arr[base + 15] = ch.rightArm.rotation.y;
+        arr[base + 16] = ch.rightArm.rotation.z;
+        arr[base + 17] = ch.leftArm.scale.y || 1;
         const eIdx = EXPR_LIST.indexOf(players[i].exprMood || 'normal');
         exprArr[i] = eIdx >= 0 ? eIdx : 0;
       }
@@ -212,7 +219,7 @@
       const setExpr = SoccerGame.MatchAssets && SoccerGame.MatchAssets.setCharacterExpression;
       for (let i = 0; i < players.length; i++) {
         const ch = players[i].char;
-        const base = i * 12;
+        const base = i * PLAYER_STRIDE;
         ch.root.position.x = aA[base] + (aB[base] - aA[base]) * alpha;
         ch.root.position.z = aA[base + 1] + (aB[base + 1] - aA[base + 1]) * alpha;
 
@@ -222,17 +229,30 @@
         while (dRot < -Math.PI) dRot += Math.PI * 2;
         ch.root.rotation.y = aA[base + 2] + dRot * alpha;
 
-        ch.bodyRoot.position.x = aA[base + 3] + (aB[base + 3] - aA[base + 3]) * alpha;
-        ch.bodyRoot.position.y = aA[base + 4] + (aB[base + 4] - aA[base + 4]) * alpha;
-        ch.bodyRoot.rotation.x = aA[base + 5] + (aB[base + 5] - aA[base + 5]) * alpha;
-        ch.bodyRoot.rotation.y = 0;
-        ch.bodyRoot.rotation.z = aA[base + 6] + (aB[base + 6] - aA[base + 6]) * alpha;
+        ch.bodyRoot.position.set(
+          aA[base + 3] + (aB[base + 3] - aA[base + 3]) * alpha,
+          aA[base + 4] + (aB[base + 4] - aA[base + 4]) * alpha,
+          aA[base + 5] + (aB[base + 5] - aA[base + 5]) * alpha
+        );
+        ch.bodyRoot.rotation.set(
+          aA[base + 6] + (aB[base + 6] - aA[base + 6]) * alpha,
+          aA[base + 7] + (aB[base + 7] - aA[base + 7]) * alpha,
+          aA[base + 8] + (aB[base + 8] - aA[base + 8]) * alpha
+        );
         ch.headGroup.rotation.set(0, 0, 0);
-        ch.leftLeg.pivot.rotation.x = aA[base + 7] + (aB[base + 7] - aA[base + 7]) * alpha;
-        ch.rightLeg.pivot.rotation.x = aA[base + 8] + (aB[base + 8] - aA[base + 8]) * alpha;
-        ch.leftArm.rotation.set(0, 0, aA[base + 9] + (aB[base + 9] - aA[base + 9]) * alpha);
-        ch.rightArm.rotation.set(0, 0, aA[base + 10] + (aB[base + 10] - aA[base + 10]) * alpha);
-        const armSY = aA[base + 11] + (aB[base + 11] - aA[base + 11]) * alpha;
+        ch.leftLeg.pivot.rotation.x = aA[base + 9] + (aB[base + 9] - aA[base + 9]) * alpha;
+        ch.rightLeg.pivot.rotation.x = aA[base + 10] + (aB[base + 10] - aA[base + 10]) * alpha;
+        ch.leftArm.rotation.set(
+          aA[base + 11] + (aB[base + 11] - aA[base + 11]) * alpha,
+          aA[base + 12] + (aB[base + 12] - aA[base + 12]) * alpha,
+          aA[base + 13] + (aB[base + 13] - aA[base + 13]) * alpha
+        );
+        ch.rightArm.rotation.set(
+          aA[base + 14] + (aB[base + 14] - aA[base + 14]) * alpha,
+          aA[base + 15] + (aB[base + 15] - aA[base + 15]) * alpha,
+          aA[base + 16] + (aB[base + 16] - aA[base + 16]) * alpha
+        );
+        const armSY = aA[base + 17] + (aB[base + 17] - aA[base + 17]) * alpha;
         ch.leftArm.scale.set(1, armSY, 1);
         ch.rightArm.scale.set(1, armSY, 1);
         if (setExpr && exprSrc) {

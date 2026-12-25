@@ -985,9 +985,9 @@
       a.t += dt;
       const p = Math.min(1, a.t / Math.max(0.1, a.dur || 0.55));
       ch.bodyRoot.position.set(0, Math.sin(p * Math.PI) * 0.22, 0);
-      ch.bodyRoot.rotation.set(0.12, 0, 0);
-      ch.leftArm.rotation.set(-1.15, 0.55, -0.55);
-      ch.rightArm.rotation.set(-1.15, -0.55, 0.55);
+      ch.bodyRoot.rotation.set(0.10, 0, 0);
+      ch.leftArm.rotation.set(-1.38, 0, 0.22);
+      ch.rightArm.rotation.set(-1.38, 0, -0.22);
       ch.leftArm.scale.set(1, 1, 1);
       ch.rightArm.scale.set(1, 1, 1);
       if (p >= 1 && !a.loop) {
@@ -996,6 +996,24 @@
         a.loop = true;
         ch.resetPose();
       }
+      Soccer3D.updateCharacterShadow(ch);
+      return;
+    }
+
+    if (type === 'gkHoldBall') {
+      // ミラクルセーブ後・保持中：両手のグローブでボールをしっかり抱え続けて誇らしげに喜ぶポーズ
+      const hop = Math.abs(Math.sin(clockTime * 6.0));
+      const sway = Math.sin(clockTime * 3.0) * 0.06;
+      ch.bodyRoot.position.set(0, hop * 0.22, 0);
+      ch.bodyRoot.rotation.set(0.08, sway, sway * 0.5);
+      ch.headGroup.rotation.set(-0.06, 0, sway * 0.8);
+      ch.leftLeg.pivot.rotation.set(hop * 0.16, 0, 0);
+      ch.rightLeg.pivot.rotation.set(-hop * 0.16, 0, 0);
+      // 両グローブを胸の前（x≈±0.30, y≈1.08, z≈+0.54）へ寄せてボールをガッチリ包み込む
+      ch.leftArm.rotation.set(-1.38, 0, 0.22);
+      ch.rightArm.rotation.set(-1.38, 0, -0.22);
+      ch.leftArm.scale.set(1, 1, 1);
+      ch.rightArm.scale.set(1, 1, 1);
       Soccer3D.updateCharacterShadow(ch);
       return;
     }

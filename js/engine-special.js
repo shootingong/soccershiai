@@ -461,13 +461,14 @@
           gk.z = gk.team === 'home' ? (this.PITCH.halfL - 2.1) : (-this.PITCH.halfL + 2.1);
           gk.char.root.position.set(gk.x, 0, gk.z);
           gk.char.bodyRoot.position.set(0, 0, 0);
-          gk.char.playAction('gkCatch', { loop: false, dur: 0.75 });
+          // ボールを両手でしっかり抱え続けるループポーズ（待機中も腕を下ろさず宙浮きさせない）
+          gk.char.playAction('gkHoldBall', { loop: true });
           this._setPlayerMood(gk, 'steal', 6.0);
           if (sc.shooter) this._setPlayerMood(sc.shooter, 'shock', 4.5);
 
-          const handX = gk.x + Math.sin(gk.rotY) * 0.62;
-          const handZ = gk.z + Math.cos(gk.rotY) * 0.62;
-          this.ball.setPosition(handX, 1.35, handZ);
+          const handX = gk.x + Math.sin(gk.rotY) * 0.54;
+          const handZ = gk.z + Math.cos(gk.rotY) * 0.54;
+          this.ball.setPosition(handX, 1.09, handZ);
           this.particles.spawnBurst(handX, 1.5, handZ, 38);
           this.confettiPool.burst(gk.x, 2.3, gk.z, 36);
           this.sound.sfx('catch');
@@ -571,10 +572,11 @@
         }
       });
 
-      // ボールはピッチ内側のGK両手位置へ保持（ゴール内に残さない）
-      const handX = gk.x + Math.sin(gk.rotY) * 0.62;
-      const handZ = gk.z + Math.cos(gk.rotY) * 0.62;
-      this.ball.setPosition(handX, 1.32, handZ);
+      // ボールはGKの両手グローブ位置（ジャンプ上下にも完全連動）へ抱え続ける
+      const bodyY = gk.char.bodyRoot.position.y || 0;
+      const handX = gk.x + Math.sin(gk.rotY) * 0.54;
+      const handZ = gk.z + Math.cos(gk.rotY) * 0.54;
+      this.ball.setPosition(handX, 1.09 + bodyY, handZ);
       this.ball.update(dt, this.clockTime, this.particles);
 
       // ミラクルセーブしたGKを称えるカメラ

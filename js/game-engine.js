@@ -3360,9 +3360,10 @@
       if (bs.mode === 'gkHold') {
         const gk = bs.carrier;
         if (gk) {
-          const bx = gk.x + Math.sin(gk.rotY) * 0.55;
-          const bz = gk.z + Math.cos(gk.rotY) * 0.55;
-          this.ball.setPosition(bx, 1.25, bz);
+          const bodyY = gk.char.bodyRoot.position.y || 0;
+          const bx = gk.x + Math.sin(gk.rotY) * 0.54;
+          const bz = gk.z + Math.cos(gk.rotY) * 0.54;
+          this.ball.setPosition(bx, 1.09 + bodyY, bz);
           this.ball.update(dt, this.clockTime, this.particles);
         }
         bs.gkHoldTimer -= dt;
@@ -4165,7 +4166,7 @@
         if (p.isGK) {
           const homeGoalZ = p.team === 'home' ? this.PITCH.halfL - 2.0 : -this.PITCH.halfL + 2.0;
           const desiredX = clamp(bx * 0.24, -this.PITCH.goalWidth * 0.36, this.PITCH.goalWidth * 0.36);
-          if (p.char.action.type !== 'keeperDive' && p.char.action.type !== 'gkCatch' && p.char.action.type !== 'gkThrow') {
+          if (p.char.action.type !== 'keeperDive' && p.char.action.type !== 'gkCatch' && p.char.action.type !== 'gkHoldBall' && p.char.action.type !== 'gkThrow') {
             const dx = desiredX - p.x;
             const dz = homeGoalZ - p.z;
             const move = Math.min(Math.hypot(dx, dz), (this.cfg.SPEED.gkMove || 3.3) * dt);
