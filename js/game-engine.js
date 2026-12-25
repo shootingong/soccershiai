@@ -170,7 +170,7 @@
         fromPlayer: null,
         toPlayer: null,
         shotTeam: 'home',
-        shotOutcome: 'goal', // goal, save, post, sideNet
+        shotOutcome: 'goal', // goal, save, post, missOut
         goalZ: -44,
         outSign: -1,
         isSpecial: false,
@@ -825,7 +825,7 @@
         !this.ballState.isSpecial &&
         !this.ballState.goalLineChecked &&
         this.ballState.shotOutcome !== 'post' &&
-        this.ballState.shotOutcome !== 'sideNet'
+        this.ballState.shotOutcome !== 'missOut'
       ) {
         if (this._isTapNearWorld(clientX, clientY, this.ball.group.position.x, this.ball.group.position.y, this.ball.group.position.z, 96)) {
           this.triggerCatchButton();
@@ -1021,7 +1021,7 @@
       if (this.phase !== 'playing') return;
       if (this.ballState.mode !== 'shot' || this.ballState.shotTeam !== 'away' || this.ballState.isSpecial) return;
       if (this.ballState.caughtByTap || this.ballState.goalLineChecked) return;
-      if (this.ballState.shotOutcome === 'post' || this.ballState.shotOutcome === 'sideNet') return;
+      if (this.ballState.shotOutcome === 'post' || this.ballState.shotOutcome === 'missOut') return;
 
       this.ballState.caughtByTap = true;
       this.ballState.willScore = false;
@@ -1628,7 +1628,7 @@
         spotZ: clamp(spotZ || 0, -this.PITCH.halfL + 4.5, this.PITCH.halfL - 4.5)
       };
       this.phase = 'outPause';
-      this.phaseTimer = reason === 'sideNet' ? 1.25 : 1.05;
+      this.phaseTimer = reason === 'shotMiss' ? 1.25 : 1.05;
       this.phaseMaxWait = 10.5;
       this.voiceDoneDelay = 0.22;
 
@@ -2314,7 +2314,7 @@
       const forwardDist = (targetGoalZ - shooter.z) * outSign;
       const side = Math.random() < 0.5 ? -1 : 1;
 
-      let outcome = 'goal'; // 'goal' | 'save' | 'post' | 'sideNet'
+      let outcome = 'goal'; // 'goal' | 'save' | 'post' | 'missOut'
       let willScore = true;
       let crossX = side * (1.2 + Math.random() * (halfGW - 2.1));
       let crossY = 0.85 + Math.random() * (goalH - 1.65);
@@ -2339,7 +2339,7 @@
         bs.specialClashPending = clashTriggered;
       } else {
         bs.specialClashPending = false;
-        // ゴール横の極端に浅い角度（ゴールライン直近のサイド）から打った場合は枠内を通せずポスト／外ネットへ
+        // ゴール横の極端に浅い角度（ゴールライン直近のサイド）から打った場合は枠内を通せずポスト／枠外へ
         const impossibleAngle = forwardDist < 1.8 && Math.abs(shooter.x) > halfGW + 1.0;
         if (impossibleAngle) {
           willScore = false;
@@ -2349,8 +2349,8 @@
             crossX = nearSide * halfGW;
             crossY = 1.1 + Math.random() * 1.6;
           } else {
-            outcome = 'sideNet';
-            crossX = nearSide * (halfGW + 0.6);
+            outcome = 'missOut';
+            crossX = nearSide * (halfGW + 0.65);
             crossY = 0.9 + Math.random() * 1.5;
           }
         } else {
@@ -2366,7 +2366,7 @@
             crossX = clamp(side * (1.1 + Math.random() * 2.1), -(halfGW - 0.9), halfGW - 0.9);
             crossY = 0.85 + Math.random() * 1.6;
           } else {
-            // 自チーム通常シュート失敗時：62%でGKセーブ、23%でポスト/クロスバー跳ね返り、15%で外側ネット
+            // 自チーム通常シュート失敗時：62%でGKセーブ、23%でポスト/クロスバー跳ね返り、15%で枠外シュート
             const rMiss = Math.random();
             if (rMiss < 0.23) {
               outcome = 'post';
@@ -2380,8 +2380,8 @@
                 crossY = goalH;
               }
             } else if (rMiss < 0.38) {
-              outcome = 'sideNet';
-              crossX = side * (halfGW + 0.62);
+              outcome = 'missOut';
+              crossX = side * (halfGW + 0.72);
               crossY = 0.85 + Math.random() * 1.8;
             } else {
               outcome = 'save';
@@ -2466,12 +2466,12 @@
           endY,
           targetGoalZ + outSign * (goalD + 11.5)
         );
-      } else if (outcome === 'sideNet') {
-        // ゴールの外側（サイドネットの外）へ抜ける終点
+      } else if (outcome === 'missOut') {
+        // ゴール枠の外側へ抜けてゴールラインを割る終点
         bs.endPos.set(
-          crossX + (crossX >= 0 ? 0.35 : -0.35),
+          crossX + (crossX >= 0 ? 0.45 : -0.45),
           Math.max(0.5, crossY * 0.9),
-          targetGoalZ + outSign * 1.4
+          targetGoalZ + outSign * 1.6
         );
       } else {
         // 通常ゴール／セーブ：枠内奥ネット手前（絶対に左右サイドネットを突き抜けないX範囲）
@@ -3680,7 +3680,7 @@
             return;
           }
         }
-        if (!bs.isSpecial && !bs.goalLineChecked && bs.shotOutcome !== 'post' && bs.shotOutcome !== 'sideNet' && (!bs.willScore || bs.caughtByTap)) {
+        if (!bs.isSpecial && !bs.goalLineChecked && bs.shotOutcome !== 'post' && bs.shotOutcome !== 'missOut' && (!bs.willScore || bs.caughtByTap)) {
           const reachedGkLine = (bz - gkSaveZ) * bs.outSign >= 0;
           if (reachedGkLine) {
             bs.goalLineChecked = true;
@@ -3696,7 +3696,7 @@
         const dzTotal = Math.abs(bs.goalZ - bs.startPos.z);
         const saveFrac = clamp(1 - 1.65 / Math.max(2.5, dzTotal), 0.55, 0.98);
         const timeToGkSave = bs.dur * bs.pGoalLine * saveFrac - bs.t;
-        if (!bs.gkDove && !bs.specialClashPending && timeToGkSave <= 0.44 && bs.shotOutcome !== 'sideNet') {
+        if (!bs.gkDove && !bs.specialClashPending && timeToGkSave <= 0.44 && bs.shotOutcome !== 'missOut') {
           bs.gkDove = true;
           defendGK.rotY = defendGK.team === 'away' ? 0 : Math.PI;
           defendGK.char.root.rotation.y = defendGK.rotY;
@@ -3762,19 +3762,27 @@
               cy >= 0 &&
               cy <= (goalH - this.ball.radius * 0.5);
 
-            if (!insideFrame || bs.shotOutcome === 'sideNet') {
-              goalObj.triggerShake(0.35);
-              this.sound.sfx('sideNet');
-              this.sound.say('sideNet', { priority: 2, queueAfterCurrent: true });
-              this._spawnComicPop('そとネット!!', cx, cy + 0.6, bs.goalZ, 'normal');
-              // 外側ネットに当たったボールをネット外へ落としてプレイを止め、守備側のゴールキックへ移行！
+            if (!insideFrame || bs.shotOutcome === 'missOut') {
+              // ゴール枠外へ抜けてゴールラインを割った（ネットは揺らさず、枠外シュート実況→ゴールキックで再開！）
+              this.sound.sfx('miss');
+              this.sound.say('shotMiss', { priority: 2, queueAfterCurrent: true });
+              this._spawnComicPop('わくの そと!!', cx, Math.min(goalH + 0.9, cy + 0.6), bs.goalZ, 'normal');
               const outSide = cx >= 0 ? 1 : -1;
-              this.ball.setPosition(
-                outSide * Math.max(halfGW + 0.75, Math.abs(cx)),
-                this.ball.radius,
-                bs.goalZ + bs.outSign * 0.65
-              );
-              this._startOutPause('goalKick', defendGK.team, outSide, 'sideNet');
+              const wentOverBar = Math.abs(cx) <= halfGW && cy > (goalH - this.ball.radius * 0.5);
+              if (wentOverBar) {
+                this.ball.setPosition(
+                  cx,
+                  this.ball.radius,
+                  bs.goalZ + bs.outSign * (this.PITCH.goalDepth + 1.2)
+                );
+              } else {
+                this.ball.setPosition(
+                  outSide * Math.max(halfGW + 0.85, Math.abs(cx)),
+                  this.ball.radius,
+                  bs.goalZ + bs.outSign * 0.95
+                );
+              }
+              this._startOutPause('goalKick', defendGK.team, outSide, 'shotMiss');
               return;
             }
 
@@ -5050,7 +5058,7 @@
           !bs.caughtByTap &&
           !bs.goalLineChecked &&
           bs.shotOutcome !== 'post' &&
-          bs.shotOutcome !== 'sideNet'
+          bs.shotOutcome !== 'missOut'
         ) {
           uiMode = 'catch';
         } else if (bs.mode === 'lobPass' && bs.lastTeam === 'home' && bs.directShotEligible) {

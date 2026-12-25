@@ -156,9 +156,9 @@
       { id: 'post_hit_01', style: 'excited', text: 'カーン！なんとポストにはじかれたー！', speak: 'カーン！なんと、ポストに、はじかれたー！' },
       { id: 'post_hit_02', style: 'normal', text: 'おしい！あとちょっとだったー！', speak: 'おしい！あと、ちょっとだったー！' }
     ],
-    sideNet: [
-      { id: 'side_net_01', style: 'normal', text: 'おっと、外側のネットに当たった！わくの外だ！', speak: 'おっと、そとがわのネットに、あたった！わくの、そとだ！' },
-      { id: 'side_net_02', style: 'normal', text: 'おしい！ゴールの外だー！', speak: 'おしい！ゴールの、そとだー！' }
+    shotMiss: [
+      { id: 'shot_miss_01', style: 'normal', text: 'おしいっ！シュートは ゴールの わくの そとだー！', speak: 'おしいっ！シュートは、ゴールの、わくの、そとだー！' },
+      { id: 'shot_miss_02', style: 'normal', text: 'あーっと はずれた！ゴールの わくの そとだー！', speak: 'あーっと、はずれた！ゴールの、わくの、そとだー！' }
     ],
     goalHome: [
       { id: 'goal_home_01', style: 'special', text: 'ゴーーール！やったー！見事に決まったーっ！', speak: 'ゴール！やったー！みごとに、きまったーっ！' },
@@ -251,7 +251,7 @@
     gkCatchAway:     { id: 'vo_save_enemy',     text: 'おしいっ！あいての キーパーに とめられたー！' },
     gkThrow:         { id: 'vo_gk_throw',       text: 'キーパー、すぐに みかたへ スロー！' },
     postHit:         { id: 'vo_post_hit',       text: 'カーン！なんと ポストに はじかれたー！' },
-    sideNet:         { id: 'vo_side_net',       text: 'おっと、そとの ネットに あたった！わくの そとだ！' },
+    shotMiss:        { id: 'vo_shot_miss',      text: 'おしいっ！シュートは ゴールの わくの そとだー！' },
     goalHome:        { id: 'vo_goal_player',    text: 'ゴーーール！きまったー！すごい シュートです！' },
     goalAway:        { id: 'vo_goal_enemy',     text: 'あーっと！ゴールを きめられた！まだまだ これからだ！' },
     tensionFullHome: { id: 'vo_tension_max',    text: 'テンション マックス！ひっさつシュートが うてるぞー！' },
