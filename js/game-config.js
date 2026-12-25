@@ -42,11 +42,13 @@
     gkMove: 3.3,          // GKの横移動速度（従来の半分）
     slideBurst: 6.8,      // スライディング突進速度
     slideDuration: 0.48,  // スライディング継続時間（秒）
-    passSpeed: 21.0,      // パスボールの初速
-    normalShotMinDur: 0.78, // 通常シュートの最短飛行時間（キャッチ操作しやすい速度）
-    normalShotMaxDur: 1.38, // 超ロングシュートの最長飛行時間
-    specialShotDur: 1.05,   // ひっさつシュートの飛行時間
-    gkThrowSpeed: 19.5    // GKキャッチ後のスロー速度
+    passSpeed: 21.0,        // 通常パスボールの基準初速（1.0倍時）
+    normalShotMinDur: 0.78, // 通常シュートの基準最短飛行時間（1.0倍時）
+    normalShotMaxDur: 1.38, // 超ロングシュートの基準最長飛行時間（1.0倍時）
+    randomSpeedMin: 0.5,    // 通常パス・通常シュートのランダム速度倍率（下限：半速）
+    randomSpeedMax: 1.0,    // 通常パス・通常シュートのランダム速度倍率（上限：標準速）
+    specialShotDur: 1.05,   // ひっさつシュートの飛行時間（そのまま維持）
+    gkThrowSpeed: 19.5      // GKキャッチ後のスロー速度
   };
 
   /** 守備・奪取・インターセプト・ファウル／カード判定設定 */

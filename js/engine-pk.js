@@ -250,8 +250,11 @@
       bs.isSpecial = false;
       bs.caughtByTap = false;
       bs.gkDove = false;
+      const speedMult = this._rollNormalBallSpeedMult();
+      const baseDur = this.pk.turn === 'away' ? 1.12 : 0.78;
       bs.t = 0;
-      bs.dur = this.pk.turn === 'away' ? 1.12 : 0.78;
+      bs.speedMult = speedMult;
+      bs.dur = baseDur / speedMult; // PK通常シュートも0.5〜1.0倍のランダム速度
       bs.pGkPlane = 0.82; // p=0.82 でちょうどGKの手元Z面（saveZ）を通過
       bs.pkAimX = safeX;
       bs.pkAimY = safeY;
@@ -288,20 +291,23 @@
       bs.caughtByTap = true;
       bs.willScore = false;
 
-      // GKがすでに別方向へ飛び始めていても、即座にボールの正確な座標 (pkAimX, pkAimY) へ両手を伸ばしてダイブし直す
+      // 既にダイブ開始済み、またはGKライン到着直前（0.55秒以内）なら即座に正確な座標へダイブし直す
+      // 早めにタップされた場合は、到着0.44秒前の自然なタイミングでダイブが発動する
       const keeper = this.pk.keeper;
       const timeToSave = Math.max(0.14, bs.dur * bs.pGkPlane - bs.t);
-      const keeperFaceSign = (bs.pkOutSign < 0) ? 1 : -1;
-      bs.gkDove = true;
-      keeper.rotY = bs.pkOutSign < 0 ? 0 : Math.PI;
-      keeper.char.root.rotation.y = keeper.rotY;
-      keeper.char.playAction('keeperDive', {
-        startX: keeper.char.bodyRoot.position.x,
-        hitX: bs.pkAimX * keeperFaceSign,
-        hitY: bs.pkAimY,
-        dur: timeToSave,
-        loop: false
-      });
+      if (bs.gkDove || timeToSave <= 0.55) {
+        const keeperFaceSign = (bs.pkOutSign < 0) ? 1 : -1;
+        bs.gkDove = true;
+        keeper.rotY = bs.pkOutSign < 0 ? 0 : Math.PI;
+        keeper.char.root.rotation.y = keeper.rotY;
+        keeper.char.playAction('keeperDive', {
+          startX: keeper.char.bodyRoot.position.x,
+          hitX: bs.pkAimX * keeperFaceSign,
+          hitY: bs.pkAimY,
+          dur: timeToSave,
+          loop: false
+        });
+      }
 
       this.sound.sfx('catch');
       this._spawnComicPop('ナイスセーブ!!', this.ball.group.position.x, this.ball.group.position.y + 1.0, this.ball.group.position.z, 'catch');
@@ -464,7 +470,7 @@
         }
 
         this.ball.setPosition(bx, Math.max(this.ball.radius, by), bz);
-        this.ball.mesh.rotation.x += dt * 18;
+        this.ball.mesh.rotation.x += dt * (18 * (bs.speedMult || 1));
 
         if (this.pk.isMatchPK) {
           this.replay.record(dt, this.players, this.ball);

@@ -155,6 +155,7 @@
         netRipPos: new THREE.Vector3(),
         t: 0,
         dur: 1,
+        speedMult: 1.0,
         pGoalLine: 0.86,
         pGkPlane: 0.82,
         pkAimX: 0,
@@ -860,20 +861,25 @@
 
       this.ballState.caughtByTap = true;
       this.ballState.willScore = false;
-      // 既に逆サイドへダイブ開始していた場合も、即座にボール軌道へダイブ先を上書き！
+      // 遅い通常シュートで早めにタップされた場合は、GKライン到着直前（0.44秒前）の自然なダイブに任せ、
+      // 既にダイブ済み・または到着直前（0.55秒以内）なら即座にボール軌道へダイブ先を上書きする
       const homeGK = this.homePlayers[0];
-      const rem = Math.max(0.14, this.ballState.dur * this.ballState.pGoalLine - this.ballState.t);
-      homeGK.rotY = Math.PI;
-      homeGK.char.root.rotation.y = Math.PI;
-      const relX = this.ballState.goalCrossPos.x - homeGK.x;
-      this.ballState.gkDove = true;
-      homeGK.char.playAction('keeperDive', {
-        startX: homeGK.char.bodyRoot.position.x,
-        hitX: clamp(-relX, -3.9, 3.9),
-        hitY: clamp(this.ballState.goalCrossPos.y, 0.7, 2.75),
-        dur: rem,
-        loop: false
-      });
+      const dzTotal = Math.abs(this.ballState.goalZ - this.ballState.startPos.z);
+      const saveFrac = clamp(1 - 1.65 / Math.max(2.5, dzTotal), 0.55, 0.98);
+      const rem = Math.max(0.14, this.ballState.dur * this.ballState.pGoalLine * saveFrac - this.ballState.t);
+      if (this.ballState.gkDove || rem <= 0.55) {
+        homeGK.rotY = Math.PI;
+        homeGK.char.root.rotation.y = Math.PI;
+        const relX = this.ballState.goalCrossPos.x - homeGK.x;
+        this.ballState.gkDove = true;
+        homeGK.char.playAction('keeperDive', {
+          startX: homeGK.char.bodyRoot.position.x,
+          hitX: clamp(-relX, -3.9, 3.9),
+          hitY: clamp(this.ballState.goalCrossPos.y, 0.7, 2.75),
+          dur: rem,
+          loop: false
+        });
+      }
       this.sound.sfx('catch');
       this._spawnComicPop('キャッチOK!!', this.ball.group.position.x, this.ball.group.position.y + 1.1, this.ball.group.position.z, 'catch');
       this.tapPulse.trigger(this.ball.group.position.x, this.ball.group.position.z, '#4ade80');
@@ -1003,10 +1009,19 @@
       return clamp(minDist / 8, 0, 1);
     }
 
+    /** 通常パス・通常シュート用のランダム速度倍率（0.5〜1.0倍）を抽選 */
+    _rollNormalBallSpeedMult() {
+      const minR = this.cfg.SPEED.randomSpeedMin || 0.5;
+      const maxR = this.cfg.SPEED.randomSpeedMax || 1.0;
+      return minR + Math.random() * Math.max(0, maxR - minR);
+    }
+
     _executePass(fromP, toP) {
       this._clearMoveTarget();
       const dist = dist2D(fromP.x, fromP.z, toP.x, toP.z);
-      const dur = clamp(dist / this.cfg.SPEED.passSpeed, 0.24, 1.35);
+      const speedMult = this._rollNormalBallSpeedMult();
+      const baseDur = clamp(dist / this.cfg.SPEED.passSpeed, 0.24, 1.35);
+      const dur = baseDur / speedMult;
 
       // キックの向き合わせ＆モーション＆気合い表情
       fromP.rotY = Math.atan2(toP.x - fromP.x, toP.z - fromP.z);
@@ -1030,6 +1045,7 @@
       );
       bs.t = 0;
       bs.dur = dur;
+      bs.speedMult = speedMult;
       bs.arcH = clamp(dist * 0.06, 0.2, 1.8);
 
       this.sound.sfx('pass');
@@ -1077,6 +1093,7 @@
       bs.endPos.set(targetX, this.ball.radius, targetZ);
       bs.t = 0;
       bs.dur = dur;
+      bs.speedMult = 1.0;
       // 敵の頭上を越える大きくきれいな弧（ロブ弾道）
       bs.arcH = clamp(2.8 + dist * 0.16, 3.2, 8.2);
 
@@ -1458,12 +1475,18 @@
         ? (shotDef || this.cfg.SPECIAL_SHOTS[team][0])
         : null;
       let dur;
+      let speedMult = 1.0;
       if (isSpecial) {
-        dur = (activeDef.dur || this.cfg.SPEED.specialShotDur) + 0.34; // ネット突き破り後の飛翔時間込み
-      } else if (team === 'away') {
-        dur = clamp(0.92 + dist * 0.012, 1.0, 1.48);
+        dur = (activeDef.dur || this.cfg.SPEED.specialShotDur) + 0.34; // ひっさつは速度そのまま（ネット突き破り後の飛翔時間込み）
       } else {
-        dur = clamp(0.68 + dist * 0.013, this.cfg.SPEED.normalShotMinDur, this.cfg.SPEED.normalShotMaxDur);
+        speedMult = this._rollNormalBallSpeedMult();
+        if (team === 'away') {
+          const baseDur = clamp(0.92 + dist * 0.012, 1.0, 1.48);
+          dur = baseDur / speedMult; // 敵の通常シュート速度を0.5〜1.0倍でランダム決定
+        } else {
+          const baseDur = clamp(0.68 + dist * 0.013, this.cfg.SPEED.normalShotMinDur, this.cfg.SPEED.normalShotMaxDur);
+          dur = baseDur / speedMult; // 味方の通常シュート速度を0.5〜1.0倍でランダム決定
+        }
       }
 
       bs.mode = 'shot';
@@ -1487,6 +1510,7 @@
       bs.shockTimer = 0;
       bs.t = 0;
       bs.dur = dur;
+      bs.speedMult = speedMult;
       bs.pGoalLine = isSpecial ? (activeDef.pGoalLine || 0.68) : 0.84;
       bs.zigzagPts = [];
       bs.zigzagCornerPassed = 0;
@@ -1746,6 +1770,7 @@
       bs.endPos.set(best.x, this.ball.radius, best.z);
       bs.t = 0;
       bs.dur = clamp(dist / this.cfg.SPEED.gkThrowSpeed, 0.35, 1.35);
+      bs.speedMult = 1.0;
       bs.arcH = clamp(dist * 0.14, 1.4, 4.2);
 
       this.sound.sfx('pass');
@@ -2246,7 +2271,7 @@
         const bz = bs.startPos.z + (bs.endPos.z - bs.startPos.z) * p;
         const by = this.ball.radius + Math.sin(p * Math.PI) * bs.arcH + (1 - p) * (bs.startPos.y - this.ball.radius);
         this.ball.setPosition(bx, by, bz);
-        this.ball.mesh.rotation.x += dt * (bs.mode === 'lobPass' ? 11 : 13);
+        this.ball.mesh.rotation.x += dt * (bs.mode === 'pass' ? 13 * (bs.speedMult || 1) : (bs.mode === 'lobPass' ? 11 : 13));
         this.ball.update(dt, this.clockTime, this.particles);
 
         // パス軌道上のインターセプト判定（ロブパスは高く頭上を越えている間はカットされず、低い高度 by < 2.15 のときだけインターセプト可能！）
@@ -2382,8 +2407,8 @@
 
         by = Math.max(this.ball.radius, by);
         this.ball.setPosition(bx, by, bz);
-        this.ball.mesh.rotation.x += dt * (bs.isSpecial ? 28 : 16);
-        this.ball.mesh.rotation.y += dt * (bs.isSpecial ? 18 : 6);
+        this.ball.mesh.rotation.x += dt * (bs.isSpecial ? 28 : 16 * (bs.speedMult || 1));
+        this.ball.mesh.rotation.y += dt * (bs.isSpecial ? 18 : 6 * (bs.speedMult || 1));
         this.ball.update(dt, this.clockTime, this.particles);
 
         // 必殺シュートの専用3Dエフェクト更新＆衝撃波リング＆クリムゾンファング爪発動
@@ -2451,9 +2476,11 @@
           }
         }
 
-        // ゴールライン到達の約0.44秒前に守備側GKがダイブ開始！（20%ひっさつ対決時は正面で受け止める）
-        const timeToGoalLine = bs.dur * bs.pGoalLine - bs.t;
-        if (!bs.gkDove && !bs.specialClashPending && timeToGoalLine <= 0.44 && bs.shotOutcome !== 'sideNet') {
+        // GK立ち位置ライン到達の約0.44秒前に守備側GKがダイブ開始！（半速シュートでも至近距離〜ロングまで自然なタイミングで飛ぶ）
+        const dzTotal = Math.abs(bs.goalZ - bs.startPos.z);
+        const saveFrac = clamp(1 - 1.65 / Math.max(2.5, dzTotal), 0.55, 0.98);
+        const timeToGkSave = bs.dur * bs.pGoalLine * saveFrac - bs.t;
+        if (!bs.gkDove && !bs.specialClashPending && timeToGkSave <= 0.44 && bs.shotOutcome !== 'sideNet') {
           bs.gkDove = true;
           defendGK.rotY = defendGK.team === 'away' ? 0 : Math.PI;
           defendGK.char.root.rotation.y = defendGK.rotY;
@@ -2463,7 +2490,7 @@
           defendGK.char.playAction('keeperDive', {
             hitX: diveX,
             hitY: clamp(bs.goalCrossPos.y, 0.7, 2.75),
-            dur: Math.max(0.22, timeToGoalLine - 0.04),
+            dur: Math.max(0.22, timeToGkSave - 0.03),
             loop: false
           });
         }
@@ -3160,13 +3187,17 @@
           continue;
         }
 
-        // 7. パス飛翔中：軌道近くの敵が少しだけインターセプトを狙って寄る（ロブパス時は落下点近くのみ競り合う）
+        // 7. パス飛翔中：軌道近くの敵が少しだけインターセプトを狙って寄る（通常パスはその回のランダム速度に応じて寄り幅をバランス調整）
         if ((bs.mode === 'pass' || bs.mode === 'lobPass') && bs.lastTeam !== p.team) {
-          const targetX = bs.mode === 'lobPass' ? bs.endPos.x : bx;
-          const targetZ = bs.mode === 'lobPass' ? bs.endPos.z : bz;
+          const isLob = bs.mode === 'lobPass';
+          const targetX = isLob ? bs.endPos.x : bx;
+          const targetZ = isLob ? bs.endPos.z : bz;
           const dBall = dist2D(p.x, p.z, targetX, targetZ);
-          if (dBall < 6.8) {
-            this._movePlayerToward(p, targetX, targetZ, this.cfg.SPEED.supportRun * 0.85, dt);
+          const ratio01 = clamp(((bs.speedMult || 1) - 0.5) / 0.5, 0, 1);
+          const chaseRadius = isLob ? 6.8 : (4.8 + ratio01 * 2.0);
+          if (dBall < chaseRadius) {
+            const chaseRate = isLob ? 0.85 : (0.48 + ratio01 * 0.37);
+            this._movePlayerToward(p, targetX, targetZ, this.cfg.SPEED.supportRun * chaseRate, dt);
             SoccerGame.MatchAssets.updateMatchCharacter(p.char, dt, this.clockTime + i * 0.3);
             continue;
           }
@@ -3531,54 +3562,73 @@
       }
     }
 
-    /** 試合中のダイナミック追従カメラ（縦向きFire HD 8で味方・相手ゴール・守備が見やすい角度） */
+    /** 試合中のダイナミック追従カメラ（縦向きFire HD 8でも左右端のボールを絶対に画面外へ逃さない追従） */
     _updateMatchCamera(dt) {
       const bx = this.ball.group.position.x;
       const by = this.ball.group.position.y;
       const bz = this.ball.group.position.z;
       const bs = this.ballState;
+      const isPortrait = this.camera.aspect < 0.95;
+      const halfW = this.PITCH.halfW;
 
       // 高空を舞うひっさつ（ギャラクシーメテオ／ミラクルレインボー砲）はやや斜めから視線を上げて美しいアーチ／降下全体を見せる！
       if (bs.mode === 'shot' && bs.isSpecial && (bs.specialId === 'galaxy_meteor' || bs.specialId === 'miracle_rainbow')) {
-        const camY = (this.camera.aspect < 0.95 ? 22.0 : 18.5) + by * 0.32;
-        const sideShift = bs.specialId === 'miracle_rainbow' ? 11.5 : 8.5;
+        const camY = (isPortrait ? 22.0 : 18.5) + by * 0.32;
+        // サイド端から撃ってもボールが見切れないよう、ピッチ中央側へ少しだけ振る
+        const inwardDir = bx >= 0 ? -1 : 1;
+        const sideShift = (bs.specialId === 'miracle_rainbow' ? 1.0 : 0.75) * (isPortrait ? 5.5 : 10.0);
         this._camTargetPos.set(
-          clamp(bx * 0.42 + sideShift, -18, 18),
+          clamp(bx * (isPortrait ? 0.86 : 0.64) + inwardDir * sideShift, -(halfW - 0.5), halfW - 0.5),
           camY,
           clamp(bz + 26.5, -14, 66)
         );
         this._camLookAt.set(
-          clamp(bx * 0.55, -14, 14),
+          clamp(bx * (isPortrait ? 0.90 : 0.72), -(halfW - 1.2), halfW - 1.2),
           Math.max(1.6, by * 0.56),
           clamp(bz * 0.62 + bs.goalZ * 0.38, -this.PITCH.halfL, this.PITCH.halfL)
         );
       } else if (bs.mode === 'shot' && bs.shotTeam === 'away') {
-        // 敵シュート飛来時は自ゴール＆ボール（および敵ひっさつの螺旋・虎・爪）が見やすい視点へ素早く寄る
-        const pullBack = bs.isSpecial ? 24 : 19;
-        const camH = bs.isSpecial ? 17.5 : 13.5;
-        this._camTargetPos.set(clamp(bx * 0.55, -14, 14), camH, clamp(bz + pullBack, 26, 62));
-        this._camLookAt.set(bx * 0.45, 1.8, Math.min(this.PITCH.halfL, bz + 4));
+        // 敵シュート飛来時はサイドからのシュートも含め、ボールと自ゴールを確実にフレーム内へ収める
+        const pullBack = bs.isSpecial ? 24 : 19.5;
+        const camH = bs.isSpecial ? 17.5 : 14.2;
+        const camX = isPortrait
+          ? clamp(bx * 0.92, -(halfW - 0.8), halfW - 0.8)
+          : clamp(bx * 0.72, -(halfW - 4.0), halfW - 4.0);
+        const lookX = isPortrait
+          ? clamp(bx * 0.88, -(halfW - 1.5), halfW - 1.5)
+          : clamp(bx * 0.68, -(halfW - 5.0), halfW - 5.0);
+        this._camTargetPos.set(camX, camH, clamp(bz + pullBack, 26, 62));
+        this._camLookAt.set(lookX, 1.8, Math.min(this.PITCH.halfL, bz + 4));
       } else {
         const isHomeAttack = bs.lastTeam === 'home';
         const lookShiftZ = isHomeAttack ? -8.5 : 3.0;
         const camOffsetZ = isHomeAttack ? 23.5 : 26.5;
-        const camY = this.camera.aspect < 0.95 ? 25.5 : 21.5;
+        const camY = isPortrait ? 25.5 : 21.5;
+
+        // 縦向き画面は横の視野が狭いため、タッチライン際（±28m）までしっかり横追従してボールを見失わないようにする
+        const camX = isPortrait
+          ? clamp(bx * 0.96, -halfW, halfW)
+          : clamp(bx * 0.80, -(halfW - 3.5), halfW - 3.5);
+        const lookX = isPortrait
+          ? clamp(bx * 0.92, -(halfW - 1.0), halfW - 1.0)
+          : clamp(bx * 0.76, -(halfW - 4.5), halfW - 4.5);
 
         this._camTargetPos.set(
-          clamp(bx * 0.62, -16, 16),
+          camX,
           camY,
           clamp(bz + camOffsetZ, -20, 62)
         );
         this._camLookAt.set(
-          clamp(bx * 0.45, -14, 14),
+          lookX,
           1.1,
           clamp(bz + lookShiftZ, -this.PITCH.halfL, this.PITCH.halfL - 2)
         );
       }
 
-      const smooth = Math.min(1, dt * 4.5);
-      this.camera.position.lerp(this._camTargetPos, smooth);
-      this._camCurLook.lerp(this._camLookAt, Math.min(1, dt * 6.5));
+      const posSmooth = Math.min(1, dt * 7.2);
+      const lookSmooth = Math.min(1, dt * 9.5);
+      this.camera.position.lerp(this._camTargetPos, posSmooth);
+      this._camCurLook.lerp(this._camLookAt, lookSmooth);
       this.camera.lookAt(this._camCurLook);
     }
 
