@@ -63,6 +63,12 @@
     goalKickAway: [
       { id: 'goal_kick_away_01', style: 'normal', text: 'ライバルのゴールキックで再開です！', speak: 'ライバルの、ゴールキックで、さいかいです！' }
     ],
+    throwInHome: [
+      { id: 'throw_in_home_01', style: 'excited', text: 'タッチラインを割った！キミのスローインだ！', speak: 'タッチラインを、わった！キミの、スローインだ！' }
+    ],
+    throwInAway: [
+      { id: 'throw_in_away_01', style: 'normal', text: 'タッチラインを割った！ライバルのスローインです！', speak: 'タッチラインを、わった！ライバルの、スローインです！' }
+    ],
     interceptHome: [
       { id: 'intercept_home_01', style: 'excited', text: 'ナイスカット！パスを奪ったー！', speak: 'ナイス、カット！パスを、うばったー！' },
       { id: 'intercept_home_02', style: 'excited', text: '見事なインターセプトだ！', speak: 'みごとな、インターセプトだ！' }
@@ -213,6 +219,8 @@
     cornerKickAway:  { id: 'vo_corner_kick_enemy',  text: 'ピンチ！ライバルの コーナーキックだ！' },
     goalKickHome:    { id: 'vo_goal_kick_player',   text: 'キミの ゴールキックから さいかいだ！' },
     goalKickAway:    { id: 'vo_goal_kick_enemy',    text: 'ライバルの ゴールキックで さいかいです！' },
+    throwInHome:     { id: 'vo_throw_in_player',    text: 'タッチラインを わった！キミの スローインだ！' },
+    throwInAway:     { id: 'vo_throw_in_enemy',     text: 'タッチラインを わった！ライバルの スローインです！' },
     interceptHome:   { id: 'vo_steal_player',   text: 'ナイス ディフェンス！ボールを うばったー！' },
     interceptAway:   { id: 'vo_steal_enemy',    text: 'あーっと！ボールを うばわれたー！' },
     slideStealHome:  { id: 'vo_steal_player',   text: 'ナイス スライディング！ボールを うばったー！' },

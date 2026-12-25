@@ -1000,6 +1000,43 @@
       return;
     }
 
+    if (type === 'throwInHold') {
+      // スローイン構え：ボールを両手で頭上高く掲げて狙いを定めるモーション
+      const sway = Math.sin(clockTime * 3.2) * 0.05;
+      ch.bodyRoot.position.set(0, Math.abs(sway) * 0.35, 0);
+      ch.bodyRoot.rotation.set(-0.14 + sway, 0, 0);
+      ch.headGroup.rotation.set(0.08, 0, 0);
+      ch.leftArm.rotation.set(-2.75, 0.28, -0.25);
+      ch.rightArm.rotation.set(-2.75, -0.28, 0.25);
+      ch.leftLeg.pivot.rotation.set(-0.18, 0, 0);
+      ch.rightLeg.pivot.rotation.set(0.18, 0, 0);
+      Soccer3D.updateCharacterShadow(ch);
+      return;
+    }
+
+    if (type === 'throwInThrow') {
+      // スローイン投擲：後ろへ反ってから両腕を勢いよく前へ振り下ろす
+      a.t += dt;
+      const p = Math.min(1, a.t / Math.max(0.12, a.dur || 0.45));
+      const swing = p < 0.32 ? -(p / 0.32) * 0.45 : (-0.45 + ((p - 0.32) / 0.68) * 1.15);
+      const armX = p < 0.32 ? (-2.75 - (p / 0.32) * 0.35) : (-3.1 + ((p - 0.32) / 0.68) * 2.15);
+      ch.bodyRoot.position.set(0, Math.sin(p * Math.PI) * 0.12, 0);
+      ch.bodyRoot.rotation.set(swing * 0.65, 0, 0);
+      ch.headGroup.rotation.set(-swing * 0.25, 0, 0);
+      ch.leftArm.rotation.set(armX, 0.22, -0.22);
+      ch.rightArm.rotation.set(armX, -0.22, 0.22);
+      ch.leftLeg.pivot.rotation.set(-0.22, 0, 0);
+      ch.rightLeg.pivot.rotation.set(0.24, 0, 0);
+      if (p >= 1 && !a.loop) {
+        a.type = 'idle';
+        a.t = 0;
+        a.loop = true;
+        ch.resetPose();
+      }
+      Soccer3D.updateCharacterShadow(ch);
+      return;
+    }
+
     if (type === 'gkStruggle') {
       // ひっさつシュートを受け止めて必死にブルブル踏ん張るコミカルポーズ
       a.t += dt;

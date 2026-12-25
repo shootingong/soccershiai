@@ -240,10 +240,15 @@
         </button>
       </div>
 
-      <!-- 左下はじっこ：小さい「ひっさつ」練習・鑑賞ボタン -->
-      <button id="btn-open-sim" class="title-corner-sim" type="button">
-        🔥 わざをみる
-      </button>
+      <!-- 左下はじっこ：ひっさつ＆セットプレー練習シミュレーターボタン -->
+      <div class="title-corner-sim-group">
+        <button id="btn-open-sim" class="title-corner-sim" type="button">
+          🔥 わざをみる
+        </button>
+        <button id="btn-open-setpiece-sim" class="title-corner-setpiece" type="button">
+          ⚽ セットプレー
+        </button>
+      </div>
 
       <!-- 右下はじっこ：小さい「あそびかた」ボタン -->
       <button id="btn-open-howto" class="title-corner-howto" type="button">
@@ -307,6 +312,53 @@
           <button type="button" class="sim-shot-btn shot-tiger" data-shot="blaze_tiger">🐯 ブレイズタイガー</button>
           <button type="button" class="sim-shot-btn shot-hurricane" data-shot="dark_hurricane">🌪️ ダークハリケーン</button>
           <button type="button" class="sim-shot-btn shot-crimson" data-shot="crimson_fang">⚔️ クリムゾンファング</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- セットプレー れんしゅう（シミュレーター）UI -->
+    <section id="sp-sim-overlay" class="sim-overlay hidden">
+      <!-- 上部バー：えらぶ／もういっかい／タイトルへ -->
+      <div class="sim-top-bar">
+        <button id="btn-sp-sim-retry" class="sim-top-btn sp-retry-btn hidden" type="button">🔄 もういっかい</button>
+        <button id="btn-sp-sim-pick" class="sim-top-btn hidden" type="button">⚙️ えらぶ</button>
+        <button id="btn-sp-sim-exit" class="sim-top-btn sim-exit-btn" type="button">🏠 タイトルへ</button>
+      </div>
+
+      <!-- 下部コントロールパネル（5種のセットプレーをすぐに体験！） -->
+      <div id="sp-sim-panel" class="sim-panel">
+        <div class="sim-header">
+          <span class="sim-title sp-sim-title">⚽ セットプレー れんしゅう</span>
+          <span class="sim-sub">えらんで すぐ チャレンジ！</span>
+        </div>
+
+        <!-- チーム＆いちオプション -->
+        <div class="sim-options-row">
+          <div class="sim-opt-group">
+            <span class="sim-opt-label">チーム</span>
+            <div class="sim-seg" id="sp-sim-team-seg">
+              <button type="button" class="sim-seg-btn active" data-team="home">キミ</button>
+              <button type="button" class="sim-seg-btn" data-team="away">ライバル</button>
+            </div>
+          </div>
+          <div class="sim-opt-group">
+            <span class="sim-opt-label">いち</span>
+            <div class="sim-seg" id="sp-sim-pos-seg">
+              <button type="button" class="sim-seg-btn" data-pos="left">ひだり</button>
+              <button type="button" class="sim-seg-btn active" data-pos="center">まんなか</button>
+              <button type="button" class="sim-seg-btn" data-pos="right">みぎ</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- 5種のセットプレーボタン -->
+        <div class="sim-team-label team-home-tag">🎯 れんしゅうする プレーを えらぼう（5しゅ）</div>
+        <div class="sp-sim-grid">
+          <button type="button" class="sim-shot-btn sp-btn-fk" data-sp="freeKick">🎯 フリーキック</button>
+          <button type="button" class="sim-shot-btn sp-btn-gk" data-sp="goalKick">🥅 ゴールキック</button>
+          <button type="button" class="sim-shot-btn sp-btn-pk" data-sp="pk">⚡ PK</button>
+          <button type="button" class="sim-shot-btn sp-btn-ck" data-sp="cornerKick">🚩 コーナーキック</button>
+          <button type="button" class="sim-shot-btn sp-btn-ti" data-sp="throwIn">🙌 スローイン</button>
         </div>
       </div>
     </section>
@@ -449,6 +501,7 @@
   <script src="./js/replay.js"></script>
   <script src="./js/game-engine.js"></script>
   <script src="./js/engine-special.js"></script>
+  <script src="./js/engine-setpiece-sim.js"></script>
   <script src="./js/engine-pk.js"></script>
   <script src="./js/engine-halftime.js"></script>
   <script src="./js/main.js"></script>

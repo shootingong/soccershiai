@@ -84,6 +84,7 @@
     const titleFsIconExit = document.getElementById('title-fs-icon-exit');
     const btnStartMatch = document.getElementById('btn-start-match');
     const btnOpenSim = document.getElementById('btn-open-sim');
+    const btnOpenSetPieceSim = document.getElementById('btn-open-setpiece-sim');
     const btnOpenHowto = document.getElementById('btn-open-howto');
 
     const simOverlay = document.getElementById('sim-overlay');
@@ -95,10 +96,22 @@
     const btnSimSkip = document.getElementById('btn-sim-skip');
     const simDistBtns = document.querySelectorAll('#sim-dist-seg .sim-seg-btn');
     const simClashBtns = document.querySelectorAll('#sim-clash-seg .sim-seg-btn');
-    const simShotBtns = document.querySelectorAll('.sim-shot-btn');
+    const simShotBtns = document.querySelectorAll('#sim-panel .sim-shot-btn');
 
     let simDistMode = 'mid';
     let simClashMode = 'none';
+
+    const spSimOverlay = document.getElementById('sp-sim-overlay');
+    const spSimPanel = document.getElementById('sp-sim-panel');
+    const btnSpSimRetry = document.getElementById('btn-sp-sim-retry');
+    const btnSpSimPick = document.getElementById('btn-sp-sim-pick');
+    const btnSpSimExit = document.getElementById('btn-sp-sim-exit');
+    const spSimTeamBtns = document.querySelectorAll('#sp-sim-team-seg .sim-seg-btn');
+    const spSimPosBtns = document.querySelectorAll('#sp-sim-pos-seg .sim-seg-btn');
+    const spSimActionBtns = document.querySelectorAll('#sp-sim-panel .sim-shot-btn');
+
+    let spSimTeam = 'home';
+    let spSimPos = 'center';
 
     const howtoScreen = document.getElementById('howto-screen');
     const btnCloseHowto = document.getElementById('btn-close-howto');
@@ -348,6 +361,25 @@
           if (simReplayBar) simReplayBar.classList.add('hidden');
         }
       },
+      onSetPieceSimState(inSim, isPlaying) {
+        if (!spSimOverlay) return;
+        spSimOverlay.classList.toggle('hidden', !inSim);
+        if (spSimPanel) spSimPanel.classList.toggle('hidden', !inSim || isPlaying);
+        if (btnSpSimRetry) btnSpSimRetry.classList.toggle('hidden', !inSim || !isPlaying);
+        if (btnSpSimPick) btnSpSimPick.classList.toggle('hidden', !inSim || !isPlaying);
+        if (inSim && isPlaying) {
+          hud.classList.remove('hidden', 'halftime-active', 'pk-active', 'replay-active');
+          hud.classList.add('setpiece-sim-mode');
+          hudBottom.classList.remove('hidden');
+          minimapWrap.classList.remove('hidden');
+        } else {
+          hud.classList.add('hidden');
+          hud.classList.remove('setpiece-sim-mode', 'pk-active', 'replay-active', 'banner-showing', 'cutin-showing', 'catch-active');
+          if (playGuidePill) playGuidePill.classList.add('hidden');
+          replayHud.classList.add('hidden');
+          pkPanel.classList.add('hidden');
+        }
+      },
       onHalftime(active, info) {
         hud.classList.toggle('halftime-active', active);
         halftimeOverlay.classList.toggle('hidden', !active);
@@ -408,9 +440,11 @@
           state.uiMode === 'attack' ||
           state.uiMode === 'freeKickHome' ||
           state.uiMode === 'cornerKickHome' ||
-          state.uiMode === 'goalKickHome';
+          state.uiMode === 'goalKickHome' ||
+          state.uiMode === 'throwInHome';
         const isCornerHome = state.uiMode === 'cornerKickHome';
         const isGoalKickHome = state.uiMode === 'goalKickHome';
+        const isThrowInHome = state.uiMode === 'throwInHome';
         const isDefense = state.uiMode === 'defense';
         const isCatch = state.uiMode === 'catch';
         const isHotChance = Boolean(state.isHotChance);
@@ -446,7 +480,7 @@
           }
           if (shootGaugeWrap) {
             shootGaugeWrap.classList.toggle('hidden', hideCircleBtn);
-            shootGaugeWrap.classList.toggle('special-ready', full && !isPKAim && !isDefense && !isCornerHome && !isGoalKickHome);
+            shootGaugeWrap.classList.toggle('special-ready', full && !isPKAim && !isDefense && !isCornerHome && !isGoalKickHome && !isThrowInHome);
             shootGaugeWrap.classList.toggle('pk-mode', isPKMode);
           }
 
@@ -469,6 +503,11 @@
             btnShootIcon.textContent = '🥅';
             btnShootLabel.textContent = 'ける';
             btnShoot.setAttribute('aria-label', 'ゴールキックをける');
+          } else if (isThrowInHome) {
+            currentCircleAction = 'shoot';
+            btnShootIcon.textContent = '🙌';
+            btnShootLabel.textContent = 'なげる';
+            btnShoot.setAttribute('aria-label', 'スローインをなげる');
           } else if (isDefense) {
             currentCircleAction = 'defense';
             btnShootIcon.textContent = '💨';
@@ -516,6 +555,12 @@
                 guideCls += ' guide-chance';
               } else if (state.uiMode === 'goalKickAway') {
                 guideText = '🥅 ライバルの ゴールキック！ じゅんびしよう！';
+              } else if (state.uiMode === 'throwInHome') {
+                guideText = '🙌 スローイン！ みかた か ばしょを タップして なげよう！';
+                guideCls += ' guide-chance';
+              } else if (state.uiMode === 'throwInAway') {
+                guideText = '🙌 ライバルの スローイン！ パスを けいかいしよう！';
+                guideCls += ' guide-defense';
               } else if (state.uiMode === 'attack') {
                 if (full) {
                   guideText = '🔥 ひっさつ まんたん！ まるボタンで はっしゃ！';
@@ -723,6 +768,62 @@
         if (shotId) engine.runSpecialSim(shotId, simDistMode, simClashMode);
       });
     });
+
+    // セットプレー れんしゅう（シミュレーター）操作
+    if (btnOpenSetPieceSim) {
+      btnOpenSetPieceSim.addEventListener('click', () => {
+        SoccerGame.Sound.unlock();
+        titleScreen.classList.add('hidden');
+        if (howtoScreen) howtoScreen.classList.add('hidden');
+        if (simOverlay) simOverlay.classList.add('hidden');
+        hud.classList.add('hidden');
+        engine.enterSetPieceSimMode();
+      });
+    }
+    if (btnSpSimExit) {
+      btnSpSimExit.addEventListener('click', () => {
+        SoccerGame.Sound.unlock();
+        hideBanner();
+        cutinOverlay.classList.add('hidden');
+        hud.classList.remove('cutin-showing', 'setpiece-sim-mode');
+        engine.exitSetPieceSimMode();
+        if (spSimOverlay) spSimOverlay.classList.add('hidden');
+        titleScreen.classList.remove('hidden');
+      });
+    }
+    if (btnSpSimPick) {
+      btnSpSimPick.addEventListener('click', () => {
+        SoccerGame.Sound.unlock();
+        hideBanner();
+        engine.stopSetPieceSimPlayback();
+      });
+    }
+    if (btnSpSimRetry) {
+      btnSpSimRetry.addEventListener('click', () => {
+        SoccerGame.Sound.unlock();
+        hideBanner();
+        engine.replayLastSetPieceSim();
+      });
+    }
+    spSimTeamBtns.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        spSimTeam = btn.getAttribute('data-team') || 'home';
+        spSimTeamBtns.forEach((b) => b.classList.toggle('active', b === btn));
+      });
+    });
+    spSimPosBtns.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        spSimPos = btn.getAttribute('data-pos') || 'center';
+        spSimPosBtns.forEach((b) => b.classList.toggle('active', b === btn));
+      });
+    });
+    spSimActionBtns.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        SoccerGame.Sound.unlock();
+        const spType = btn.getAttribute('data-sp');
+        if (spType) engine.runSetPieceSim(spType, spSimTeam, spSimPos);
+      });
+    });
     if (btnCloseHowto && howtoScreen) {
       btnCloseHowto.addEventListener('click', () => {
         howtoScreen.classList.add('hidden');
@@ -749,12 +850,13 @@
       if (howtoScreen) howtoScreen.classList.add('hidden');
       if (simOverlay) simOverlay.classList.add('hidden');
       if (simReplayBar) simReplayBar.classList.add('hidden');
+      if (spSimOverlay) spSimOverlay.classList.add('hidden');
       pauseScreen.classList.add('hidden');
       resultScreen.classList.add('hidden');
       replayHud.classList.add('hidden');
       halftimeOverlay.classList.add('hidden');
       pkPanel.classList.add('hidden');
-      hud.classList.remove('hidden', 'pk-active', 'replay-active', 'halftime-active', 'banner-showing', 'cutin-showing', 'catch-active');
+      hud.classList.remove('hidden', 'setpiece-sim-mode', 'pk-active', 'replay-active', 'halftime-active', 'banner-showing', 'cutin-showing', 'catch-active');
       hudBottom.classList.remove('hidden');
       minimapWrap.classList.remove('hidden');
       engine.startMatch();
@@ -807,6 +909,7 @@
       if (howtoScreen) howtoScreen.classList.add('hidden');
       if (simOverlay) simOverlay.classList.add('hidden');
       if (simReplayBar) simReplayBar.classList.add('hidden');
+      if (spSimOverlay) spSimOverlay.classList.add('hidden');
       if (playGuidePill) playGuidePill.classList.add('hidden');
       pauseScreen.classList.add('hidden');
       resultScreen.classList.add('hidden');
@@ -814,7 +917,7 @@
       pkPanel.classList.add('hidden');
       halftimeOverlay.classList.add('hidden');
       hud.classList.add('hidden');
-      hud.classList.remove('pk-active', 'replay-active', 'halftime-active', 'banner-showing', 'cutin-showing', 'catch-active');
+      hud.classList.remove('setpiece-sim-mode', 'pk-active', 'replay-active', 'halftime-active', 'banner-showing', 'cutin-showing', 'catch-active');
       hideBanner();
       cutinOverlay.classList.add('hidden');
       engine.returnToTitle();
@@ -840,7 +943,7 @@
        ミニマップ描画（11vs11 のフォーメーションとボール位置をリアルタイム表示）
        ===================================================================== */
     let minimapCounter = 0;
-    const MINIMAP_PHASES = new Set(['playing', 'kickoffWait', 'freeKick', 'foulPause', 'cutin', 'specialClash', 'specialClashBreak', 'specialClashSave', 'pkAim', 'pkShot']);
+    const MINIMAP_PHASES = new Set(['playing', 'kickoffWait', 'freeKick', 'foulPause', 'outPause', 'cornerKick', 'goalKick', 'throwIn', 'cutin', 'specialClash', 'specialClashBreak', 'specialClashSave', 'pkAim', 'pkShot']);
     function drawMinimap() {
       if (!MINIMAP_PHASES.has(engine.phase)) return;
       const ctx = minimapCtx;

@@ -227,6 +227,8 @@
       this.forceSpecialClashMode = null; // null=通常確率(20%/50%), 'none'=対決なし, 'break'=吹っ飛ばし検証, 'save'=キャッチ検証
       this.forceSpecialShotId = null;    // 検証・シミュレーター用：特定ひっさつ技IDを固定発動
       this.simMode = false;              // ひっさつシュート専用シミュレーターモード中か
+      this.setPieceSimMode = false;      // セットプレー専用シミュレーターモード中か
+      this.lastSetPieceSim = { type: 'freeKick', team: 'home', pos: 'center' };
       this.halftimeSetIndex = -1;        // 直前に選ばれたハーフタイム演出セット番号（連続重複回避）
       this.halftimeSet = null;           // 現在実行中のハーフタイム演出セット情報
       this.halftimeElapsed = 0;          // ハーフタイム演出の経過秒数
@@ -393,6 +395,7 @@
       this.forceSpecialClashMode = null;
       this.forceSpecialShotId = null;
       this.simMode = false;
+      this.setPieceSimMode = false;
       this.pk.isMatchPK = false;
       this.pk.goalZ = -this.PITCH.halfL;
       this.goalTapGuide.group.position.set(0, 0, -this.PITCH.halfL);
@@ -444,6 +447,7 @@
       this.forceSpecialClashMode = null;
       this.forceSpecialShotId = null;
       this.simMode = false;
+      this.setPieceSimMode = false;
       this.pk.isMatchPK = false;
       this.pk.goalZ = -this.PITCH.halfL;
       if (this.cb.onHalftime) this.cb.onHalftime(false);
@@ -657,7 +661,32 @@
         return;
       }
 
-      if (this.phase !== 'playing' && this.phase !== 'freeKick' && this.phase !== 'cornerKick' && this.phase !== 'goalKick') return;
+      if (this.phase !== 'playing' && this.phase !== 'freeKick' && this.phase !== 'cornerKick' && this.phase !== 'goalKick' && this.phase !== 'throwIn') return;
+
+      // スローイン中：自チームのみ操作受け付け（味方タップ／任意地点タップで両手スローイン、ドリブル不可）
+      if (this.phase === 'throwIn') {
+        if (this.setPiece.team !== 'home' || !this.setPiece.kicker) return;
+        const tiThrower = this.setPiece.kicker;
+
+        // 1. 味方選手タップ → その味方へ向けて両手オーバーヘッドスローイン！
+        const candidates = this.homePlayers.filter(p => !p.sentOff && !p.isGK && p !== tiThrower && p.stunTimer <= 0);
+        const picked = this._pickPlayerByTap(clientX, clientY, candidates, 74);
+        if (picked) {
+          this.phase = 'playing';
+          this.moveMarker.hide();
+          this._executeThrowIn(tiThrower, picked.x, picked.z, picked);
+          return;
+        }
+
+        // 2. ピッチ内の任意地点タップ → その場所へ向けて弧を描くスローイン！
+        const groundPt = this._screenToPitchPoint(clientX, clientY);
+        if (groundPt) {
+          this.phase = 'playing';
+          this.moveMarker.hide();
+          this._executeThrowIn(tiThrower, groundPt.x, groundPt.z, null);
+        }
+        return;
+      }
 
       // コーナーキック中：自チームのみ操作受け付け（味方タップ／ゴール前タップでクロス・パス、ドリブル不可）
       if (this.phase === 'cornerKick') {
@@ -829,14 +858,19 @@
 
           if (isDoubleTap) {
             this.lastGroundTap.time = 0;
-            this._executeLobPassToPoint(this.ballState.carrier, groundPt.x, groundPt.z);
+            // タッチラインの外側を明確にダブルタップした場合はライン外へ向けて飛ばす（スローイン判定対応）
+            const lobX = Math.abs(groundPt.rawX) > this.PITCH.halfW + 0.35
+              ? clamp(groundPt.rawX, -this.PITCH.halfW - 2.2, this.PITCH.halfW + 2.2)
+              : groundPt.x;
+            this._executeLobPassToPoint(this.ballState.carrier, lobX, groundPt.z, Math.abs(lobX) > this.PITCH.halfW);
           } else {
             this.lastGroundTap.time = now;
             this.lastGroundTap.clientX = clientX;
             this.lastGroundTap.clientY = clientY;
-            this.moveTarget = groundPt;
-            this.moveMarker.show(groundPt.x, groundPt.z);
-            this.tapPulse.trigger(groundPt.x, groundPt.z, '#fde047');
+            const targetPt = this._resolveMoveTargetFromPitchPoint(groundPt);
+            this.moveTarget = targetPt;
+            this.moveMarker.show(clamp(targetPt.x, -this.PITCH.halfW + 0.5, this.PITCH.halfW - 0.5), targetPt.z);
+            this.tapPulse.trigger(clamp(targetPt.x, -this.PITCH.halfW + 0.5, this.PITCH.halfW - 0.5), targetPt.z, '#fde047');
             this.dashHold.active = true;
             this.dashHold.pointerId = pointerId;
             this.dashHold.holdTime = 0;
@@ -872,8 +906,9 @@
       }
       const pt = this._screenToPitchPoint(clientX, clientY);
       if (pt) {
-        this.moveTarget = pt;
-        this.moveMarker.show(pt.x, pt.z);
+        const targetPt = this._resolveMoveTargetFromPitchPoint(pt);
+        this.moveTarget = targetPt;
+        this.moveMarker.show(clamp(targetPt.x, -this.PITCH.halfW + 0.5, this.PITCH.halfW - 0.5), targetPt.z);
       }
     }
 
@@ -895,6 +930,10 @@
         const aimX = side * (1.8 + Math.random() * 1.4);
         const aimY = 1.0 + Math.random() * 1.45;
         this._launchPKShot(aimX, aimY);
+        return;
+      }
+      if (this.phase === 'throwIn' && this.setPiece.team === 'home' && this.setPiece.kicker) {
+        this._executeHomeThrowInAuto();
         return;
       }
       if (this.phase === 'cornerKick' && this.setPiece.team === 'home' && this.setPiece.kicker) {
@@ -1023,12 +1062,27 @@
       if (!this._tapRay.ray.intersectPlane(this._groundPlane, this._tapHit)) {
         return null;
       }
-      // 大きく空方向を向いている異常値を除外しつつピッチ内へクランプ
+      // 大きく空方向を向いている異常値を除外しつつピッチ内座標と生座標を返す
       if (!isFinite(this._tapHit.x) || !isFinite(this._tapHit.z)) return null;
       return {
         x: clamp(this._tapHit.x, -this.PITCH.halfW + 2.0, this.PITCH.halfW - 2.0),
-        z: clamp(this._tapHit.z, -this.PITCH.halfL + 3.2, this.PITCH.halfL - 2.2)
+        z: clamp(this._tapHit.z, -this.PITCH.halfL + 3.2, this.PITCH.halfL - 2.2),
+        rawX: this._tapHit.x,
+        rawZ: this._tapHit.z
       };
+    }
+
+    /** 意図的にタッチライン外側をタップした場合のみライン外への移動を許可し、ピッチ内タップは安全に内側へ収める */
+    _resolveMoveTargetFromPitchPoint(pt) {
+      const outsideTouchline = Math.abs(pt.rawX) > this.PITCH.halfW + 0.35 && Math.abs(pt.rawZ) < this.PITCH.halfL - 1.5;
+      if (outsideTouchline) {
+        return {
+          x: (pt.rawX >= 0 ? 1 : -1) * (this.PITCH.halfW + 1.8),
+          z: pt.z,
+          allowTouchOut: true
+        };
+      }
+      return { x: pt.x, z: pt.z, allowTouchOut: false };
     }
 
     _pickPlayerByTap(clientX, clientY, candidates, maxPx) {
@@ -1146,9 +1200,11 @@
     /**
      * 地面ダブルタップ（またはフリーキック）で指定地点へ高く弧を描く浮き球ロブパスを出す
      */
-    _executeLobPassToPoint(fromP, tx, tz) {
+    _executeLobPassToPoint(fromP, tx, tz, allowOutX = false) {
       this._clearMoveTarget();
-      const targetX = clamp(tx, -this.PITCH.halfW + 1.8, this.PITCH.halfW - 1.8);
+      const targetX = allowOutX
+        ? clamp(tx, -this.PITCH.halfW - 2.2, this.PITCH.halfW + 2.2)
+        : clamp(tx, -this.PITCH.halfW + 1.8, this.PITCH.halfW - 1.8);
       const targetZ = clamp(tz, -this.PITCH.halfL + 2.5, this.PITCH.halfL - 2.5);
       const dist = Math.max(2.5, dist2D(fromP.x, fromP.z, targetX, targetZ));
       const dur = clamp(0.56 + dist / 15.5, 0.58, 1.85);
@@ -1429,8 +1485,8 @@
       this.sound.say('trapMiss', { priority: 2 });
     }
 
-    /** ゴールライン割れ／外ネット当たりの一時停止フェーズ（実況終了を待ってコーナーキック／ゴールキックへ遷移） */
-    _startOutPause(type, team, side, reason = 'out') {
+    /** ゴールライン割れ／タッチライン割れ／外ネット当たりの一時停止フェーズ（実況終了を待って各セットプレーへ遷移） */
+    _startOutPause(type, team, side, reason = 'out', spotZ = 0) {
       this._clearMoveTarget();
       this.ball.clearSpecialAura();
       this.specialVfx.clear();
@@ -1449,7 +1505,8 @@
         type,
         team,
         side: side >= 0 ? 1 : -1,
-        reason
+        reason,
+        spotZ: clamp(spotZ || 0, -this.PITCH.halfL + 4.5, this.PITCH.halfL - 4.5)
       };
       this.phase = 'outPause';
       this.phaseTimer = reason === 'sideNet' ? 1.25 : 1.05;
@@ -1462,6 +1519,13 @@
           this.cb.onBanner(
             '🚩 コーナーキック！',
             team === 'home' ? 'キミの コーナーキック！ チャンス！' : 'ライバルの コーナーキック！ ゴールまえを まもろう！',
+            team === 'home' ? 'home' : 'away',
+            1.6
+          );
+        } else if (type === 'throwIn') {
+          this.cb.onBanner(
+            '🙌 スローイン！',
+            team === 'home' ? 'キミの スローインから さいかい！' : 'ライバルの スローイン！ パスを けいかい！',
             team === 'home' ? 'home' : 'away',
             1.6
           );
@@ -1761,6 +1825,235 @@
         this._executeLobPassToPoint(sp.kicker, best.x, clamp(best.z - 2.0, -this.PITCH.halfL + 8, this.PITCH.halfL - 14));
       } else {
         this._executeLobPassToPoint(sp.kicker, 0, 8);
+      }
+    }
+
+    /** スローインのセットアップ（タッチライン外にスロワーを立たせ、受け手と守備陣を自然配置） */
+    _setupThrowIn(team, side, outZ) {
+      this._clearMoveTarget();
+      this.ball.clearSpecialAura();
+      this.specialVfx.clear();
+      this.catchRing.group.visible = false;
+      this.goalTapGuide.group.visible = false;
+
+      const tSide = side >= 0 ? 1 : -1; // +1: 右タッチライン(+28), -1: 左タッチライン(-28)
+      const inward = -tSide;            // ピッチ内側方向
+      const fwdSign = team === 'home' ? -1 : 1; // 攻撃方向
+      const spotZ = clamp(outZ, -this.PITCH.halfL + 4.5, this.PITCH.halfL - 4.5);
+      const spotX = tSide * (this.PITCH.halfW + 0.55);
+
+      this.players.forEach(p => this._resetPlayerTransientState(p));
+
+      const throwTeam = (team === 'home' ? this.homePlayers : this.awayPlayers).filter(p => !p.sentOff);
+      const oppTeam = (team === 'home' ? this.awayPlayers : this.homePlayers).filter(p => !p.sentOff);
+      const throwField = throwTeam.filter(p => !p.isGK);
+
+      // タッチラインに最も近いフィールド選手（または同サイドのSB/WG）をスロワーに選出
+      let thrower = throwField[0] || throwTeam[0];
+      let bestDist = Infinity;
+      for (const p of throwField) {
+        const d = dist2D(p.x, p.z, spotX, spotZ);
+        if (d < bestDist) {
+          bestDist = d;
+          thrower = p;
+        }
+      }
+
+      // スロワーをタッチライン外に立たせ、両手で頭上にボールを掲げてピッチ内側を向かせる
+      thrower.x = spotX;
+      thrower.z = spotZ;
+      thrower.rotY = Math.atan2(inward, 0);
+      thrower.char.root.position.set(thrower.x, 0, thrower.z);
+      thrower.char.root.rotation.set(0, thrower.rotY, 0);
+      thrower.char.playAction('throwInHold', { loop: true });
+      this._setPlayerMood(thrower, 'shoot', 2.0);
+
+      // 味方GKは自陣ゴール前へ配置
+      const ownGK = throwTeam.find(p => p.isGK);
+      if (ownGK) {
+        ownGK.x = 0;
+        ownGK.z = team === 'home' ? (this.PITCH.halfL - 2.2) : (-this.PITCH.halfL + 2.2);
+        ownGK.rotY = Math.atan2(spotX - ownGK.x, spotZ - ownGK.z);
+        ownGK.char.root.position.set(ownGK.x, 0, ownGK.z);
+        ownGK.char.root.rotation.set(0, ownGK.rotY, 0);
+        ownGK.char.playAction('idle', { loop: true });
+      }
+
+      // 味方フィールド選手：スロワー付近に投げやすい受け手4人＋中盤・反対サイドへ展開
+      const mates = throwField
+        .filter(p => p !== thrower)
+        .sort((a, b) => dist2D(a.x, a.z, spotX, spotZ) - dist2D(b.x, b.z, spotX, spotZ));
+      const mateSlots = [
+        { inD:  6.2, dz:  fwdSign * 6.5 },  // ライン際の前方受け手
+        { inD:  9.5, dz:  fwdSign * 1.2 },  // 正面の近い受け手
+        { inD:  7.8, dz: -fwdSign * 6.2 },  // 安全な後方受け手
+        { inD: 15.5, dz:  fwdSign * 10.5 }, // 斜め前の攻撃ターゲット
+        { inD: 16.0, dz: -fwdSign * 2.5 },  // 中央サポート
+        { inD: 24.0, dz:  fwdSign * 5.0 },  // センター展開
+        { inD: 25.0, dz: -fwdSign * 10.0 }, // 後方カバー
+        { inD: 33.0, dz:  fwdSign * 11.0 }, // 逆サイド前線
+        { inD: 34.0, dz: -fwdSign * 7.0 }   // 逆サイド守備
+      ];
+      mates.forEach((m, idx) => {
+        const s = mateSlots[idx % mateSlots.length];
+        m.x = clamp(tSide * this.PITCH.halfW + inward * s.inD, -this.PITCH.halfW + 2.2, this.PITCH.halfW - 2.2);
+        m.z = clamp(spotZ + s.dz, -this.PITCH.halfL + 4.5, this.PITCH.halfL - 4.5);
+        m.rotY = Math.atan2(spotX - m.x, spotZ - m.z);
+        m.char.root.position.set(m.x, 0, m.z);
+        m.char.root.rotation.set(0, m.rotY, 0);
+        m.char.playAction('idle', { loop: true });
+      });
+
+      // 相手チーム：スローイン地点から4.5m以上離し、受け手付近を自然にマーク
+      const oppGK = oppTeam.find(p => p.isGK);
+      if (oppGK) {
+        oppGK.x = 0;
+        oppGK.z = team === 'home' ? (-this.PITCH.halfL + 2.2) : (this.PITCH.halfL - 2.2);
+        oppGK.rotY = Math.atan2(spotX - oppGK.x, spotZ - oppGK.z);
+        oppGK.char.root.position.set(oppGK.x, 0, oppGK.z);
+        oppGK.char.root.rotation.set(0, oppGK.rotY, 0);
+        oppGK.char.playAction('idle', { loop: true });
+      }
+      const oppField = oppTeam
+        .filter(p => !p.isGK)
+        .sort((a, b) => dist2D(a.x, a.z, spotX, spotZ) - dist2D(b.x, b.z, spotX, spotZ));
+      const oppSlots = [
+        { inD:  7.8, dz:  fwdSign * 9.8 },
+        { inD: 12.2, dz:  fwdSign * 4.2 },
+        { inD: 11.5, dz: -fwdSign * 3.8 },
+        { inD: 19.0, dz:  fwdSign * 13.0 },
+        { inD: 20.5, dz:  fwdSign * 0.5 },
+        { inD: 21.5, dz: -fwdSign * 9.5 },
+        { inD: 29.0, dz:  fwdSign * 8.0 },
+        { inD: 30.0, dz: -fwdSign * 4.0 },
+        { inD: 38.0, dz:  fwdSign * 12.0 },
+        { inD: 37.0, dz: -fwdSign * 12.0 }
+      ];
+      oppField.forEach((op, idx) => {
+        const s = oppSlots[idx % oppSlots.length];
+        let ox = clamp(tSide * this.PITCH.halfW + inward * s.inD, -this.PITCH.halfW + 2.2, this.PITCH.halfW - 2.2);
+        let oz = clamp(spotZ + s.dz, -this.PITCH.halfL + 4.5, this.PITCH.halfL - 4.5);
+        // 味方受け手と重なりすぎないようにわずかに離す
+        for (const m of mates) {
+          if (dist2D(ox, oz, m.x, m.z) < 2.8) {
+            ox = clamp(ox + inward * 2.8, -this.PITCH.halfW + 2.2, this.PITCH.halfW - 2.2);
+          }
+        }
+        // スローイン地点から最低4.8mは離す
+        if (dist2D(ox, oz, spotX, spotZ) < 4.8) {
+          ox = clamp(tSide * this.PITCH.halfW + inward * 6.0, -this.PITCH.halfW + 2.2, this.PITCH.halfW - 2.2);
+        }
+        op.x = ox;
+        op.z = oz;
+        op.rotY = Math.atan2(spotX - op.x, spotZ - op.z);
+        op.char.root.position.set(op.x, 0, op.z);
+        op.char.root.rotation.set(0, op.rotY, 0);
+        op.char.playAction('idle', { loop: true });
+      });
+
+      // ボールはスロワーの両手頭上へセット
+      this.ball.setPosition(thrower.x, 2.52, thrower.z);
+      this.ballState.mode = 'carried';
+      this.ballState.carrier = thrower;
+      this.ballState.lastTeam = team;
+      this.ballState.lastTouchTeam = team;
+
+      this.setPiece = {
+        type: 'throwIn',
+        team,
+        kicker: thrower,
+        spotX,
+        spotZ,
+        side: tSide,
+        aiTimer: team === 'away' ? 1.35 : 0
+      };
+      this.phase = 'throwIn';
+      this.moveMarker.show(tSide * (this.PITCH.halfW - 0.6), spotZ);
+      this.tapPulse.trigger(tSide * (this.PITCH.halfW - 0.6), spotZ, team === 'home' ? '#fde047' : '#ef4444');
+      this._spawnComicPop('スローイン!!', thrower.x + inward * 1.4, 2.4, thrower.z, team === 'home' ? 'special' : 'danger');
+      this.sound.say(team === 'home' ? 'throwInHome' : 'throwInAway', { priority: 2 });
+      this._emitHUD(true);
+    }
+
+    /** スローインの実行（頭上から弧を描いてピッチ内へ投げ入れる） */
+    _executeThrowIn(thrower, tx, tz, targetPlayer) {
+      this._clearMoveTarget();
+      const targetX = clamp(tx, -this.PITCH.halfW + 2.2, this.PITCH.halfW - 2.2);
+      const targetZ = clamp(tz, -this.PITCH.halfL + 3.0, this.PITCH.halfL - 3.0);
+      const dist = Math.max(2.5, dist2D(thrower.x, thrower.z, targetX, targetZ));
+
+      thrower.rotY = Math.atan2(targetX - thrower.x, targetZ - thrower.z);
+      thrower.char.root.rotation.y = thrower.rotY;
+      thrower.char.playAction('throwInThrow', { loop: false, dur: 0.46 });
+      this._setPlayerMood(thrower, 'shoot', 0.85);
+
+      const bs = this.ballState;
+      bs.carrier = null;
+      bs.fromPlayer = thrower;
+      bs.lastTeam = thrower.team;
+      bs.lastTouchTeam = thrower.team;
+      bs.startPos.set(thrower.x, 2.45, thrower.z);
+      bs.endPos.set(targetX, this.ball.radius, targetZ);
+      bs.t = 0;
+      bs.speedMult = 1.0;
+
+      if (targetPlayer) {
+        bs.mode = 'pass';
+        bs.toPlayer = targetPlayer;
+        bs.dur = clamp(0.40 + dist / 16.5, 0.44, 1.35);
+        bs.arcH = clamp(1.1 + dist * 0.09, 1.2, 3.2);
+      } else {
+        // 落下地点に一番近い味方を受け手として走らせる
+        const mates = (thrower.team === 'home' ? this.homePlayers : this.awayPlayers)
+          .filter(p => !p.sentOff && !p.isGK && p !== thrower && p.stunTimer <= 0);
+        let receiver = null;
+        let bestD = Infinity;
+        for (const m of mates) {
+          const d = dist2D(m.x, m.z, targetX, targetZ);
+          if (d < bestD) { bestD = d; receiver = m; }
+        }
+        bs.mode = 'lobPass';
+        bs.toPlayer = receiver;
+        bs.dur = clamp(0.45 + dist / 15.5, 0.48, 1.45);
+        bs.arcH = clamp(1.4 + dist * 0.11, 1.5, 3.8);
+      }
+
+      // スロー後はスロワーもすぐピッチ内側へ戻れるよう位置をタッチライン際へ調整
+      thrower.x = clamp(thrower.x, -this.PITCH.halfW + 0.8, this.PITCH.halfW - 0.8);
+      thrower.char.root.position.set(thrower.x, 0, thrower.z);
+
+      this.tapPulse.trigger(targetX, targetZ, '#38bdf8');
+      this.sound.sfx('pass');
+      if (thrower.team === 'home') {
+        this._spawnComicPop('ナイススロー!', thrower.x, 2.1, thrower.z, 'steal');
+      }
+    }
+
+    /** 右下の丸ボタン押し時：キミのスローインを一番投げやすい近くの味方へ投げる */
+    _executeHomeThrowInAuto() {
+      const sp = this.setPiece;
+      if (!sp.kicker) return;
+      this.phase = 'playing';
+      this.moveMarker.hide();
+      const mates = this.homePlayers.filter(p => !p.sentOff && !p.isGK && p !== sp.kicker);
+      let best = null;
+      let bestScore = -Infinity;
+      for (const m of mates) {
+        const d = dist2D(sp.kicker.x, sp.kicker.z, m.x, m.z);
+        if (d > 24) continue;
+        const safety = this._evaluatePassSafety(sp.kicker, m) * 20;
+        const fwdBonus = (sp.kicker.z - m.z) * 0.45; // 前方へ投げるほど高評価
+        const score = safety + fwdBonus - Math.abs(d - 10) * 0.4;
+        if (score > bestScore) {
+          bestScore = score;
+          best = m;
+        }
+      }
+      if (best) {
+        this._executeThrowIn(sp.kicker, best.x, best.z, best);
+      } else {
+        const inward = sp.side >= 0 ? -1 : 1;
+        this._executeThrowIn(sp.kicker, sp.spotX + inward * 10, clamp(sp.spotZ - 5, -this.PITCH.halfL + 6, this.PITCH.halfL - 6), null);
       }
     }
 
@@ -2362,6 +2655,10 @@
         this._returnToSimIdle();
         return;
       }
+      if (this.setPieceSimMode) {
+        this.stopSetPieceSimPlayback();
+        return;
+      }
       // ロスタイム（残り0秒）のゴール後はキックオフ待ちを挟まずそのままピリオド終了へ遷移
       if (this.period !== 'pk' && this.periodTimeLeft <= 0) {
         this._onPeriodEnd();
@@ -2652,6 +2949,8 @@
             this._setupCornerKick(info.team, info.side);
           } else if (info && info.type === 'goalKick') {
             this._setupGoalKick(info.team, info.side);
+          } else if (info && info.type === 'throwIn') {
+            this._setupThrowIn(info.team, info.side, info.spotZ);
           } else {
             this.phase = 'playing';
           }
@@ -2732,6 +3031,56 @@
         return;
       }
 
+      // スローイン構え＆実行待ちフェーズ
+      if (this.phase === 'throwIn') {
+        const sp = this.setPiece;
+        if (sp.kicker) {
+          // ボールをスロワーの頭上両手位置へ保持
+          this.ball.setPosition(sp.kicker.x, 2.52, sp.kicker.z);
+        }
+        this.ball.update(dt, this.clockTime, this.particles);
+        this.players.forEach((p, i) => {
+          if (!p.sentOff) {
+            SoccerGame.MatchAssets.updateMatchCharacter(p.char, dt, this.clockTime + i * 0.3);
+            p.yellowBadge.faceCamera(this.camera);
+          }
+        });
+        this._updateVisualGuides();
+        this._updateMatchCamera(dt);
+        this._emitHUD(false);
+
+        // 敵チームのスローインは1.35秒後に自動でオープンな味方へ投げる
+        if (sp.team === 'away' && sp.kicker) {
+          sp.aiTimer -= dt;
+          if (sp.aiTimer <= 0) {
+            this.phase = 'playing';
+            this.moveMarker.hide();
+            const mates = this.awayPlayers.filter(a => !a.sentOff && !a.isGK && a !== sp.kicker);
+            let best = null;
+            let bestScore = -Infinity;
+            for (const m of mates) {
+              const d = dist2D(sp.kicker.x, sp.kicker.z, m.x, m.z);
+              if (d > 24) continue;
+              const safety = this._evaluatePassSafety(sp.kicker, m) * 20;
+              const fwdBonus = (m.z - sp.kicker.z) * 0.45;
+              const score = safety + fwdBonus - Math.abs(d - 10) * 0.4;
+              if (score > bestScore) {
+                bestScore = score;
+                best = m;
+              }
+            }
+            if (best) {
+              this._executeThrowIn(sp.kicker, best.x, best.z, best);
+            } else {
+              const inward = sp.side >= 0 ? -1 : 1;
+              this._executeThrowIn(sp.kicker, sp.spotX + inward * 10, clamp(sp.spotZ + 5, -this.PITCH.halfL + 6, this.PITCH.halfL - 6), null);
+            }
+          }
+        }
+        this.renderer.render(this.scene, this.camera);
+        return;
+      }
+
       // PK戦の各フェーズ
       if (this.phase === 'pkIntro' || this.phase === 'pkAim' || this.phase === 'pkShot' || this.phase === 'pkResultWait') {
         this._updatePK(dt);
@@ -2781,8 +3130,12 @@
         return;
       }
 
-      // 1. 試合タイマー＆控えめな時間経過テンション上昇＆ときどき湧き上がる歓声
-      this.periodTimeLeft = Math.max(0, this.periodTimeLeft - dt);
+      // 1. 試合タイマー＆控えめな時間経過テンション上昇＆ときどき湧き上がる歓声（セットプレー練習中はタイマー停止）
+      if (this.setPieceSimMode) {
+        this.periodTimeLeft = 999;
+      } else {
+        this.periodTimeLeft = Math.max(0, this.periodTimeLeft - dt);
+      }
       this._addTension('home', this.cfg.TENSION.perSecond * dt);
       this._addTension('away', this.cfg.TENSION.perSecond * dt);
 
@@ -2833,6 +3186,16 @@
         this.ball.mesh.rotation.x += dt * 9.5;
         this.ball.update(dt, this.clockTime, this.particles);
 
+        // ドリブル中にタッチラインを割った場合は相手チームのスローインへ
+        if (Math.abs(bx) >= this.PITCH.halfW && Math.abs(bz) < this.PITCH.halfL) {
+          const throwTeam = c.team === 'home' ? 'away' : 'home';
+          const outSide = bx >= 0 ? 1 : -1;
+          const outZ = clamp(bz, -this.PITCH.halfL + 4.0, this.PITCH.halfL - 4.0);
+          this.ball.setPosition(outSide * (this.PITCH.halfW + 0.45), this.ball.radius, outZ);
+          this._startOutPause('throwIn', throwTeam, outSide, 'touchOut', outZ);
+          return;
+        }
+
         // 敵チームの自動攻撃判断（パス・シュート・ひっさつシュート）
         if (c.team === 'away') {
           this.enemyActionCooldown -= dt;
@@ -2852,6 +3215,18 @@
         this.ball.setPosition(bx, by, bz);
         this.ball.mesh.rotation.x += dt * (bs.mode === 'pass' ? 13 * (bs.speedMult || 1) : (bs.mode === 'lobPass' ? 11 : 13));
         this.ball.update(dt, this.clockTime, this.particles);
+
+        // 意図的にタッチライン外側へ蹴り出されたパス／浮き球がラインを割ったら相手のスローインへ（スローイン自体の投入時は除外）
+        if ((bs.mode === 'pass' || bs.mode === 'lobPass') && p > 0.12 && Math.abs(bs.endPos.x) > this.PITCH.halfW && Math.abs(bx) >= this.PITCH.halfW) {
+          this.moveMarker.hide();
+          const touchTeam = bs.lastTouchTeam || bs.lastTeam;
+          const throwTeam = touchTeam === 'home' ? 'away' : 'home';
+          const outSide = bx >= 0 ? 1 : -1;
+          const outZ = clamp(bz, -this.PITCH.halfL + 4.0, this.PITCH.halfL - 4.0);
+          this.ball.setPosition(outSide * (this.PITCH.halfW + 0.45), this.ball.radius, outZ);
+          this._startOutPause('throwIn', throwTeam, outSide, 'touchOut', outZ);
+          return;
+        }
 
         // パス軌道上のインターセプト判定（ロブパスは高く頭上を越えている間はカットされず、低い高度 by < 2.15 のときだけインターセプト可能！）
         if ((bs.mode === 'pass' || bs.mode === 'lobPass') && p > 0.12 && p < 0.94 && by < 2.15) {
@@ -3258,9 +3633,17 @@
             this._startOutPause('goalKick', 'home', outSide, bs.looseReason || 'out');
           }
           return;
+        } else if (nx <= -this.PITCH.halfW || nx >= this.PITCH.halfW) {
+          // 左右のタッチラインを割った！最後に触ったチームの相手のスローインで再開
+          const touchTeam = bs.lastTouchTeam || bs.lastTeam;
+          const throwTeam = touchTeam === 'home' ? 'away' : 'home';
+          const outSide = nx >= 0 ? 1 : -1;
+          const outZ = clamp(nz, -this.PITCH.halfL + 4.0, this.PITCH.halfL - 4.0);
+          this.ball.setPosition(outSide * (this.PITCH.halfW + 0.45), this.ball.radius, outZ);
+          this._startOutPause('throwIn', throwTeam, outSide, bs.looseReason || 'touchOut', outZ);
+          return;
         }
 
-        nx = clamp(nx, -this.PITCH.halfW + 1, this.PITCH.halfW - 1);
         this.ball.setPosition(nx, ny, nz);
         this.ball.mesh.rotation.x += bs.looseVz * dt * 1.8;
         this.ball.mesh.rotation.z -= bs.looseVx * dt * 1.8;
@@ -3792,10 +4175,13 @@
             }
           }
 
-          // ゴールライン直前で突き抜けないようクランプ
+          // ゴールライン直前で突き抜けないようクランプ（タッチライン外への意図的タップ時のみライン際まで許可）
           const minZ = p.team === 'home' ? -this.PITCH.halfL + 3.2 : -this.PITCH.halfL + 2.0;
           const maxZ = p.team === 'home' ? this.PITCH.halfL - 2.0 : this.PITCH.halfL - 3.2;
-          p.x = clamp(p.x + vx * dt, -this.PITCH.halfW + 1.8, this.PITCH.halfW - 1.8);
+          const xBound = (p.team === 'home' && this.moveTarget && this.moveTarget.allowTouchOut)
+            ? (this.PITCH.halfW + 0.6)
+            : (this.PITCH.halfW - 1.8);
+          p.x = clamp(p.x + vx * dt, -xBound, xBound);
           p.z = clamp(p.z + vz * dt, minZ, maxZ);
           p.rotY = lerpAngle(p.rotY, Math.atan2(vx, vz), Math.min(1, dt * 10));
 
@@ -4121,8 +4507,8 @@
       const awayAttack = carrier && carrier.team === 'away';
       const specialReady = this.tension.home >= this.cfg.TENSION.max;
 
-      // 相手ゴールタップガイド（ゴールキック中は表示せず、攻撃・FK・CK時に表示）
-      const showGoalGuide = Boolean(homeAttack) && this.phase !== 'goalKick';
+      // 相手ゴールタップガイド（ゴールキック・スローイン中は表示せず、攻撃・FK・CK時に表示）
+      const showGoalGuide = Boolean(homeAttack) && this.phase !== 'goalKick' && this.phase !== 'throwIn';
       this.goalTapGuide.group.visible = showGoalGuide;
       if (showGoalGuide) {
         const pulse = 0.5 + 0.5 * Math.sin(this.clockTime * (specialReady ? 14 : 6));
@@ -4154,8 +4540,10 @@
           // タップ可能な味方の足元を芝生に埋もれない高コントラスト色でガイド表示
           const isHomeSetPiece =
             (this.phase === 'freeKick' && this.freeKick.team === 'home') ||
-            ((this.phase === 'cornerKick' || this.phase === 'goalKick') && this.setPiece.team === 'home');
-          const guideRadius = this.phase === 'goalKick' || this.phase === 'cornerKick' ? 48 : (isHomeSetPiece ? 34 : 28);
+            ((this.phase === 'cornerKick' || this.phase === 'goalKick' || this.phase === 'throwIn') && this.setPiece.team === 'home');
+          const guideRadius = (this.phase === 'goalKick' || this.phase === 'cornerKick')
+            ? 48
+            : (this.phase === 'throwIn' ? 32 : (isHomeSetPiece ? 34 : 28));
           const nearBall = dist2D(p.x, p.z, this.ball.group.position.x, this.ball.group.position.z) < guideRadius;
           p.ring.visible = nearBall || p.chaseCarrier;
           if (p.chaseCarrier) {
@@ -4248,6 +4636,16 @@
           this._camTargetPos.set(clamp(sp.spotX * 0.75, -10, 10), camY, -14.0);
           this._camLookAt.set(clamp(sp.spotX * 0.5, -8, 8), 1.1, -34.0);
         }
+      } else if (this.phase === 'throwIn') {
+        // スローイン中はタッチライン外のスロワーとピッチ内側の受け手たちが一画面に収まる視点にする
+        const sp = this.setPiece;
+        const tSide = sp.side >= 0 ? 1 : -1;
+        const camY = isPortrait ? 27.5 : 22.0;
+        const camX = tSide * (isPortrait ? 20.5 : 16.5);
+        const lookX = tSide * (isPortrait ? 19.0 : 14.5);
+        const lookShiftZ = sp.team === 'home' ? -4.5 : 2.5;
+        this._camTargetPos.set(camX, camY, clamp(sp.spotZ + 25.0, -18, 62));
+        this._camLookAt.set(lookX, 1.3, clamp(sp.spotZ + lookShiftZ, -this.PITCH.halfL + 4, this.PITCH.halfL - 4));
       } else if (bs.mode === 'shot' && bs.isSpecial && (bs.specialId === 'galaxy_meteor' || bs.specialId === 'miracle_rainbow')) {
         const camY = (isPortrait ? 22.0 : 18.5) + by * 0.32;
         // サイド端から撃ってもボールが見切れないよう、ピッチ中央側へ少しだけ振る
@@ -4351,6 +4749,8 @@
         uiMode = this.setPiece.team === 'home' ? 'cornerKickHome' : 'cornerKickAway';
       } else if (this.phase === 'goalKick') {
         uiMode = this.setPiece.team === 'home' ? 'goalKickHome' : 'goalKickAway';
+      } else if (this.phase === 'throwIn') {
+        uiMode = this.setPiece.team === 'home' ? 'throwInHome' : 'throwInAway';
       } else if (this.phase === 'playing') {
         if (
           bs.mode === 'shot' &&

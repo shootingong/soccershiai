@@ -1423,19 +1423,27 @@ body {
   color: #64748b;
 }
 
-.title-corner-sim {
+.title-corner-sim-group {
   position: absolute;
   left: max(16px, env(safe-area-inset-left));
   bottom: max(18px, env(safe-area-inset-bottom));
   z-index: 52;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  max-width: calc(100% - 178px);
+}
+
+.title-corner-sim,
+.title-corner-setpiece {
   display: inline-flex;
   align-items: center;
   gap: 5px;
   min-height: 48px;
-  padding: 10px 18px;
+  padding: 10px 16px;
   border-radius: 999px;
   border: 3px solid #0f172a;
-  background: linear-gradient(180deg, #fef08a 0%, #fb923c 100%);
   color: #0f172a;
   font-family: inherit;
   font-size: 15px;
@@ -1444,7 +1452,16 @@ body {
   box-shadow: 0 4px 0 #0f172a;
 }
 
-.title-corner-sim:active {
+.title-corner-sim {
+  background: linear-gradient(180deg, #fef08a 0%, #fb923c 100%);
+}
+
+.title-corner-setpiece {
+  background: linear-gradient(180deg, #bae6fd 0%, #38bdf8 100%);
+}
+
+.title-corner-sim:active,
+.title-corner-setpiece:active {
   transform: translateY(2px);
   box-shadow: 0 2px 0 #0f172a;
 }
@@ -1841,6 +1858,48 @@ body {
 .sim-shot-btn.shot-tiger     { background: linear-gradient(135deg, #27272a 0%, #ea580c 60%, #facc15 100%); }
 .sim-shot-btn.shot-hurricane { background: linear-gradient(135deg, #09090b 0%, #4c1d95 100%); }
 .sim-shot-btn.shot-crimson   { background: linear-gradient(135deg, #7f1d1d 0%, #ef4444 100%); }
+
+/* ==========================================================================
+   セットプレー シミュレーター専用スタイル
+   ========================================================================== */
+.sp-sim-title {
+  color: #0284c7;
+}
+
+.sp-retry-btn {
+  background: #bbf7d0;
+}
+
+.sp-sim-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+}
+
+.sp-sim-grid .sim-shot-btn:nth-child(5) {
+  grid-column: span 2;
+}
+
+.sim-shot-btn.sp-btn-fk { background: linear-gradient(135deg, #2563eb 0%, #38bdf8 100%); }
+.sim-shot-btn.sp-btn-gk { background: linear-gradient(135deg, #059669 0%, #34d399 100%); }
+.sim-shot-btn.sp-btn-pk { background: linear-gradient(135deg, #dc2626 0%, #f97316 100%); }
+.sim-shot-btn.sp-btn-ck { background: linear-gradient(135deg, #7c3aed 0%, #c084fc 100%); }
+.sim-shot-btn.sp-btn-ti { background: linear-gradient(135deg, #0d9488 0%, #22d3ee 100%); }
+
+/* セットプレー練習中はスコアボード＆一時停止ボタンを隠し、上部シミュレーターバーと干渉させない */
+.hud.setpiece-sim-mode .scoreboard,
+.hud.setpiece-sim-mode .top-controls {
+  display: none;
+}
+
+.hud.setpiece-sim-mode .commentary-bar,
+.hud.setpiece-sim-mode.replay-active .commentary-bar {
+  top: max(66px, calc(env(safe-area-inset-top) + 60px));
+}
+
+.hud.setpiece-sim-mode .minimap-wrap {
+  top: max(66px, calc(env(safe-area-inset-top) + 60px));
+}
 
 /* 横向き画面（デスクトップ検証など）でもHUDが窮屈にならないよう調整 */
 @media (orientation: landscape) and (max-height: 760px) {

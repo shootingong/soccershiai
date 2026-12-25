@@ -531,8 +531,13 @@
         }
         this.phaseTimer -= dt;
         if (this.phaseTimer <= 0) {
-          // 試合中PKがセーブされた場合：GKがピッチ内側で保持した状態からスローで試合続行
+          // 試合中PKがセーブされた場合：セットプレー練習中なら選択画面へ戻り、通常試合ならGK保持から続行
           if (this.pk.isMatchPK) {
+            if (this.setPieceSimMode) {
+              this.pk.isMatchPK = false;
+              this.stopSetPieceSimPlayback();
+              return;
+            }
             const gk = this.pk.keeper;
             this.pk.isMatchPK = false;
             const halfGW = this.PITCH.goalWidth / 2;

@@ -24,6 +24,7 @@
     /** ひっさつシミュレーター待機画面へ移行 */
     enterSpecialSimMode() {
       this.simMode = true;
+      this.setPieceSimMode = false;
       this.paused = false;
       this.scores.home = 0;
       this.scores.away = 0;
