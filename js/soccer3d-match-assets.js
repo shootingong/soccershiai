@@ -1087,6 +1087,83 @@
       return;
     }
 
+    if (type === 'shootKick') {
+      // シュート蹴り抜き＋余韻（振り抜いた脚とバランス腕を残してボールを見送り、ゆっくり着地する）
+      a.t += dt;
+      const p = Math.min(1, a.t / Math.max(0.2, a.dur || 0.88));
+      let bodyY = 0;
+      let bodyRx = 0;
+      let bodyRy = 0;
+      let headRy = 0;
+      let rightLegX = 0;
+      let leftLegX = 0;
+      let leftArmX = 0;
+      let leftArmZ = -0.36;
+      let rightArmX = 0;
+      let rightArmZ = 0.36;
+
+      if (p < 0.20) {
+        // 1. インパクト＆豪快な振り抜き
+        const q = p / 0.20;
+        const ease = 1 - Math.pow(1 - q, 2);
+        bodyY = Math.sin(q * Math.PI) * 0.24;
+        bodyRx = -0.18 * ease;          // 振り抜きでわずかに上体が反る
+        bodyRy = -0.34 * ease;          // 右足キックに伴う腰のひねり
+        headRy = 0.28 * ease;           // 顔はゴール方向を見据える
+        rightLegX = 0.35 - ease * 1.67; // 後ろから前方高くへ振り抜く（-> -1.32）
+        leftLegX = 0.20 * ease;         // 軸足はしっかり踏み込み
+        leftArmX = -0.35 * ease;
+        leftArmZ = -0.36 - ease * 0.94; // バランスを取る左腕を大きく広げる
+        rightArmX = 0.28 * ease;
+        rightArmZ = 0.36 + ease * 0.74;
+      } else if (p < 0.72) {
+        // 2. 余韻（フォロースルー）：蹴り足を前に残したままシュートの行方を見送る
+        const q = (p - 0.20) / 0.52;
+        const settle = Math.sin(q * Math.PI) * 0.04;
+        bodyY = 0.04 * (1 - q) + settle * 0.4;
+        bodyRx = -0.18 + q * 0.09 - settle;
+        bodyRy = -0.34 + q * 0.12;
+        headRy = 0.28 - q * 0.08;
+        rightLegX = -1.32 + q * 0.48 - settle; // 振り上げた右足をゆっくり下げながら余韻を保つ
+        leftLegX = 0.20 - q * 0.06;
+        leftArmX = -0.35 + q * 0.14;
+        leftArmZ = -1.30 + q * 0.34;
+        rightArmX = 0.28 - q * 0.10;
+        rightArmZ = 1.10 - q * 0.28;
+      } else {
+        // 3. 着地＆構え戻し：自然に両足を揃えて通常体勢へ戻る
+        const q = (p - 0.72) / 0.28;
+        const s = q * q * (3 - 2 * q); // smoothstep
+        bodyY = 0;
+        bodyRx = -0.09 * (1 - s);
+        bodyRy = -0.22 * (1 - s);
+        headRy = 0.20 * (1 - s);
+        rightLegX = -0.84 * (1 - s);
+        leftLegX = 0.14 * (1 - s);
+        leftArmX = -0.21 * (1 - s);
+        leftArmZ = -0.96 * (1 - s) - 0.36 * s;
+        rightArmX = 0.18 * (1 - s);
+        rightArmZ = 0.82 * (1 - s) + 0.36 * s;
+      }
+
+      ch.bodyRoot.position.set(0, bodyY, 0);
+      ch.bodyRoot.rotation.set(bodyRx, bodyRy, 0);
+      ch.headGroup.rotation.set(0, headRy, 0);
+      ch.rightLeg.pivot.rotation.set(rightLegX, 0, 0);
+      ch.leftLeg.pivot.rotation.set(leftLegX, 0, 0);
+      ch.leftArm.rotation.set(leftArmX, 0, leftArmZ);
+      ch.rightArm.rotation.set(rightArmX, 0, rightArmZ);
+
+      if (p >= 1 && !a.loop) {
+        a.type = 'idle';
+        a.t = 0;
+        a.loop = true;
+        ch.resetPose();
+      }
+      Soccer3D.updateCharacterShadow(ch);
+      return;
+    }
+
     if (type === 'gkStruggle') {
       // ひっさつシュートを受け止めて必死にブルブル踏ん張るコミカルポーズ
       a.t += dt;

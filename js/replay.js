@@ -23,6 +23,7 @@
           ballX: 0, ballY: 0.36, ballZ: 0,
           ballRx: 0, ballRy: 0,
           specialKind: null,
+          inClash: false,
           // 各選手の [x, z, rotY, bodyX, bodyY, bodyRx, bodyRz, leftLegX, rightLegX, leftArmZ, rightArmZ, armScaleY]
           pData: new Float32Array(playerCount * 12),
           // 各選手の表情コード（EXPR_LIST のインデックス）
@@ -58,8 +59,8 @@
       this.recordedClock = 0;
     }
 
-    /** 毎フレーム呼び出してリングバッファへ状態記録（force=true で即時1フレーム追加） */
-    record(dt, players, ballObj, force = false) {
+    /** 毎フレーム呼び出してリングバッファへ状態記録（force=true で即時1フレーム追加、inClash=true でGKブルブル中を記録） */
+    record(dt, players, ballObj, force = false, inClash = false) {
       if (this.playing) return;
       this.recordedClock += dt;
       this.sampleAccum += dt;
@@ -78,6 +79,7 @@
       slot.ballRx = ballObj.mesh.rotation.x;
       slot.ballRy = ballObj.mesh.rotation.y;
       slot.specialKind = (ballObj.specialPersistent || ballObj.specialTimer > 0) ? ballObj.specialKind : null;
+      slot.inClash = Boolean(inClash);
 
       const arr = slot.pData;
       const exprArr = slot.pExpr;
@@ -296,7 +298,7 @@
 
       const finished = this.playTime >= this.clipDuration + 0.35;
       if (finished) this.playing = false;
-      return { finished, progress, impactNow, impactX, impactY, bx, by, bz, dirX, dirY, dirZ };
+      return { finished, progress, impactNow, impactX, impactY, bx, by, bz, dirX, dirY, dirZ, inClash: Boolean(fA.inClash) };
     }
   }
 

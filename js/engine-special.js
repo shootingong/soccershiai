@@ -432,8 +432,8 @@
       this._camCurLook.lerp(this._camLookAt, Math.min(1, dt * 10));
       this.camera.lookAt(this._camCurLook);
 
-      // 吹っ飛ばしゴールになった時のスローリプレイにも熱い焦らし終盤を記録
-      this.replay.record(dt, this.players, this.ball);
+      // 吹っ飛ばしゴールになった時のスローリプレイにも熱い焦らし終盤を記録（inClash=true で龍虎の正面向きを保持）
+      this.replay.record(dt, this.players, this.ball, false, true);
 
       // 焦らし実況が最後まで鳴り終えたら 50% / 50% で劇的決着
       if (this._tickVoiceWaitPhase(dt)) {

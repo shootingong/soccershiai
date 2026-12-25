@@ -334,6 +334,7 @@
             // ステート
             stunTimer: 0,
             throwFollowTimer: 0,
+            shotFollowTimer: 0,
             slideTimer: 0,
             slideDirX: 0,
             slideDirZ: 0,
@@ -466,6 +467,7 @@
     _resetPlayerTransientState(p) {
       p.stunTimer = 0;
       p.throwFollowTimer = 0;
+      p.shotFollowTimer = 0;
       p.slideTimer = 0;
       p.chaseCarrier = false;
       p.chaseTimer = 0;
@@ -507,7 +509,8 @@
       );
       if (ok && this.lastGoal.isSpecial && this.lastGoal.specialId) {
         this._tmpVec.set(0, 0, this.lastGoal.outSign);
-        this.specialVfx.start(this.lastGoal.specialId, this._tmpVec, false);
+        this._replayWasInClash = Boolean(this.lastGoal.fromClash);
+        this.specialVfx.start(this.lastGoal.specialId, this._tmpVec, Boolean(this.lastGoal.fromClash));
       }
       return ok;
     }
@@ -2156,7 +2159,9 @@
       const goalH = this.PITCH.goalHeight;
       const goalD = this.PITCH.goalDepth;
 
-      shooter.char.playAction('kick', { loop: false, dur: 0.55 });
+      const followDur = isSpecial ? 1.05 : 0.88;
+      shooter.shotFollowTimer = followDur; // シュート後のフォロースルー余韻（その場でボールを見送る）
+      shooter.char.playAction('shootKick', { loop: false, dur: followDur });
       if (!isSpecial) this.sound.sfx('kick');
 
       // ゴールライン手前からの距離（ピッチ内側なら正）
@@ -2809,7 +2814,26 @@
         const res = this.replay.update(dt, this.players, this.ball, this.camera, this.particles);
         if (this.lastGoal.isSpecial && this.lastGoal.specialId) {
           this.ball.clearSpecialAura();
-          this._tmpVec.set(res.dirX || 0, res.dirY || 0, res.dirZ || this.lastGoal.outSign);
+          const isBeast = (this.lastGoal.specialId === 'dragon_fire' || this.lastGoal.specialId === 'blaze_tiger');
+          if (res.inClash) {
+            // GKブルブル対決中のリプレイは、リプレイ前と完全に同じく正面方向固定＆ヘッドのみで振動させる（龍虎の顔のブレ防止）
+            this._tmpVec.set(0, 0, this.lastGoal.outSign);
+            if (!this._replayWasInClash) {
+              this.specialVfx.setHeadOnly(true, this._tmpVec);
+              this._replayWasInClash = true;
+            }
+          } else {
+            if (this._replayWasInClash) {
+              this._tmpVec.set(0, 0, this.lastGoal.outSign);
+              this.specialVfx.enableTrail(this.ball.group.position, this._tmpVec);
+              this._replayWasInClash = false;
+            } else if (isBeast && (this.lastGoal.fromClash || (res.dirZ * this.lastGoal.outSign) <= 0.02)) {
+              // 龍・虎の直線飛行・吹っ飛ばし時は微小ブレで顔が上下左右へ振れないよう正面を維持
+              this._tmpVec.set(0, 0, this.lastGoal.outSign);
+            } else {
+              this._tmpVec.set(res.dirX || 0, res.dirY || 0, res.dirZ || this.lastGoal.outSign);
+            }
+          }
           this.specialVfx.update(dt * 0.44, this.ball.group.position, this.camera, this._tmpVec);
           // クリムゾンファング時はスローリプレイ中でもゴール手前で巨大爪ひっかきを再発火
           if (
@@ -4034,7 +4058,7 @@
           continue;
         }
 
-        // 1.5. スローイン投げ終わり余韻中（その場でフォロースルーしてボールを見送り、終盤だけ自然にピッチ内へ一歩戻る）
+        // 1.5. スローイン／シュートの投げ・蹴り終わり余韻中（その場でフォロースルーしてボールを見送る）
         if (p.throwFollowTimer > 0) {
           p.throwFollowTimer = Math.max(0, p.throwFollowTimer - dt);
           const lookAng = Math.atan2(bx - p.x, bz - p.z);
@@ -4043,6 +4067,16 @@
             const insideX = clamp(p.x, -this.PITCH.halfW + 1.2, this.PITCH.halfW - 1.2);
             p.x += (insideX - p.x) * Math.min(1, dt * 8);
           }
+          p.char.root.position.set(p.x, 0, p.z);
+          p.char.root.rotation.y = p.rotY;
+          SoccerGame.MatchAssets.updateMatchCharacter(p.char, dt, this.clockTime + i * 0.3);
+          continue;
+        }
+
+        if (p.shotFollowTimer > 0) {
+          p.shotFollowTimer = Math.max(0, p.shotFollowTimer - dt);
+          const lookAng = Math.atan2(bx - p.x, bz - p.z);
+          p.rotY = lerpAngle(p.rotY, lookAng, Math.min(1, dt * 6));
           p.char.root.position.set(p.x, 0, p.z);
           p.char.root.rotation.y = p.rotY;
           SoccerGame.MatchAssets.updateMatchCharacter(p.char, dt, this.clockTime + i * 0.3);
@@ -4326,7 +4360,7 @@
         p.rotY = lerpAngle(p.rotY, Math.atan2(dx, dz), Math.min(1, dt * 10));
         p.char.root.position.set(p.x, 0, p.z);
         p.char.root.rotation.y = p.rotY;
-        if (p.char.action.type !== 'run' && p.char.action.type !== 'kick' && p.char.action.type !== 'bump' && p.char.action.type !== 'throwInThrow') {
+        if (p.char.action.type !== 'run' && p.char.action.type !== 'kick' && p.char.action.type !== 'bump' && p.char.action.type !== 'throwInThrow' && p.char.action.type !== 'shootKick') {
           p.char.playAction('run', { loop: true });
         }
       } else {
@@ -4442,10 +4476,10 @@
       };
       for (let i = 0; i < this.players.length; i++) {
         const a = this.players[i];
-        if (a.sentOff || a.isGK || a.throwFollowTimer > 0) continue;
+        if (a.sentOff || a.isGK || a.throwFollowTimer > 0 || a.shotFollowTimer > 0) continue;
         for (let j = i + 1; j < this.players.length; j++) {
           const b = this.players[j];
-          if (b.sentOff || b.isGK || b.throwFollowTimer > 0) continue;
+          if (b.sentOff || b.isGK || b.throwFollowTimer > 0 || b.shotFollowTimer > 0) continue;
           const sameTeam = (a.team === b.team);
           const minSep = (sameTeam && a.slideTimer <= 0 && b.slideTimer <= 0 && a.stunTimer <= 0 && b.stunTimer <= 0) ? 3.5 : 1.9;
           const dx = b.x - a.x;

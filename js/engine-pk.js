@@ -235,7 +235,7 @@
       const spotZ = goalZ + inSign * this.PITCH.penaltySpotD;
       const halfGW = this.PITCH.goalWidth / 2;
       const kicker = this.pk.kicker;
-      kicker.char.playAction('kick', { loop: false, dur: 0.55 });
+      kicker.char.playAction('shootKick', { loop: false, dur: 0.92 });
       this._setPlayerMood(kicker, 'shoot', 1.5);
       this._setPlayerMood(this.pk.keeper, 'shoot', 1.5);
       this.sound.sfx('kick');
