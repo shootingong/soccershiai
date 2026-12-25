@@ -404,7 +404,13 @@
         const isPKAim = state.uiMode === 'pkAim';
         const isPKPhase = (state.phase === 'pkIntro' || state.phase === 'pkAim' || state.phase === 'pkShot' || state.phase === 'pkResultWait');
         const isPKMode = (state.periodLabel === 'PKせん') || isPKPhase;
-        const isAttack = state.uiMode === 'attack' || state.uiMode === 'freeKickHome';
+        const isAttack =
+          state.uiMode === 'attack' ||
+          state.uiMode === 'freeKickHome' ||
+          state.uiMode === 'cornerKickHome' ||
+          state.uiMode === 'goalKickHome';
+        const isCornerHome = state.uiMode === 'cornerKickHome';
+        const isGoalKickHome = state.uiMode === 'goalKickHome';
         const isDefense = state.uiMode === 'defense';
         const isCatch = state.uiMode === 'catch';
         const isHotChance = Boolean(state.isHotChance);
@@ -440,7 +446,7 @@
           }
           if (shootGaugeWrap) {
             shootGaugeWrap.classList.toggle('hidden', hideCircleBtn);
-            shootGaugeWrap.classList.toggle('special-ready', full && !isPKAim && !isDefense);
+            shootGaugeWrap.classList.toggle('special-ready', full && !isPKAim && !isDefense && !isCornerHome && !isGoalKickHome);
             shootGaugeWrap.classList.toggle('pk-mode', isPKMode);
           }
 
@@ -453,6 +459,16 @@
             btnShootIcon.textContent = '⚽';
             btnShootLabel.textContent = 'PK';
             btnShoot.setAttribute('aria-label', 'PKシュート');
+          } else if (isCornerHome) {
+            currentCircleAction = 'shoot';
+            btnShootIcon.textContent = '🚩';
+            btnShootLabel.textContent = 'クロス';
+            btnShoot.setAttribute('aria-label', 'コーナーキックをける');
+          } else if (isGoalKickHome) {
+            currentCircleAction = 'shoot';
+            btnShootIcon.textContent = '🥅';
+            btnShootLabel.textContent = 'ける';
+            btnShoot.setAttribute('aria-label', 'ゴールキックをける');
           } else if (isDefense) {
             currentCircleAction = 'defense';
             btnShootIcon.textContent = '💨';
@@ -489,6 +505,17 @@
               } else if (state.uiMode === 'freeKickHome') {
                 guideText = '⚽ フリーキック！ みかた か ゴールを タップ！';
                 guideCls += ' guide-chance';
+              } else if (state.uiMode === 'cornerKickHome') {
+                guideText = '🚩 コーナーキック！ ゴールまえ か みかたを タップ！';
+                guideCls += ' guide-chance';
+              } else if (state.uiMode === 'cornerKickAway') {
+                guideText = '🚩 ライバルの コーナーキック！ ゴールまえを まもろう！';
+                guideCls += ' guide-defense';
+              } else if (state.uiMode === 'goalKickHome') {
+                guideText = '🥅 ゴールキック！ みかた か まえを タップして けろう！';
+                guideCls += ' guide-chance';
+              } else if (state.uiMode === 'goalKickAway') {
+                guideText = '🥅 ライバルの ゴールキック！ じゅんびしよう！';
               } else if (state.uiMode === 'attack') {
                 if (full) {
                   guideText = '🔥 ひっさつ まんたん！ まるボタンで はっしゃ！';

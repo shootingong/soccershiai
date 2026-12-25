@@ -63,6 +63,7 @@
     specialCatchClashChance: 0.20, // ひっさつシュートをGKがいったん受け止めてブルブル対決になる確率（敵味方とも20%）
     specialClashBreakChance: 0.50, // ブルブル焦らし後にGKを吹っ飛ばしてゴールになる確率 50%（残り50%は完全キャッチ）
     interceptRadius: 2.15,  // パス軌道上のインターセプト判定半径
+    trapMissChance: 0.05,   // パス／スロー受け取り時にトラップミスでボールがこぼれる確率（5%）
     enemySlideInterval: 3.3,// 敵がスライディングを仕掛ける目安間隔（秒）
     stunDurationSteal: 1.15,// ボールを奪われて転んだときの硬直（秒）
     stunDurationMiss: 0.85  // スライディング空振り時の硬直（秒）

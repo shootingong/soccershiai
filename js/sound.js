@@ -48,6 +48,21 @@
     freeKick: [
       { id: 'free_kick_01', style: 'excited', text: 'さあ、フリーキックだ！パスかシュートを狙おう！', speak: 'さあ、フリーキックだ！パスか、シュートを、ねらおう！' }
     ],
+    trapMiss: [
+      { id: 'trap_miss_01', style: 'pinch', text: 'おっと、トラップミス！ボールがこぼれたー！', speak: 'おっと、トラップミス！ボールが、こぼれたー！' }
+    ],
+    cornerKickHome: [
+      { id: 'corner_kick_home_01', style: 'excited', text: 'コーナーキックだ！ゴール前へチャンス！', speak: 'コーナーキックだ！ゴールまえへ、チャンス！' }
+    ],
+    cornerKickAway: [
+      { id: 'corner_kick_away_01', style: 'pinch', text: 'ピンチ！ライバルのコーナーキックだ！', speak: 'ピンチ！ライバルの、コーナーキックだ！' }
+    ],
+    goalKickHome: [
+      { id: 'goal_kick_home_01', style: 'normal', text: 'キミのゴールキックから再開だ！', speak: 'キミの、ゴールキックから、さいかいだ！' }
+    ],
+    goalKickAway: [
+      { id: 'goal_kick_away_01', style: 'normal', text: 'ライバルのゴールキックで再開です！', speak: 'ライバルの、ゴールキックで、さいかいです！' }
+    ],
     interceptHome: [
       { id: 'intercept_home_01', style: 'excited', text: 'ナイスカット！パスを奪ったー！', speak: 'ナイス、カット！パスを、うばったー！' },
       { id: 'intercept_home_02', style: 'excited', text: '見事なインターセプトだ！', speak: 'みごとな、インターセプトだ！' }
@@ -193,6 +208,11 @@
     pass:            { id: 'vo_pass',           text: 'ナイスパス！つながったー！' },
     lobPass:         { id: 'vo_lob_pass',       text: 'フワッと うきだまパス！いいところへ だしたー！' },
     freeKick:        { id: 'vo_free_kick',      text: 'さあ、フリーキックだ！パスか シュートを ねらおう！' },
+    trapMiss:        { id: 'vo_trap_miss',          text: 'おっと、トラップミス！ボールが こぼれたー！' },
+    cornerKickHome:  { id: 'vo_corner_kick_player', text: 'コーナーキックだ！ゴールまえへ チャンス！' },
+    cornerKickAway:  { id: 'vo_corner_kick_enemy',  text: 'ピンチ！ライバルの コーナーキックだ！' },
+    goalKickHome:    { id: 'vo_goal_kick_player',   text: 'キミの ゴールキックから さいかいだ！' },
+    goalKickAway:    { id: 'vo_goal_kick_enemy',    text: 'ライバルの ゴールキックで さいかいです！' },
     interceptHome:   { id: 'vo_steal_player',   text: 'ナイス ディフェンス！ボールを うばったー！' },
     interceptAway:   { id: 'vo_steal_enemy',    text: 'あーっと！ボールを うばわれたー！' },
     slideStealHome:  { id: 'vo_steal_player',   text: 'ナイス スライディング！ボールを うばったー！' },
@@ -1367,6 +1387,11 @@
             break;
           case 'miss':
             this._tone(320, 140, 0.18, 'sine', 0.18, now);
+            break;
+          case 'trapMiss':
+            // トラップミスでボールがボヨンとこぼれるコミカル音
+            this._tone(290, 130, 0.14, 'triangle', 0.24, now);
+            this._tone(160, 220, 0.11, 'sine', 0.16, now + 0.08);
             break;
           case 'catch':
             this._tone(280, 460, 0.09, 'triangle', 0.22, now);
