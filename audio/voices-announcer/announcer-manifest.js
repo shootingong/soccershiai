@@ -1,10 +1,11 @@
 /**
  * 熱血アナウンサー実況ファイルマニフェスト（tools/scan-voices.ps1 で自動生成）
- * 登録済み音声: 47 件 / 全 46 スロット
+ * 登録済み音声: 48 件 / 全 47 スロット
  */
 window.SOCCER_ANNOUNCER_MANIFEST = {
   basePath: './audio/voices-announcer/',
   files: {
+    "vo_centering": "vo_centering.mp3",
     "vo_corner_kick_enemy": "vo_corner_kick_enemy.mp3",
     "vo_corner_kick_player": "vo_corner_kick_player.mp3",
     "vo_dodge": "vo_dodge.mp3",
