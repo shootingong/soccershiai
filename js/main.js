@@ -28,6 +28,10 @@
     const countdownLabel = document.getElementById('countdown-label');
     const countdownNum = document.getElementById('countdown-num');
 
+    const homeTensionTopWrap = document.getElementById('home-tension-top-wrap');
+    const homeTensionTopFill = document.getElementById('home-tension-top-fill');
+    const homeTensionTopPct = document.getElementById('home-tension-top-pct');
+
     const awayTensionWrap = document.querySelector('.away-tension-wrap');
     const awayTensionFill = document.getElementById('away-tension-fill');
     const awayTensionPct = document.getElementById('away-tension-pct');
@@ -381,7 +385,13 @@
           if (homeGainFlashTimer) clearTimeout(homeGainFlashTimer);
           homeGainFlashTimer = setTimeout(() => {
             shootGaugeWrap.classList.remove('gain-flash');
+            if (homeTensionTopWrap) homeTensionTopWrap.classList.remove('gain-pulse');
           }, 360);
+        }
+        if (homeTensionTopWrap) {
+          homeTensionTopWrap.classList.remove('gain-pulse');
+          void homeTensionTopWrap.offsetWidth;
+          homeTensionTopWrap.classList.add('gain-pulse');
         }
         if (tensionGainLayer && !actionCirclesGroup.classList.contains('hidden')) {
           const iconMap = {
@@ -640,6 +650,16 @@
           }
           if (homeTensionPct) {
             homeTensionPct.textContent = full ? 'MAX!' : `${ht}%`;
+          }
+          if (homeTensionTopFill) {
+            homeTensionTopFill.style.width = `${ht}%`;
+          }
+          if (homeTensionTopPct) {
+            homeTensionTopPct.textContent = full ? 'MAX!' : `${ht}%`;
+          }
+          if (homeTensionTopWrap) {
+            homeTensionTopWrap.classList.toggle('full', full);
+            homeTensionTopWrap.classList.toggle('comeback-boost', comebackLv >= 1 && !full && !isPKMode);
           }
           if (actionCirclesGroup) {
             actionCirclesGroup.classList.toggle('hidden', hideCircleBtn);
@@ -1340,6 +1360,7 @@
       if (passComboBadge) passComboBadge.classList.add('hidden');
       if (tensionGainLayer) tensionGainLayer.innerHTML = '';
       if (shootGaugeWrap) shootGaugeWrap.classList.remove('gain-flash', 'comeback-boost', 'comeback-strong');
+      if (homeTensionTopWrap) homeTensionTopWrap.classList.remove('full', 'comeback-boost', 'gain-pulse');
       if (awayTensionWrap) awayTensionWrap.classList.remove('near-full', 'full', 'gain-pulse');
       lastCountdownDisplay = -1;
       lastCountdownPopVis = false;
@@ -1413,6 +1434,7 @@
       if (passComboBadge) passComboBadge.classList.add('hidden');
       if (tensionGainLayer) tensionGainLayer.innerHTML = '';
       if (shootGaugeWrap) shootGaugeWrap.classList.remove('gain-flash', 'comeback-boost', 'comeback-strong');
+      if (homeTensionTopWrap) homeTensionTopWrap.classList.remove('full', 'comeback-boost', 'gain-pulse');
       if (awayTensionWrap) awayTensionWrap.classList.remove('near-full', 'full', 'gain-pulse');
       lastCountdownDisplay = -1;
       lastCountdownPopVis = false;

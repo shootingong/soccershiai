@@ -1473,7 +1473,7 @@
     }
 
     /** パス／ロブパス成功時のパスコンボ更新＆テンションボーナス・演出・実況 */
-    _onPassCompleted(team, receiver) {
+    _onPassCompleted(team, receiver, isGroundPass = true) {
       if (!team || !receiver) return;
       const pcCfg = this.cfg.PASS_COMBO || {
         triggerCount: 3, maxBonusCount: 5, timeoutSec: 7.5, bonusAtTrigger: 8, bonusPerExtra: 6
@@ -1502,6 +1502,7 @@
       if (team === 'home') {
         if (count === 2) {
           this.sound.sfx('combo', 2);
+          if (isGroundPass) this.sound.say('pass', { priority: 1 });
         } else if (count === pcCfg.triggerCount) {
           this.sound.sfx('combo', 3);
           this.particles.spawnBurst(receiver.x, 1.5, receiver.z, 22);
@@ -1515,6 +1516,10 @@
           if (count === pcCfg.maxBonusCount) {
             this._triggerCrowdCheer(true, ['スゴイッ!!', 'ワァァァーッ!!']);
           }
+          if (isGroundPass) this.sound.say('pass', { priority: 1 });
+        } else if (isGroundPass) {
+          // インターセプト・トラップミスされずに味方へ確実に通ったタイミングで初めて「ナイスパス！」実況を鳴らす
+          this.sound.say('pass', { priority: 1 });
         }
       }
       this._emitHUD(true);
@@ -1644,7 +1649,7 @@
       this.sound.sfx('pass');
       if (fromP.team === 'home') {
         this.tapPulse.trigger(toP.x, toP.z, '#38bdf8');
-        this.sound.say('pass', { priority: 1 });
+        // 「ナイスパス！」実況は蹴った直後ではなく、奪われずに味方へ通った _onPassCompleted 時のみ再生する
       }
     }
 
@@ -4349,7 +4354,7 @@
               bs.lastTouchTeam = trapper.team;
               this.enemyActionCooldown = 1.1;
               if (lobPassSuccess) {
-                this._onPassCompleted(trapper.team, trapper);
+                this._onPassCompleted(trapper.team, trapper, false);
               } else {
                 this._resetPassCombo();
               }
@@ -4388,7 +4393,7 @@
             bs.lastTouchTeam = receiver.team;
             this.enemyActionCooldown = 1.1;
             if (normalPassSuccess) {
-              this._onPassCompleted(receiver.team, receiver);
+              this._onPassCompleted(receiver.team, receiver, true);
             } else if (bs.mode === 'pass') {
               this._resetPassCombo();
             }

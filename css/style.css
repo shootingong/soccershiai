@@ -479,8 +479,9 @@ body {
 .team-home-col {
   display: flex;
   flex-direction: column;
-  align-items: stretch;
+  align-items: flex-start;
   justify-content: flex-start;
+  gap: 4px;
   min-width: 0;
 }
 
@@ -696,6 +697,87 @@ body {
   gap: 8px;
 }
 
+/* 自チームテンションゲージ（スコアボード内「キミ」の得点表示の真下に配置・ライバルと左右対称） */
+.home-tension-wrap {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  background: rgba(255, 255, 255, 0.14);
+  border: 1.5px solid #38bdf8;
+  border-radius: 999px;
+  padding: 2px 8px;
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 900;
+  width: min(100%, 190px);
+}
+
+.home-tension-icon {
+  font-size: 12px;
+  line-height: 1;
+  flex-shrink: 0;
+}
+
+.home-tension-bar {
+  flex: 1;
+  height: 10px;
+  background: rgba(255, 255, 255, 0.25);
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.home-tension-fill {
+  width: 0%;
+  height: 100%;
+  background: linear-gradient(90deg, #38bdf8, #fde047, #f97316);
+  transition: width 0.2s ease;
+}
+
+.home-tension-wrap.gain-pulse {
+  border-color: #ffffff;
+  box-shadow: 0 0 10px rgba(56, 189, 248, 0.95);
+}
+
+.home-tension-wrap.comeback-boost {
+  border-color: #fb923c;
+  background: rgba(234, 88, 12, 0.30);
+}
+
+.home-tension-wrap.comeback-boost .home-tension-fill {
+  background: linear-gradient(90deg, #fde047, #f97316, #ef4444);
+}
+
+.home-tension-wrap.full {
+  border-color: #fde047;
+  background: rgba(2, 132, 199, 0.56);
+  animation: pulseHomeMax 0.56s ease-in-out infinite alternate;
+}
+
+.home-tension-wrap.full .home-tension-fill {
+  background: linear-gradient(90deg, #fde047, #f97316, #ec4899, #38bdf8);
+}
+
+.home-tension-wrap.full .home-tension-icon {
+  animation: flameWiggle 0.36s ease-in-out infinite alternate;
+}
+
+.home-tension-wrap.full .home-tension-pct {
+  color: #fde047;
+  text-shadow: 0 0 6px rgba(250, 204, 21, 0.9);
+}
+
+@keyframes pulseHomeMax {
+  from { box-shadow: 0 0 4px rgba(56, 189, 248, 0.45); transform: scale(1); }
+  to { box-shadow: 0 0 16px rgba(250, 204, 21, 1); transform: scale(1.03); }
+}
+
+.home-tension-pct {
+  min-width: 28px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
 /* 敵チームテンションゲージ（スコアボード内「ライバル」の得点表示の真下に配置） */
 .away-tension-wrap {
   display: flex;
@@ -887,6 +969,7 @@ body {
   top: max(92px, calc(env(safe-area-inset-top) + 86px));
 }
 
+.hud.pk-active .home-tension-wrap,
 .hud.pk-active .away-tension-wrap {
   visibility: hidden;
 }
