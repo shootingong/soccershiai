@@ -227,7 +227,8 @@
         looseReason: '',
         directShotEligible: false,
         directShotQueued: false,
-        directShotPrefKind: null
+        directShotPrefKind: null,
+        lobVoicePending: false
       };
 
       // ひっさつシュート待機情報（カットイン後に発射）
@@ -703,6 +704,7 @@
       this.ballState.directShotEligible = false;
       this.ballState.directShotQueued = false;
       this.ballState.directShotPrefKind = null;
+      this.ballState.lobVoicePending = false;
       this._resetPassCombo();
 
       const teamList = team === 'home' ? this.homePlayers : this.awayPlayers;
@@ -1645,6 +1647,7 @@
       bs.directShotEligible = false;
       bs.directShotQueued = false;
       bs.directShotPrefKind = null;
+      bs.lobVoicePending = false;
 
       this.sound.sfx('pass');
       if (fromP.team === 'home') {
@@ -1712,6 +1715,7 @@
       bs.directShotEligible = Boolean(inBoxZone && receiver);
       bs.directShotQueued = false;
       bs.directShotPrefKind = bs.directShotEligible ? (Math.random() < 0.55 ? 'header' : 'volley') : null;
+      bs.lobVoicePending = false;
       if (bs.directShotEligible && fromP.team === 'away') {
         // 敵チームのゴール前クロスは設定確率（45%）でダイレクト空中シュートを狙う
         bs.directShotQueued = Math.random() < (this.cfg.DEFENSE.enemyDirectShotChance || 0.45);
@@ -1729,7 +1733,8 @@
         if (isCentering) {
           this.sound.say('centering', { priority: 2 });
         } else if (!fromP.isGK && !isCornerArea) {
-          this.sound.say('lobPass', { priority: 1 });
+          // 蹴った瞬間ではなく、頭上を越えてふわっと浮き上がったのを確認してから実況を鳴らす
+          bs.lobVoicePending = true;
         }
         if (bs.directShotEligible) {
           this._emitHUD(true);
@@ -3165,6 +3170,7 @@
       bs.directShotEligible = false;
       bs.directShotQueued = false;
       bs.directShotPrefKind = null;
+      bs.lobVoicePending = false;
 
       this.sound.sfx('pass');
       if (gk.team === 'home') {
@@ -4225,6 +4231,7 @@
         // 意図的にタッチライン外側へ蹴り出されたパス／浮き球がラインを割ったら相手のスローインへ（スローイン自体の投入時は除外）
         if ((bs.mode === 'pass' || bs.mode === 'lobPass') && p > 0.12 && Math.abs(bs.endPos.x) > this.PITCH.halfW && Math.abs(bx) >= this.PITCH.halfW) {
           this.moveMarker.hide();
+          bs.lobVoicePending = false;
           const touchTeam = bs.lastTouchTeam || bs.lastTeam;
           const throwTeam = touchTeam === 'home' ? 'away' : 'home';
           const outSide = bx >= 0 ? 1 : -1;
@@ -4232,6 +4239,12 @@
           this.ball.setPosition(outSide * (this.PITCH.halfW + 0.45), this.ball.radius, outZ);
           this._startOutPause('throwIn', throwTeam, outSide, 'touchOut', outZ);
           return;
+        }
+
+        // ふわっとパス実況：蹴った直後ではなく、頭上を越えてしっかり浮き上がったのを確認してから再生
+        if (bs.mode === 'lobPass' && bs.lobVoicePending && p >= 0.30 && by >= 2.2) {
+          bs.lobVoicePending = false;
+          this.sound.say('lobPass', { priority: 1 });
         }
 
         // 予約済みダイレクト空中シュート（ゴール前クロスの落下タイミングでジャンピングヘディング／ボレー発射！）
@@ -4279,6 +4292,7 @@
               bs.directShotEligible = false;
               bs.directShotQueued = false;
               bs.directShotPrefKind = null;
+              bs.lobVoicePending = false;
               const victimTeam = bs.lastTeam;
               if (Math.random() < (this.cfg.DEFENSE.trapMissChance || 0.05)) {
                 this._triggerTrapMiss(e, bx, bz, bs.endPos.x - bs.startPos.x, bs.endPos.z - bs.startPos.z);
@@ -4316,6 +4330,7 @@
         if (p >= 1) {
           if (bs.mode === 'lobPass') {
             this.moveMarker.hide();
+            bs.lobVoicePending = false;
             // 落下地点の近くにいる味方（または相手）がトラップ、まだ到達していなければ軽くバウンドするルーズボールへ
             let trapper = null;
             let bestDist = 3.2;
