@@ -1140,7 +1140,72 @@
       return best;
     }
 
-    /** 「まえにパス」ボタン（コーナー＝クロス／ゴールキック＝ける／スローイン＝なげる／守備＝うばう を統合） */
+    /**
+     * 相手ゴールライン付近（センタリング圏内）にいるかを判定
+     * ・ペナルティエリア深さ以深のサイド帯（z <= -30 かつ |x| >= 6）
+     * ・または相手ゴールライン至近（z <= -35.5）
+     */
+    _isInCenteringZone(p) {
+      if (!p || p.team !== 'home' || p.isGK) return false;
+      const oppGoalZ = -this.PITCH.halfL; // -44
+      const nearSideByline = p.z <= (oppGoalZ + 14.0) && Math.abs(p.x) >= 6.0;
+      const veryNearGoalLine = p.z <= (oppGoalZ + 8.5);
+      return nearSideByline || veryNearGoalLine;
+    }
+
+    /** 相手ゴールライン付近からゴール前の味方へ鋭い浮き球センタリングを上げる */
+    _executeHomeCentering(fromP) {
+      if (!fromP) return;
+      const oppGoalZ = -this.PITCH.halfL;
+      const mates = this.homePlayers;
+      const enemies = this.awayPlayers;
+      let best = null;
+      let bestScore = -Infinity;
+
+      for (let i = 0; i < mates.length; i++) {
+        const m = mates[i];
+        if (m.sentOff || m.isGK || m === fromP || m.stunTimer > 0) continue;
+        const dFrom = dist2D(fromP.x, fromP.z, m.x, m.z);
+        if (dFrom < 3.6) continue;
+        // ゴール前エリア〜ペナルティエリア付近の味方を強く優先
+        const distGoal = Math.abs(m.z - oppGoalZ);
+        if (distGoal > 24) continue;
+        let minEnemy = 10;
+        for (let j = 0; j < enemies.length; j++) {
+          const e = enemies[j];
+          if (e.sentOff || e.isGK || e.stunTimer > 0) continue;
+          const ed = dist2D(e.x, e.z, m.x, m.z);
+          if (ed < minEnemy) minEnemy = ed;
+        }
+        const centerBonus = Math.max(0, 14 - Math.abs(m.x)) * 1.4;
+        const boxBonus = Math.max(0, 22 - distGoal) * 1.25;
+        const openBonus = clamp(minEnemy / 5, 0, 1) * 10;
+        const score = centerBonus + boxBonus + openBonus;
+        if (score > bestScore) {
+          bestScore = score;
+          best = m;
+        }
+      }
+
+      let tx;
+      let tz;
+      if (best) {
+        tx = clamp(best.x * 0.85, -10.5, 10.5);
+        tz = clamp(best.z - 1.1, oppGoalZ + 5.0, oppGoalZ + 13.5);
+        // 蹴り手と近すぎる場合は少し中央／逆サイド側へ逃がして綺麗なクロス軌道にする
+        if (dist2D(fromP.x, fromP.z, tx, tz) < 4.0) {
+          tx = fromP.x >= 0 ? -4.2 : 4.2;
+          tz = oppGoalZ + 8.5;
+        }
+      } else {
+        // ゴール前にまだ味方が入りきっていないときはファーポスト付近の危険エリアへ上げる
+        tx = fromP.x >= 0 ? -3.4 : 3.4;
+        tz = oppGoalZ + 8.8;
+      }
+      this._executeLobPassToPoint(fromP, tx, tz, false, { isCentering: true });
+    }
+
+    /** 「まえにパス」ボタン（ゴールライン付近＝センタリング／コーナー＝クロス／ゴールキック＝ける／スローイン＝なげる／守備＝うばう を統合） */
     triggerPassButton() {
       if (this.paused) return;
       if (this.phase === 'cornerKick' && this.setPiece.team === 'home' && this.setPiece.kicker) {
@@ -1156,6 +1221,13 @@
         return;
       }
       if (this.phase === 'freeKick' && this.freeKick.team === 'home' && this.freeKick.kicker) {
+        if (this._isInCenteringZone(this.freeKick.kicker)) {
+          this.phase = 'playing';
+          this.moveMarker.hide();
+          this._executeHomeCentering(this.freeKick.kicker);
+          this._emitHUD(true);
+          return;
+        }
         const target = this._findBestForwardPassTarget(this.freeKick.kicker);
         if (!target) return;
         this.phase = 'playing';
@@ -1171,6 +1243,11 @@
           return;
         }
         if (this.ballState.carrier.team === 'home') {
+          if (this._isInCenteringZone(this.ballState.carrier)) {
+            this._executeHomeCentering(this.ballState.carrier);
+            this._emitHUD(true);
+            return;
+          }
           const target = this._findBestForwardPassTarget(this.ballState.carrier);
           if (!target) return;
           this._executePass(this.ballState.carrier, target);
@@ -1572,16 +1649,19 @@
     }
 
     /**
-     * 地面ダブルタップ（またはフリーキック）で指定地点へ高く弧を描く浮き球ロブパスを出す
+     * 地面ダブルタップ（またはフリーキック・センタリング）で指定地点へ高く弧を描く浮き球ロブパスを出す
      */
-    _executeLobPassToPoint(fromP, tx, tz, allowOutX = false) {
+    _executeLobPassToPoint(fromP, tx, tz, allowOutX = false, opts = {}) {
       this._clearMoveTarget();
+      const isCentering = Boolean(opts && opts.isCentering);
       const targetX = allowOutX
         ? clamp(tx, -this.PITCH.halfW - 2.2, this.PITCH.halfW + 2.2)
         : clamp(tx, -this.PITCH.halfW + 1.8, this.PITCH.halfW - 1.8);
       const targetZ = clamp(tz, -this.PITCH.halfL + 2.5, this.PITCH.halfL - 2.5);
       const dist = Math.max(2.5, dist2D(fromP.x, fromP.z, targetX, targetZ));
-      const dur = clamp(0.56 + dist / 15.5, 0.58, 1.85);
+      const dur = isCentering
+        ? clamp(0.54 + dist / 18.0, 0.58, 1.48)
+        : clamp(0.56 + dist / 15.5, 0.58, 1.85);
 
       // 落下地点に最も近い味方フィールド選手を受け手として自動的に走らせる
       const mates = (fromP.team === 'home' ? this.homePlayers : this.awayPlayers)
@@ -1613,8 +1693,10 @@
       bs.t = 0;
       bs.dur = dur;
       bs.speedMult = 1.0;
-      // 敵の頭上を越える大きくきれいな弧（ロブ弾道）
-      bs.arcH = clamp(2.8 + dist * 0.16, 3.2, 8.2);
+      // 敵の頭上を越える大きくきれいな弧（センタリング時はやや鋭いクロス弾道）
+      bs.arcH = isCentering
+        ? clamp(2.4 + dist * 0.13, 2.8, 5.8)
+        : clamp(2.8 + dist * 0.16, 3.2, 8.2);
 
       // 相手ペナルティエリア付近へ飛ぶ浮き球クロスなら、ダイレクトヘディング／ボレー対象にする
       const oppGoalZ = fromP.team === 'home' ? -this.PITCH.halfL : this.PITCH.halfL;
@@ -1635,9 +1717,13 @@
       this.sound.sfx('lobPass');
       if (fromP.team === 'home') {
         const isCornerArea = Math.abs(fromP.x) > this.PITCH.halfW - 3.2 && Math.abs(fromP.z) > this.PITCH.halfL - 3.2;
-        const popLabel = fromP.isGK ? 'ゴールキック!!' : (isCornerArea ? 'ナイスクロス!!' : 'フワッとパス!!');
-        this._spawnComicPop(popLabel, fromP.x, 1.9, fromP.z, 'steal');
-        if (!fromP.isGK && !isCornerArea) {
+        const popLabel = fromP.isGK
+          ? 'ゴールキック!!'
+          : (isCentering ? 'センタリング!!' : (isCornerArea ? 'ナイスクロス!!' : 'フワッとパス!!'));
+        this._spawnComicPop(popLabel, fromP.x, 1.9, fromP.z, isCentering ? 'special' : 'steal');
+        if (isCentering) {
+          this.sound.say('centering', { priority: 2 });
+        } else if (!fromP.isGK && !isCornerArea) {
           this.sound.say('lobPass', { priority: 1 });
         }
         if (bs.directShotEligible) {
@@ -5983,6 +6069,7 @@
       const passOrigin = uiMode === 'attack'
         ? carrier
         : (uiMode === 'freeKickHome' ? this.freeKick.kicker : null);
+      const canCentering = Boolean(passOrigin && this._isInCenteringZone(passOrigin));
       const hasForwardPassTarget = Boolean(passOrigin && this._findBestForwardPassTarget(passOrigin));
 
       const periodLabels = {
@@ -6018,6 +6105,7 @@
         phase: this.phase,
         isHotChance,
         carrierFarFromGoal,
+        canCentering,
         hasForwardPassTarget,
         isMatchPK: Boolean(this.pk.isMatchPK),
         countdownSec,

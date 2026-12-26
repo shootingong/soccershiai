@@ -358,6 +358,7 @@
     let lastUiMode = '';
     let lastHotChance = false;
     let lastFarFromGoal = false;
+    let lastCanCentering = false;
     let lastHasForwardPass = false;
     let lastComebackLevel = -1;
     let lastHomeTactic = '';
@@ -602,6 +603,7 @@
         const isCatch = state.uiMode === 'catch';
         const isHotChance = Boolean(state.isHotChance);
         const carrierFar = Boolean(state.carrierFarFromGoal);
+        const canCentering = Boolean(state.canCentering);
         const hasForwardPass = Boolean(state.hasForwardPassTarget);
         const comebackLv = state.homeComebackLevel || 0;
         const hideCircleBtn =
@@ -617,6 +619,7 @@
           state.uiMode !== lastUiMode ||
           isHotChance !== lastHotChance ||
           carrierFar !== lastFarFromGoal ||
+          canCentering !== lastCanCentering ||
           hasForwardPass !== lastHasForwardPass ||
           comebackLv !== lastComebackLevel ||
           state.phase !== lastHudPhase ||
@@ -626,6 +629,7 @@
           lastHomeTension = ht;
           lastHotChance = isHotChance;
           lastFarFromGoal = carrierFar;
+          lastCanCentering = canCentering;
           lastHasForwardPass = hasForwardPass;
           lastComebackLevel = comebackLv;
           lastHudPhase = state.phase;
@@ -641,12 +645,14 @@
             actionCirclesGroup.classList.toggle('hidden', hideCircleBtn);
           }
 
-          // 左ボタン：まえにパス／クロス／ける／なげる／うばう（使えないときは半透明待機）
+          // 左ボタン：センタリング／まえにパス／クロス／ける／なげる／うばう（使えないときは半透明待機）
           const isPassSetPiece = isCornerHome || isGoalKickHome || isThrowInHome;
-          const canForwardPassNow = isShootAttack && hasForwardPass;
-          const passStandby = !isPassSetPiece && !isDefense && !canForwardPassNow;
+          const canCenteringNow = isShootAttack && canCentering;
+          const canForwardPassNow = isShootAttack && !canCentering && hasForwardPass;
+          const passStandby = !isPassSetPiece && !isDefense && !canCenteringNow && !canForwardPassNow;
           if (btnPass) {
             btnPass.classList.toggle('setpiece-mode', isPassSetPiece);
+            btnPass.classList.toggle('centering-mode', canCenteringNow);
             btnPass.classList.toggle('defense-mode', isDefense);
             btnPass.classList.toggle('standby', passStandby);
             if (isCornerHome) {
@@ -665,6 +671,10 @@
               btnPassIcon.textContent = '💨';
               btnPassLabel.textContent = 'うばう';
               btnPass.setAttribute('aria-label', 'スライディングでボールをうばう');
+            } else if (canCenteringNow) {
+              btnPassIcon.textContent = '🎯';
+              btnPassLabel.textContent = 'センタリング';
+              btnPass.setAttribute('aria-label', 'ゴールまえへ センタリング');
             } else {
               btnPassIcon.textContent = '👟';
               btnPassLabel.textContent = 'まえにパス';
@@ -742,9 +752,11 @@
                   : '⚡ いま ダイレクトボタンで ジャンプシュート！';
                 guideCls += ' guide-chance';
               } else if (isFreeKickHome) {
-                guideText = hasForwardPass
-                  ? '⚽ フリーキック！ まえにパス か シュートを タップ！'
-                  : '⚽ フリーキック！ ゴール か シュートボタンを タップ！';
+                guideText = canCentering
+                  ? '🎯 チャンス！ センタリング か シュートを タップ！'
+                  : (hasForwardPass
+                    ? '⚽ フリーキック！ まえにパス か シュートを タップ！'
+                    : '⚽ フリーキック！ ゴール か シュートボタンを タップ！');
                 guideCls += ' guide-chance';
               } else if (isCornerHome) {
                 guideText = '🚩 コーナーキック！ クロスボタン か ゴールまえを タップ！';
@@ -766,6 +778,12 @@
               } else if (isNormalAttack) {
                 if (full) {
                   guideText = '🔥 ひっさつ まんたん！ ひっさつボタンで はっしゃ！';
+                  guideCls += ' guide-chance';
+                } else if (canCentering && isHotChance) {
+                  guideText = '✨ チャンス！ センタリング か シュートボタン！';
+                  guideCls += ' guide-chance';
+                } else if (canCentering) {
+                  guideText = '🎯 ゴールラインちかく！ センタリングで ゴールまえへ！';
                   guideCls += ' guide-chance';
                 } else if (isHotChance) {
                   guideText = '✨ チャンス！ シュートボタンで ゴールを ねらえ！';

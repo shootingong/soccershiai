@@ -45,6 +45,9 @@
     lobPass: [
       { id: 'lob_pass_01', style: 'excited', text: 'フワッと浮き球パス！スペースへ出したー！', speak: 'フワッと、うきだまパス！スペースへ、だしたー！' }
     ],
+    centering: [
+      { id: 'centering_01', style: 'excited', text: 'ゴール前へナイスセンタリングだーっ！', speak: 'ゴールまえへ、ナイス、センタリングだーっ！' }
+    ],
     passCombo: [
       { id: 'pass_combo_01', style: 'excited', text: 'お見事！華麗なパスコンボがつながったーっ！', speak: 'おみごと！かれいな、パスコンボが、つながったーっ！' }
     ],
@@ -228,6 +231,7 @@
     pkStart:         { id: 'vo_pk',             text: 'PKせんで けっちゃくだー！' },
     pass:            { id: 'vo_pass',           text: 'ナイスパス！つながったー！' },
     lobPass:         { id: 'vo_lob_pass',       text: 'フワッと うきだまパス！いいところへ だしたー！' },
+    centering:       { id: 'vo_centering',      text: 'ゴールまえへ ナイス センタリングだーっ！' },
     passCombo:       { id: 'vo_pass_combo',     text: 'おみごと！かれいな パスコンボが つながったーっ！' },
     freeKick:        { id: 'vo_free_kick',          text: 'さあ、フリーキックだ！パスか シュートを ねらおう！' },
     freeKickAway:    { id: 'vo_free_kick_enemy',    text: 'ピンチ！ライバルの フリーキックだ！しっかり まもろう！' },
