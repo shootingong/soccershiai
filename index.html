@@ -59,6 +59,15 @@
           </div>
           <div id="halftime-countdown" class="halftime-countdown">こうはんまで あと 10 びょう…</div>
         </div>
+        <!-- ハーフタイム／延長前の作戦変更バー -->
+        <div class="tactic-picker tactic-picker-inline" data-tactic-group="halftime">
+          <div class="tactic-picker-head">📋 さくせんを かえる？</div>
+          <div class="tactic-btn-row">
+            <button type="button" class="tactic-btn active" data-tactic="balance">⚖️ バランス<span>4-3-3</span></button>
+            <button type="button" class="tactic-btn" data-tactic="attack">⚔️ せめる<span>3-3-4</span></button>
+            <button type="button" class="tactic-btn" data-tactic="defense">🛡️ まもる<span>5-3-2</span></button>
+          </div>
+        </div>
       </div>
       <div id="halftime-ready-box" class="halftime-ready-box hidden">
         <button id="btn-start-second-half" class="primary-cta halftime-start-btn" type="button">
@@ -144,6 +153,17 @@
         <canvas id="minimap-canvas" width="180" height="276"></canvas>
       </div>
 
+      <!-- 試合中ワンタップ作戦切替チップ（ミニマップ直下の右端配置・中央キャラに一切被らない） -->
+      <button id="btn-hud-tactic" class="hud-tactic-btn tactic-balance" type="button" aria-label="さくせんをきりかえる" title="タップで さくせんきりかえ">
+        <span id="hud-tactic-main" class="hud-tactic-main">⚖️ バランス</span>
+        <span id="hud-tactic-code" class="hud-tactic-code">4-3-3</span>
+      </button>
+
+      <!-- パスコンボ表示バッジ（左下ガイドのすぐ上に表示・2レンで予告／3コンボ以上で豪華発光） -->
+      <div id="pass-combo-badge" class="pass-combo-badge hidden" aria-live="polite">
+        <span id="pass-combo-text">🔥 3コンボパス!!</span>
+      </div>
+
       <!-- PK戦スコアパネル（PK戦時のみ表示） -->
       <div id="pk-panel" class="pk-panel hidden">
         <div class="pk-title">⚽ うんめいの PKせん！</div>
@@ -187,12 +207,20 @@
           </button>
 
           <div id="shoot-gauge-wrap" class="shoot-ring-wrap">
+            <!-- 劣勢時の逆転パワー表示＆上昇ポップ（右下ボタン上縁に収め中央キャラには被らない） -->
+            <div id="home-comeback-badge" class="comeback-badge hidden" aria-hidden="true">🔥 ぎゃくてんUP</div>
+            <div id="tension-gain-layer" class="tension-gain-layer" aria-hidden="true"></div>
             <svg class="shoot-ring-svg" viewBox="0 0 120 120" aria-hidden="true">
               <defs>
                 <linearGradient id="tension-ring-grad" x1="0%" y1="0%" x2="100%" y2="100%">
                   <stop offset="0%" stop-color="#38bdf8" />
                   <stop offset="55%" stop-color="#fde047" />
                   <stop offset="100%" stop-color="#f97316" />
+                </linearGradient>
+                <linearGradient id="tension-ring-comeback-grad" x1="0%" y1="0%" x2="100%" y2="100%">
+                  <stop offset="0%" stop-color="#fde047" />
+                  <stop offset="50%" stop-color="#f97316" />
+                  <stop offset="100%" stop-color="#ef4444" />
                 </linearGradient>
                 <linearGradient id="tension-ring-full-grad" x1="0%" y1="0%" x2="100%" y2="100%">
                   <stop offset="0%" stop-color="#fde047" />
@@ -249,20 +277,30 @@
         </h1>
       </div>
 
-      <!-- 中央下部：大きめのスタートボタン -->
+      <!-- 中央下部：大きめのスタートボタン＆かんたん作戦切替（フォーメーション3種） -->
       <div class="title-hero-cta-wrap">
         <button id="btn-start-match" class="primary-cta title-start-btn" type="button">
           ⚽ しあい を はじめる！
         </button>
+        <div class="tactic-picker tactic-picker-title" data-tactic-group="title">
+          <div class="tactic-btn-row">
+            <button type="button" class="tactic-btn active" data-tactic="balance">⚖️ バランス<span>4-3-3</span></button>
+            <button type="button" class="tactic-btn" data-tactic="attack">⚔️ せめる<span>3-3-4</span></button>
+            <button type="button" class="tactic-btn" data-tactic="defense">🛡️ まもる<span>5-3-2</span></button>
+          </div>
+        </div>
       </div>
 
-      <!-- 左下はじっこ：ひっさつ＆セットプレー練習シミュレーターボタン -->
+      <!-- 左下はじっこ：ひっさつ＆セットプレー＆カスタムシミュレーターボタン -->
       <div class="title-corner-sim-group">
         <button id="btn-open-sim" class="title-corner-sim" type="button">
           🔥 わざをみる
         </button>
         <button id="btn-open-setpiece-sim" class="title-corner-setpiece" type="button">
           ⚽ セットプレー
+        </button>
+        <button id="btn-open-custom-sim" class="title-corner-custom" type="button">
+          🎨 カスタム
         </button>
       </div>
 
@@ -379,6 +417,67 @@
       </div>
     </section>
 
+    <!-- カスタム要素プレビューシミュレーター UI（本編には反映しないプレビュー専用） -->
+    <section id="custom-sim-overlay" class="sim-overlay hidden">
+      <!-- 上部バー：カメラ切替・ためしげり・おまかせ・タイトルへ -->
+      <div class="sim-top-bar custom-top-bar">
+        <div class="custom-top-left">
+          <div class="custom-cam-seg" id="custom-cam-seg">
+            <button type="button" class="custom-cam-btn active" data-cam="closeup">👤 アップ</button>
+            <button type="button" class="custom-cam-btn" data-cam="stadium">🏟️ ぜんたい</button>
+          </div>
+          <button id="btn-custom-demo-lob" class="sim-top-btn custom-demo-btn" type="button">🎈 ふわっと</button>
+          <button id="btn-custom-demo-shoot" class="sim-top-btn custom-demo-shoot-btn" type="button">⚽ シュート</button>
+          <button id="btn-custom-random" class="sim-top-btn custom-rand-btn" type="button" title="おまかせ">🎲</button>
+        </div>
+        <button id="btn-custom-sim-exit" class="sim-top-btn sim-exit-btn" type="button">🏠 タイトルへ</button>
+      </div>
+
+      <!-- 下部カスタム切替パネル（タブ式・中央キャラ＆ボールに被らないコンパクト構成） -->
+      <div id="custom-sim-panel" class="sim-panel custom-sim-panel">
+        <div class="sim-header custom-sim-header">
+          <span class="sim-title custom-sim-title">🎨 カスタム プレビュー</span>
+          <span id="custom-summary-pill" class="custom-summary-pill">🇯🇵 サムライ・⚽ ノーマル</span>
+        </div>
+
+        <!-- 4カテゴリ切替タブ -->
+        <div class="custom-tab-bar" id="custom-tab-bar" role="tablist">
+          <button type="button" class="custom-tab-btn active" data-tab="uniform">👕 ユニ</button>
+          <button type="button" class="custom-tab-btn" data-tab="ball">⚽ ボール</button>
+          <button type="button" class="custom-tab-btn" data-tab="stadium">🏟️ じょう</button>
+          <button type="button" class="custom-tab-btn" data-tab="weather">🌦️ てんき</button>
+        </div>
+
+        <!-- タブ1：ユニフォーム（キミ／ライバル切替＋8種） -->
+        <div id="custom-pane-uniform" class="custom-pane">
+          <div class="custom-subrow">
+            <span class="sim-opt-label">かえるチーム</span>
+            <div class="sim-seg" id="custom-uni-team-seg">
+              <button type="button" class="sim-seg-btn active" data-uniteam="home">キミ</button>
+              <button type="button" class="sim-seg-btn" data-uniteam="away">ライバル</button>
+            </div>
+          </div>
+          <div id="custom-uniform-grid" class="custom-opt-grid grid-4"></div>
+        </div>
+
+        <!-- タブ2：ボール（7種） -->
+        <div id="custom-pane-ball" class="custom-pane hidden">
+          <div id="custom-ball-grid" class="custom-opt-grid grid-4"></div>
+        </div>
+
+        <!-- タブ3：スタジアム（6種） -->
+        <div id="custom-pane-stadium" class="custom-pane hidden">
+          <div id="custom-stadium-grid" class="custom-opt-grid grid-3"></div>
+        </div>
+
+        <!-- タブ4：天候（4種＋効果ガイド） -->
+        <div id="custom-pane-weather" class="custom-pane hidden">
+          <div id="custom-weather-grid" class="custom-opt-grid grid-2"></div>
+          <div id="custom-weather-desc" class="custom-weather-desc">☀️ はれ：ふつうの ばっちり コンディション！</div>
+        </div>
+      </div>
+    </section>
+
     <!-- あそびかたモーダル（1ページで子供でもすぐわかる操作ガイド・ポーズ上にも重ねて表示可） -->
     <section id="howto-screen" class="modal-screen howto-modal hidden">
       <div class="modal-card howto-card">
@@ -387,8 +486,8 @@
           <div class="howto-step-card step-pass">
             <div class="howto-step-icon">👟</div>
             <div class="howto-step-body">
-              <div class="howto-step-head">パス ＆ うきだま</div>
-              <p><strong>まえにパス</strong>ボタン か みかたタップで パス！<br />しばを <strong>2かいタップ</strong>で うきだまパス！</p>
+              <div class="howto-step-head">パス ＆ コンボ</div>
+              <p><strong>まえにパス</strong> か みかたタップで パス！<br />3れんぞくで <strong>コンボ!!</strong> しば2タップで <strong>うきだま！</strong></p>
             </div>
           </div>
           <div class="howto-step-card step-dash">
@@ -446,6 +545,14 @@
           <div class="pause-setting-row">
             <span>🔊 じっきょう</span>
             <button id="btn-pause-voice" class="pill-toggle active" type="button">オン</button>
+          </div>
+          <div class="tactic-picker tactic-picker-pause" data-tactic-group="pause">
+            <div class="tactic-picker-head">📋 かんたん さくせん</div>
+            <div class="tactic-btn-row">
+              <button type="button" class="tactic-btn active" data-tactic="balance">⚖️ バランス<span>4-3-3</span></button>
+              <button type="button" class="tactic-btn" data-tactic="attack">⚔️ せめる<span>3-3-4</span></button>
+              <button type="button" class="tactic-btn" data-tactic="defense">🛡️ まもる<span>5-3-2</span></button>
+            </div>
           </div>
         </div>
         <div class="modal-actions">
@@ -518,6 +625,7 @@
   <script src="./js/game-engine.js"></script>
   <script src="./js/engine-special.js"></script>
   <script src="./js/engine-setpiece-sim.js"></script>
+  <script src="./js/engine-custom-sim.js"></script>
   <script src="./js/engine-pk.js"></script>
   <script src="./js/engine-halftime.js"></script>
   <script src="./js/main.js"></script>

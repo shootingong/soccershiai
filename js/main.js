@@ -34,6 +34,8 @@
 
     const actionCirclesGroup = document.getElementById('action-circles-group');
     const shootGaugeWrap = document.getElementById('shoot-gauge-wrap');
+    const homeComebackBadge = document.getElementById('home-comeback-badge');
+    const tensionGainLayer = document.getElementById('tension-gain-layer');
     const homeTensionRing = document.getElementById('home-tension-ring');
     const homeTensionPct = document.getElementById('home-tension-pct');
     const RING_CIRC = 2 * Math.PI * 53; // SVG円周ゲージ(r=53)の円周長
@@ -54,6 +56,12 @@
     const fsIconEnter = document.getElementById('fs-icon-enter');
     const fsIconExit = document.getElementById('fs-icon-exit');
     const btnPause = document.getElementById('btn-pause');
+    const btnHudTactic = document.getElementById('btn-hud-tactic');
+    const hudTacticMain = document.getElementById('hud-tactic-main');
+    const hudTacticCode = document.getElementById('hud-tactic-code');
+    const passComboBadge = document.getElementById('pass-combo-badge');
+    const passComboText = document.getElementById('pass-combo-text');
+    const allTacticBtns = document.querySelectorAll('.tactic-btn');
 
     const cutinOverlay = document.getElementById('cutin-overlay');
     const cutinTeamBadge = document.getElementById('cutin-team-badge');
@@ -94,6 +102,7 @@
     const btnStartMatch = document.getElementById('btn-start-match');
     const btnOpenSim = document.getElementById('btn-open-sim');
     const btnOpenSetPieceSim = document.getElementById('btn-open-setpiece-sim');
+    const btnOpenCustomSim = document.getElementById('btn-open-custom-sim');
     const btnOpenHowto = document.getElementById('btn-open-howto');
 
     const simOverlay = document.getElementById('sim-overlay');
@@ -121,6 +130,35 @@
 
     let spSimTeam = 'home';
     let spSimPos = 'center';
+
+    const customSimOverlay = document.getElementById('custom-sim-overlay');
+    const btnCustomSimExit = document.getElementById('btn-custom-sim-exit');
+    const btnCustomDemoLob = document.getElementById('btn-custom-demo-lob');
+    const btnCustomDemoShoot = document.getElementById('btn-custom-demo-shoot');
+    const btnCustomRandom = document.getElementById('btn-custom-random');
+    const customSummaryPill = document.getElementById('custom-summary-pill');
+    const customCamBtns = document.querySelectorAll('#custom-cam-seg .custom-cam-btn');
+    const customTabBtns = document.querySelectorAll('#custom-tab-bar .custom-tab-btn');
+    const customUniTeamBtns = document.querySelectorAll('#custom-uni-team-seg .sim-seg-btn');
+    const customPaneUniform = document.getElementById('custom-pane-uniform');
+    const customPaneBall = document.getElementById('custom-pane-ball');
+    const customPaneStadium = document.getElementById('custom-pane-stadium');
+    const customPaneWeather = document.getElementById('custom-pane-weather');
+    const customUniformGrid = document.getElementById('custom-uniform-grid');
+    const customBallGrid = document.getElementById('custom-ball-grid');
+    const customStadiumGrid = document.getElementById('custom-stadium-grid');
+    const customWeatherGrid = document.getElementById('custom-weather-grid');
+    const customWeatherDesc = document.getElementById('custom-weather-desc');
+
+    let customUniTeam = 'home';
+    let customSimSnapshot = {
+      homeUniform: 'u_japan',
+      awayUniform: 'u_red',
+      ball: 'b_normal',
+      stadium: 'day',
+      weather: 'sunny',
+      cameraMode: 'closeup'
+    };
 
     const howtoScreen = document.getElementById('howto-screen');
     const btnCloseHowto = document.getElementById('btn-close-howto');
@@ -321,9 +359,71 @@
     let lastHotChance = false;
     let lastFarFromGoal = false;
     let lastHasForwardPass = false;
+    let lastComebackLevel = -1;
+    let lastHomeTactic = '';
+    let lastPassCombo = -1;
     let lastHudPhase = '';
     let lastCountdownDisplay = -1;
     let lastCountdownPopVis = false;
+    let homeGainFlashTimer = null;
+    let awayGainPulseTimer = null;
+    let tensionPopSeq = 0;
+
+    // テンション上昇時のリング発光＆「+12%」ミニポップ演出
+    function showTensionGainFeedback(info) {
+      if (!info || !info.amount || info.amount <= 0) return;
+      if (info.team === 'home') {
+        if (shootGaugeWrap) {
+          shootGaugeWrap.classList.remove('gain-flash');
+          void shootGaugeWrap.offsetWidth;
+          shootGaugeWrap.classList.add('gain-flash');
+          if (homeGainFlashTimer) clearTimeout(homeGainFlashTimer);
+          homeGainFlashTimer = setTimeout(() => {
+            shootGaugeWrap.classList.remove('gain-flash');
+          }, 360);
+        }
+        if (tensionGainLayer && !actionCirclesGroup.classList.contains('hidden')) {
+          const iconMap = {
+            catch: '🧤',
+            direct: '⚡',
+            combo: '🔥',
+            steal: '💨',
+            intercept: '💨',
+            shot: '⚽',
+            pass: '👟',
+            conceded: '🔥',
+            lost: '💢'
+          };
+          const icon = info.boosted ? '🔥' : (iconMap[info.reason] || '✨');
+          const el = document.createElement('div');
+          let cls = 'tension-gain-pop';
+          if ((info.boosted && info.reason !== 'pass') || info.reason === 'combo') cls += ' gain-boost';
+          else if (info.reason === 'conceded') cls += ' gain-conceded';
+          else if (info.reason === 'pass' && info.amount <= 5) cls += ' gain-small';
+          else if (info.amount >= 10) cls += ' gain-big';
+          el.className = cls;
+          const dxPattern = [0, -16, 16];
+          el.style.setProperty('--pop-dx', `${dxPattern[tensionPopSeq++ % dxPattern.length]}px`);
+          el.textContent = `${icon} +${info.amount}%`;
+          // 同時表示が多すぎないよう最大3件に整理
+          while (tensionGainLayer.children.length >= 3) {
+            tensionGainLayer.removeChild(tensionGainLayer.firstChild);
+          }
+          tensionGainLayer.appendChild(el);
+          setTimeout(() => {
+            if (el.parentNode) el.parentNode.removeChild(el);
+          }, 940);
+        }
+      } else if (info.team === 'away' && info.amount >= 8 && awayTensionWrap) {
+        awayTensionWrap.classList.remove('gain-pulse');
+        void awayTensionWrap.offsetWidth;
+        awayTensionWrap.classList.add('gain-pulse');
+        if (awayGainPulseTimer) clearTimeout(awayGainPulseTimer);
+        awayGainPulseTimer = setTimeout(() => {
+          awayTensionWrap.classList.remove('gain-pulse');
+        }, 420);
+      }
+    }
 
     function renderStatPair(el, homeVal, awayVal) {
       el.innerHTML = `<span class="stat-home">${homeVal}</span><span class="stat-sep">-</span><span class="stat-away">${awayVal}</span>`;
@@ -332,6 +432,7 @@
     // エンジン初期化
     const engine = new SoccerGame.MatchEngine(canvas, {
       onComicPop: spawnComicPop,
+      onTensionGain: showTensionGainFeedback,
       onBanner: showBanner,
       onBannerHide: hideBanner,
       onCutin(team, title, sub, theme) {
@@ -389,6 +490,14 @@
           if (playGuidePill) playGuidePill.classList.add('hidden');
           replayHud.classList.add('hidden');
           pkPanel.classList.add('hidden');
+        }
+      },
+      onCustomSimState(inSim, snap) {
+        if (!customSimOverlay) return;
+        customSimOverlay.classList.toggle('hidden', !inSim);
+        if (inSim && snap) {
+          customSimSnapshot = snap;
+          syncCustomSimUI();
         }
       },
       onHalftime(active, info) {
@@ -494,6 +603,7 @@
         const isHotChance = Boolean(state.isHotChance);
         const carrierFar = Boolean(state.carrierFarFromGoal);
         const hasForwardPass = Boolean(state.hasForwardPassTarget);
+        const comebackLv = state.homeComebackLevel || 0;
         const hideCircleBtn =
           isCatch ||
           state.uiMode === 'pkEnemyAim' ||
@@ -508,6 +618,7 @@
           isHotChance !== lastHotChance ||
           carrierFar !== lastFarFromGoal ||
           hasForwardPass !== lastHasForwardPass ||
+          comebackLv !== lastComebackLevel ||
           state.phase !== lastHudPhase ||
           state.force;
 
@@ -516,6 +627,7 @@
           lastHotChance = isHotChance;
           lastFarFromGoal = carrierFar;
           lastHasForwardPass = hasForwardPass;
+          lastComebackLevel = comebackLv;
           lastHudPhase = state.phase;
           const full = ht >= 100 && !isPKMode;
           if (homeTensionRing) {
@@ -563,9 +675,20 @@
           // 右ボタン：シュート／ひっさつ／ダイレクト／PK（打てない場面は半透明待機）
           const shootStandby = !isPKAim && !isDirectReady && !isDirectChance && !isShootAttack;
           const shootSpecialActive = full && (isShootAttack || isDirectChance);
+          const showComebackAura = comebackLv >= 1 && !full && !isPKMode;
           if (shootGaugeWrap) {
             shootGaugeWrap.classList.toggle('special-ready', shootSpecialActive);
+            shootGaugeWrap.classList.toggle('comeback-boost', showComebackAura);
+            shootGaugeWrap.classList.toggle('comeback-strong', comebackLv >= 2 && showComebackAura);
             shootGaugeWrap.classList.toggle('pk-mode', isPKMode);
+          }
+          if (homeComebackBadge) {
+            const showBadge = showComebackAura && !hideCircleBtn;
+            homeComebackBadge.classList.toggle('hidden', !showBadge);
+            homeComebackBadge.classList.toggle('strong', comebackLv >= 2);
+            if (showBadge) {
+              homeComebackBadge.textContent = comebackLv >= 2 ? '🔥 ぎゃくてん大UP!' : '🔥 ぎゃくてんUP';
+            }
           }
 
           btnShoot.classList.remove('defense-mode');
@@ -673,7 +796,39 @@
           lastAwayTension = at;
           awayTensionFill.style.width = `${at}%`;
           awayTensionPct.textContent = at >= 100 ? 'MAX!' : `${at}%`;
+          awayTensionWrap.classList.toggle('near-full', at >= 80 && at < 100);
           awayTensionWrap.classList.toggle('full', at >= 100);
+        }
+
+        // かんたん作戦（フォーメーション3種）のHUDチップ＆全ピッカー同期
+        const tacticId = state.homeTactic || 'balance';
+        if (tacticId !== lastHomeTactic || state.force) {
+          lastHomeTactic = tacticId;
+          syncTacticUI(tacticId);
+        }
+
+        // パスコンボ表示バッジ（2レンで予告、3コンボ以上で豪華発光＋バウンド）
+        const comboCnt = state.homePassCombo || 0;
+        if (comboCnt !== lastPassCombo || state.force) {
+          const increased = comboCnt > lastPassCombo && comboCnt >= 2;
+          lastPassCombo = comboCnt;
+          if (passComboBadge && passComboText) {
+            if (comboCnt >= 2) {
+              passComboBadge.classList.remove('hidden');
+              passComboBadge.classList.toggle('combo-hot', comboCnt >= 3);
+              passComboText.textContent = comboCnt >= 3
+                ? `🔥 ${comboCnt}コンボパス!!`
+                : `✨ ${comboCnt}レン パス!`;
+              if (increased) {
+                passComboBadge.classList.remove('combo-pop');
+                void passComboBadge.offsetWidth;
+                passComboBadge.classList.add('combo-pop');
+              }
+            } else {
+              passComboBadge.classList.add('hidden');
+              passComboBadge.classList.remove('combo-hot', 'combo-pop');
+            }
+          }
         }
 
         if (state.uiMode !== lastUiMode || state.force) {
@@ -689,6 +844,9 @@
         if (clockBoxEl) clockBoxEl.classList.remove('countdown-urgent', 'countdown-final');
         if (countdownVignette) countdownVignette.classList.add('hidden');
         if (countdownOverlay) countdownOverlay.classList.add('hidden');
+        if (homeComebackBadge) homeComebackBadge.classList.add('hidden');
+        if (passComboBadge) passComboBadge.classList.add('hidden');
+        if (tensionGainLayer) tensionGainLayer.innerHTML = '';
         resultTrophy.textContent = res.winner === 'home' ? '🏆' : '🥈';
         resultHeadline.textContent = res.winner === 'home' ? 'やったー！だいしょうり！' : 'おしかった！ナイスファイト！';
         resultScore.textContent = `${res.homeScore} - ${res.awayScore}`;
@@ -751,6 +909,40 @@
       SoccerGame.Sound.unlock();
       engine.skipReplay();
     });
+
+    // かんたん作戦（フォーメーション3種）UI同期＆クリック操作
+    function syncTacticUI(tacticId) {
+      const defs = (SoccerGame.Config && SoccerGame.Config.FORMATIONS) || {};
+      const def = defs[tacticId] || { id: 'balance', label: 'バランス', code: '4-3-3', icon: '⚖️' };
+      allTacticBtns.forEach((b) => {
+        b.classList.toggle('active', b.getAttribute('data-tactic') === def.id);
+      });
+      if (btnHudTactic) {
+        btnHudTactic.classList.remove('tactic-balance', 'tactic-attack', 'tactic-defense');
+        btnHudTactic.classList.add(`tactic-${def.id}`);
+      }
+      if (hudTacticMain) hudTacticMain.textContent = `${def.icon} ${def.label}`;
+      if (hudTacticCode) hudTacticCode.textContent = def.code;
+    }
+
+    allTacticBtns.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        SoccerGame.Sound.unlock();
+        const tid = btn.getAttribute('data-tactic') || 'balance';
+        engine.setHomeTactic(tid);
+        syncTacticUI(tid);
+      });
+    });
+
+    if (btnHudTactic) {
+      btnHudTactic.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        SoccerGame.Sound.unlock();
+        const nextId = engine.cycleHomeTactic();
+        syncTacticUI(nextId);
+      });
+    }
+    syncTacticUI(engine.homeTactic || 'balance');
 
     btnStartSecondHalf.addEventListener('click', () => {
       SoccerGame.Sound.unlock();
@@ -914,6 +1106,182 @@
         if (spType) engine.runSetPieceSim(spType, spSimTeam, spSimPos);
       });
     });
+
+    // カスタム要素プレビューシミュレーター（ユニフォーム・ボール・スタジアム・天候）の構築＆操作
+    function buildCustomSimButtons() {
+      const assets = SoccerGame.MatchAssets;
+      if (!assets) return;
+      if (customUniformGrid && !customUniformGrid.children.length) {
+        assets.CUSTOM_UNIFORMS.forEach((u) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'custom-opt-btn';
+          btn.setAttribute('data-val', u.id);
+          const swBg = u.main === 'rainbow'
+            ? 'linear-gradient(90deg, #ef4444, #f59e0b, #22c55e, #38bdf8, #a855f7)'
+            : `linear-gradient(135deg, ${u.swatch[0]} 60%, ${u.swatch[1]} 60%)`;
+          btn.innerHTML = `<span class="custom-opt-swatch" style="background:${swBg}"></span><span class="custom-opt-name">${u.icon} ${u.name}</span>`;
+          btn.addEventListener('click', () => {
+            SoccerGame.Sound.unlock();
+            const key = customUniTeam === 'away' ? 'awayUniform' : 'homeUniform';
+            const next = engine.setCustomSimOption(key, u.id);
+            if (next) { customSimSnapshot = next; syncCustomSimUI(); }
+          });
+          customUniformGrid.appendChild(btn);
+        });
+      }
+      if (customBallGrid && !customBallGrid.children.length) {
+        assets.CUSTOM_BALLS.forEach((b) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'custom-opt-btn';
+          btn.setAttribute('data-val', b.id);
+          btn.innerHTML = `<span class="custom-opt-icon">${b.icon}</span><span class="custom-opt-name">${b.name}</span>`;
+          btn.addEventListener('click', () => {
+            SoccerGame.Sound.unlock();
+            const next = engine.setCustomSimOption('ball', b.id);
+            if (next) { customSimSnapshot = next; syncCustomSimUI(); }
+          });
+          customBallGrid.appendChild(btn);
+        });
+      }
+      if (customStadiumGrid && !customStadiumGrid.children.length) {
+        Object.keys(assets.STADIUM_THEMES).forEach((k) => {
+          const st = assets.STADIUM_THEMES[k];
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'custom-opt-btn';
+          btn.setAttribute('data-val', st.id);
+          btn.innerHTML = `<span class="custom-opt-icon">${st.icon}</span><span class="custom-opt-name">${st.name}</span>`;
+          btn.addEventListener('click', () => {
+            SoccerGame.Sound.unlock();
+            const next = engine.setCustomSimOption('stadium', st.id);
+            if (next) { customSimSnapshot = next; syncCustomSimUI(); }
+          });
+          customStadiumGrid.appendChild(btn);
+        });
+      }
+      if (customWeatherGrid && !customWeatherGrid.children.length) {
+        assets.WEATHER_TYPES.forEach((w) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'custom-opt-btn';
+          btn.setAttribute('data-val', w.id);
+          btn.innerHTML = `<span class="custom-opt-icon">${w.icon}</span><span class="custom-opt-name">${w.name}</span>`;
+          btn.addEventListener('click', () => {
+            SoccerGame.Sound.unlock();
+            const next = engine.setCustomSimOption('weather', w.id);
+            if (next) { customSimSnapshot = next; syncCustomSimUI(); }
+          });
+          customWeatherGrid.appendChild(btn);
+        });
+      }
+    }
+
+    function syncCustomSimUI() {
+      const assets = SoccerGame.MatchAssets;
+      if (!assets || !customSimSnapshot) return;
+      const activeUni = customUniTeam === 'away' ? customSimSnapshot.awayUniform : customSimSnapshot.homeUniform;
+      if (customUniformGrid) {
+        customUniformGrid.querySelectorAll('.custom-opt-btn').forEach((b) => {
+          b.classList.toggle('active', b.getAttribute('data-val') === activeUni);
+        });
+      }
+      if (customBallGrid) {
+        customBallGrid.querySelectorAll('.custom-opt-btn').forEach((b) => {
+          b.classList.toggle('active', b.getAttribute('data-val') === customSimSnapshot.ball);
+        });
+      }
+      if (customStadiumGrid) {
+        customStadiumGrid.querySelectorAll('.custom-opt-btn').forEach((b) => {
+          b.classList.toggle('active', b.getAttribute('data-val') === customSimSnapshot.stadium);
+        });
+      }
+      if (customWeatherGrid) {
+        customWeatherGrid.querySelectorAll('.custom-opt-btn').forEach((b) => {
+          b.classList.toggle('active', b.getAttribute('data-val') === customSimSnapshot.weather);
+        });
+      }
+      customCamBtns.forEach((b) => {
+        b.classList.toggle('active', b.getAttribute('data-cam') === customSimSnapshot.cameraMode);
+      });
+      const uObj = assets.CUSTOM_UNIFORMS.find(u => u.id === customSimSnapshot.homeUniform) || assets.CUSTOM_UNIFORMS[0];
+      const bObj = assets.CUSTOM_BALLS.find(b => b.id === customSimSnapshot.ball) || assets.CUSTOM_BALLS[0];
+      const sObj = assets.STADIUM_THEMES[customSimSnapshot.stadium] || assets.STADIUM_THEMES.day;
+      const wObj = assets.WEATHER_TYPES.find(w => w.id === customSimSnapshot.weather) || assets.WEATHER_TYPES[0];
+      if (customSummaryPill) {
+        customSummaryPill.textContent = `${uObj.icon}${bObj.icon}${sObj.icon}${wObj.icon} ${sObj.name}・${wObj.name}`;
+      }
+      if (customWeatherDesc) {
+        customWeatherDesc.textContent = wObj.desc;
+      }
+    }
+
+    buildCustomSimButtons();
+
+    if (btnOpenCustomSim) {
+      btnOpenCustomSim.addEventListener('click', () => {
+        SoccerGame.Sound.unlock();
+        titleScreen.classList.add('hidden');
+        if (howtoScreen) howtoScreen.classList.add('hidden');
+        if (simOverlay) simOverlay.classList.add('hidden');
+        if (spSimOverlay) spSimOverlay.classList.add('hidden');
+        hud.classList.add('hidden');
+        engine.enterCustomSimMode();
+      });
+    }
+    if (btnCustomSimExit) {
+      btnCustomSimExit.addEventListener('click', () => {
+        SoccerGame.Sound.unlock();
+        engine.exitCustomSimMode();
+        if (customSimOverlay) customSimOverlay.classList.add('hidden');
+        titleScreen.classList.remove('hidden');
+      });
+    }
+    customTabBtns.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const tab = btn.getAttribute('data-tab');
+        customTabBtns.forEach((b) => b.classList.toggle('active', b === btn));
+        if (customPaneUniform) customPaneUniform.classList.toggle('hidden', tab !== 'uniform');
+        if (customPaneBall) customPaneBall.classList.toggle('hidden', tab !== 'ball');
+        if (customPaneStadium) customPaneStadium.classList.toggle('hidden', tab !== 'stadium');
+        if (customPaneWeather) customPaneWeather.classList.toggle('hidden', tab !== 'weather');
+      });
+    });
+    customUniTeamBtns.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        customUniTeam = btn.getAttribute('data-uniteam') || 'home';
+        customUniTeamBtns.forEach((b) => b.classList.toggle('active', b === btn));
+        syncCustomSimUI();
+      });
+    });
+    customCamBtns.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        SoccerGame.Sound.unlock();
+        const cam = btn.getAttribute('data-cam') || 'closeup';
+        const next = engine.setCustomSimOption('camera', cam);
+        if (next) { customSimSnapshot = next; syncCustomSimUI(); }
+      });
+    });
+    if (btnCustomDemoLob) {
+      btnCustomDemoLob.addEventListener('click', () => {
+        SoccerGame.Sound.unlock();
+        engine.triggerCustomSimDemo('lob');
+      });
+    }
+    if (btnCustomDemoShoot) {
+      btnCustomDemoShoot.addEventListener('click', () => {
+        SoccerGame.Sound.unlock();
+        engine.triggerCustomSimDemo('shoot');
+      });
+    }
+    if (btnCustomRandom) {
+      btnCustomRandom.addEventListener('click', () => {
+        SoccerGame.Sound.unlock();
+        const next = engine.randomizeCustomSim();
+        if (next) { customSimSnapshot = next; syncCustomSimUI(); }
+      });
+    }
     if (btnCloseHowto && howtoScreen) {
       btnCloseHowto.addEventListener('click', () => {
         howtoScreen.classList.add('hidden');
@@ -941,6 +1309,7 @@
       if (simOverlay) simOverlay.classList.add('hidden');
       if (simReplayBar) simReplayBar.classList.add('hidden');
       if (spSimOverlay) spSimOverlay.classList.add('hidden');
+      if (customSimOverlay) customSimOverlay.classList.add('hidden');
       pauseScreen.classList.add('hidden');
       resultScreen.classList.add('hidden');
       replayHud.classList.add('hidden');
@@ -949,8 +1318,15 @@
       if (clockBoxEl) clockBoxEl.classList.remove('countdown-urgent', 'countdown-final');
       if (countdownVignette) countdownVignette.classList.add('hidden');
       if (countdownOverlay) countdownOverlay.classList.add('hidden');
+      if (homeComebackBadge) homeComebackBadge.classList.add('hidden');
+      if (passComboBadge) passComboBadge.classList.add('hidden');
+      if (tensionGainLayer) tensionGainLayer.innerHTML = '';
+      if (shootGaugeWrap) shootGaugeWrap.classList.remove('gain-flash', 'comeback-boost', 'comeback-strong');
+      if (awayTensionWrap) awayTensionWrap.classList.remove('near-full', 'full', 'gain-pulse');
       lastCountdownDisplay = -1;
       lastCountdownPopVis = false;
+      lastComebackLevel = -1;
+      lastPassCombo = -1;
       hud.classList.remove('hidden', 'setpiece-sim-mode', 'pk-active', 'replay-active', 'halftime-active', 'banner-showing', 'cutin-showing', 'catch-active');
       hudBottom.classList.remove('hidden');
       minimapWrap.classList.remove('hidden');
@@ -1005,6 +1381,7 @@
       if (simOverlay) simOverlay.classList.add('hidden');
       if (simReplayBar) simReplayBar.classList.add('hidden');
       if (spSimOverlay) spSimOverlay.classList.add('hidden');
+      if (customSimOverlay) customSimOverlay.classList.add('hidden');
       if (playGuidePill) playGuidePill.classList.add('hidden');
       pauseScreen.classList.add('hidden');
       resultScreen.classList.add('hidden');
@@ -1014,8 +1391,15 @@
       if (clockBoxEl) clockBoxEl.classList.remove('countdown-urgent', 'countdown-final');
       if (countdownVignette) countdownVignette.classList.add('hidden');
       if (countdownOverlay) countdownOverlay.classList.add('hidden');
+      if (homeComebackBadge) homeComebackBadge.classList.add('hidden');
+      if (passComboBadge) passComboBadge.classList.add('hidden');
+      if (tensionGainLayer) tensionGainLayer.innerHTML = '';
+      if (shootGaugeWrap) shootGaugeWrap.classList.remove('gain-flash', 'comeback-boost', 'comeback-strong');
+      if (awayTensionWrap) awayTensionWrap.classList.remove('near-full', 'full', 'gain-pulse');
       lastCountdownDisplay = -1;
       lastCountdownPopVis = false;
+      lastComebackLevel = -1;
+      lastPassCombo = -1;
       hud.classList.add('hidden');
       hud.classList.remove('setpiece-sim-mode', 'pk-active', 'replay-active', 'halftime-active', 'banner-showing', 'cutin-showing', 'catch-active');
       hideBanner();

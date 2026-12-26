@@ -358,6 +358,7 @@ body {
 }
 
 .halftime-top-card {
+  pointer-events: auto;
   width: min(92vw, 440px);
   background: rgba(255, 255, 255, 0.94);
   border: 4px solid #0f172a;
@@ -731,15 +732,57 @@ body {
   transition: width 0.2s ease;
 }
 
+.away-tension-wrap.gain-pulse {
+  border-color: #ffffff;
+  box-shadow: 0 0 10px rgba(251, 146, 60, 0.9);
+}
+
+.away-tension-wrap.near-full {
+  border-color: #fbbf24;
+  background: rgba(234, 88, 12, 0.34);
+  animation: pulseNearWarn 0.85s ease-in-out infinite alternate;
+}
+
+.away-tension-wrap.near-full .away-tension-fill {
+  background: linear-gradient(90deg, #fde047, #f97316, #ef4444);
+}
+
+.away-tension-wrap.near-full .away-tension-icon {
+  animation: flameWiggle 0.55s ease-in-out infinite alternate;
+}
+
 .away-tension-wrap.full {
   border-color: #fde047;
-  background: rgba(239, 68, 68, 0.35);
-  animation: pulseWarn 0.7s ease-in-out infinite alternate;
+  background: rgba(220, 38, 38, 0.58);
+  animation: pulseWarn 0.52s ease-in-out infinite alternate;
+}
+
+.away-tension-wrap.full .away-tension-fill {
+  background: linear-gradient(90deg, #fde047, #f97316, #ec4899);
+}
+
+.away-tension-wrap.full .away-tension-icon {
+  animation: flameWiggle 0.32s ease-in-out infinite alternate;
+}
+
+.away-tension-wrap.full .away-tension-pct {
+  color: #fde047;
+  text-shadow: 0 0 6px rgba(250, 204, 21, 0.9);
+}
+
+@keyframes pulseNearWarn {
+  from { box-shadow: 0 0 2px rgba(251, 146, 60, 0.35); }
+  to { box-shadow: 0 0 11px rgba(251, 191, 36, 0.9); }
 }
 
 @keyframes pulseWarn {
-  from { box-shadow: 0 0 0 rgba(239, 68, 68, 0.2); }
-  to { box-shadow: 0 0 12px rgba(250, 204, 21, 0.95); }
+  from { box-shadow: 0 0 4px rgba(239, 68, 68, 0.45); transform: scale(1); }
+  to { box-shadow: 0 0 16px rgba(250, 204, 21, 1); transform: scale(1.03); }
+}
+
+@keyframes flameWiggle {
+  from { transform: rotate(-10deg) scale(1); }
+  to { transform: rotate(10deg) scale(1.22); }
 }
 
 .away-tension-pct {
@@ -870,6 +913,208 @@ body {
   width: 90px;
   height: 138px;
   border-radius: 7px;
+}
+
+/* 試合中ワンタップ作戦切替チップ（ミニマップ直下にピッタリ幅を揃えて配置） */
+.hud-tactic-btn {
+  pointer-events: auto;
+  position: absolute;
+  right: 12px;
+  top: max(309px, calc(env(safe-area-inset-top) + 303px));
+  width: 102px;
+  padding: 6px 4px;
+  border-radius: 13px;
+  border: 2.5px solid #ffffff;
+  background: rgba(15, 23, 42, 0.84);
+  color: #ffffff;
+  font-family: inherit;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  cursor: pointer;
+  box-shadow: 0 4px 10px rgba(15, 23, 42, 0.42);
+  transition: transform 0.08s ease;
+}
+
+.hud-tactic-btn:active {
+  transform: scale(0.94);
+}
+
+.hud-tactic-btn.tactic-attack {
+  background: linear-gradient(180deg, rgba(234, 88, 12, 0.94) 0%, rgba(185, 28, 28, 0.94) 100%);
+  border-color: #fde047;
+}
+
+.hud-tactic-btn.tactic-defense {
+  background: linear-gradient(180deg, rgba(2, 132, 199, 0.94) 0%, rgba(30, 58, 138, 0.94) 100%);
+  border-color: #7dd3fc;
+}
+
+.hud-tactic-main {
+  font-size: 12px;
+  font-weight: 900;
+  line-height: 1.15;
+  white-space: nowrap;
+}
+
+.hud-tactic-code {
+  font-size: 10px;
+  font-weight: 900;
+  color: #fde047;
+  letter-spacing: 0.04em;
+  line-height: 1.1;
+}
+
+.hud.pk-active .hud-tactic-btn,
+.hud.replay-active .hud-tactic-btn,
+.hud.halftime-active .hud-tactic-btn,
+.hud.setpiece-sim-mode .hud-tactic-btn,
+.hud.catch-active .hud-tactic-btn {
+  display: none;
+}
+
+/* パスコンボ表示バッジ（左下ガイドのすぐ上に配置・中央キャラを隠さない） */
+.pass-combo-badge {
+  pointer-events: none;
+  position: absolute;
+  left: 16px;
+  bottom: max(84px, calc(env(safe-area-inset-bottom) + 78px));
+  z-index: 18;
+  padding: 6px 14px;
+  border-radius: 999px;
+  border: 3px solid #38bdf8;
+  background: rgba(15, 23, 42, 0.9);
+  color: #7dd3fc;
+  font-size: 16px;
+  font-weight: 900;
+  line-height: 1.15;
+  white-space: nowrap;
+  box-shadow: 0 5px 14px rgba(15, 23, 42, 0.42);
+}
+
+.pass-combo-badge.combo-hot {
+  border-color: #fde047;
+  background: linear-gradient(135deg, #f97316 0%, #dc2626 100%);
+  color: #ffffff;
+  font-size: 18px;
+  box-shadow: 0 0 18px rgba(250, 204, 21, 0.85), 0 5px 14px rgba(15, 23, 42, 0.45);
+}
+
+.pass-combo-badge.combo-pop {
+  animation: comboPopBounce 0.36s cubic-bezier(0.22, 1.4, 0.36, 1);
+}
+
+@keyframes comboPopBounce {
+  0% { transform: scale(0.76); }
+  55% { transform: scale(1.14); }
+  100% { transform: scale(1); }
+}
+
+.hud.pk-active .pass-combo-badge,
+.hud.replay-active .pass-combo-badge,
+.hud.halftime-active .pass-combo-badge,
+.hud.catch-active .pass-combo-badge {
+  display: none;
+}
+
+/* かんたん作戦3択ピッカー（タイトル・ハーフタイム・一時停止共通） */
+.tactic-picker {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.tactic-picker-title {
+  margin-top: 10px;
+  background: rgba(15, 23, 42, 0.72);
+  border: 3px solid rgba(255, 255, 255, 0.85);
+  border-radius: 18px;
+  padding: 6px;
+  box-shadow: 0 6px 16px rgba(15, 23, 42, 0.35);
+}
+
+.tactic-picker-inline {
+  pointer-events: auto;
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 2px dashed #cbd5e1;
+}
+
+.tactic-picker-pause {
+  margin-top: 4px;
+  padding-top: 8px;
+  border-top: 2px dashed #cbd5e1;
+}
+
+.tactic-picker-head {
+  font-size: 12px;
+  font-weight: 900;
+  color: #334155;
+  text-align: center;
+}
+
+.tactic-btn-row {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+
+.tactic-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  padding: 8px 4px;
+  border-radius: 13px;
+  border: 2.5px solid #0f172a;
+  background: #ffffff;
+  color: #0f172a;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 900;
+  line-height: 1.15;
+  cursor: pointer;
+  box-shadow: 0 3px 0 #0f172a;
+  transition: transform 0.08s ease;
+}
+
+.tactic-btn span {
+  font-size: 10px;
+  font-weight: 900;
+  color: #475569;
+}
+
+.tactic-btn:active {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 #0f172a;
+}
+
+.tactic-btn.active {
+  background: linear-gradient(180deg, #fde047 0%, #f59e0b 100%);
+  color: #0f172a;
+  border-color: #0f172a;
+}
+
+.tactic-btn.active[data-tactic="attack"] {
+  background: linear-gradient(180deg, #fb923c 0%, #ef4444 100%);
+  color: #ffffff;
+}
+
+.tactic-btn.active[data-tactic="defense"] {
+  background: linear-gradient(180deg, #38bdf8 0%, #2563eb 100%);
+  color: #ffffff;
+}
+
+.tactic-btn.active span {
+  color: rgba(255, 255, 255, 0.94);
+}
+
+.tactic-btn.active[data-tactic="balance"] span {
+  color: #78350f;
 }
 
 /* PKパネル（スコアボード直下の左上へコンパクト配置し、中央ゴール・GK・キッカーと被らないようにする） */
@@ -1227,6 +1472,27 @@ body {
   transition: stroke-dashoffset 0.22s ease;
 }
 
+.shoot-ring-wrap.comeback-boost .shoot-ring-progress {
+  stroke: url(#tension-ring-comeback-grad);
+  stroke-width: 9.2;
+}
+
+.shoot-ring-wrap.comeback-boost {
+  box-shadow: 0 0 18px rgba(249, 115, 22, 0.86), 0 8px 16px rgba(15, 23, 42, 0.42);
+}
+
+.shoot-ring-wrap.comeback-strong {
+  animation: comebackGlow 0.72s ease-in-out infinite alternate;
+}
+
+.shoot-ring-wrap.gain-flash {
+  box-shadow: 0 0 24px rgba(254, 240, 138, 0.98), 0 0 8px rgba(255, 255, 255, 0.92), 0 8px 16px rgba(15, 23, 42, 0.42);
+}
+
+.shoot-ring-wrap.gain-flash .shoot-ring-progress {
+  stroke-width: 11;
+}
+
 .shoot-ring-wrap.special-ready .shoot-ring-progress {
   stroke: url(#tension-ring-full-grad);
   stroke-width: 9.5;
@@ -1238,8 +1504,127 @@ body {
 }
 
 .shoot-ring-wrap.pk-mode .shoot-ring-svg,
-.shoot-ring-wrap.pk-mode .shoot-ring-pct {
+.shoot-ring-wrap.pk-mode .shoot-ring-pct,
+.shoot-ring-wrap.pk-mode .comeback-badge {
   opacity: 0;
+}
+
+/* 負けているときの「🔥 ぎゃくてんUP」ミニバッジ（右下リング上縁に配置） */
+.comeback-badge {
+  position: absolute;
+  top: -24px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 4;
+  background: linear-gradient(180deg, #f97316 0%, #dc2626 100%);
+  color: #ffffff;
+  border: 2px solid #fde047;
+  border-radius: 999px;
+  padding: 2px 9px;
+  font-size: 11px;
+  font-weight: 900;
+  line-height: 1.25;
+  white-space: nowrap;
+  pointer-events: none;
+  box-shadow: 0 3px 8px rgba(15, 23, 42, 0.42);
+}
+
+.comeback-badge.strong {
+  background: linear-gradient(180deg, #fde047 0%, #ef4444 100%);
+  color: #0f172a;
+  border-color: #ffffff;
+  animation: comebackBadgePulse 0.65s ease-in-out infinite alternate;
+}
+
+/* ゲージ上昇時の「+12%」ミニポップレイヤー */
+.tension-gain-layer {
+  position: absolute;
+  top: -20px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 140px;
+  height: 1px;
+  pointer-events: none;
+  z-index: 6;
+  overflow: visible;
+}
+
+.shoot-ring-wrap.comeback-boost .tension-gain-layer {
+  top: -46px;
+}
+
+.tension-gain-pop {
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.92);
+  border: 2px solid #38bdf8;
+  color: #fde047;
+  font-size: 14px;
+  font-weight: 900;
+  line-height: 1.2;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  box-shadow: 0 4px 10px rgba(15, 23, 42, 0.45);
+  animation: tensionGainFloat 0.92s ease-out forwards;
+}
+
+.tension-gain-pop.gain-small {
+  font-size: 12px;
+  padding: 1px 7px;
+  color: #7dd3fc;
+  border-color: #38bdf8;
+}
+
+.tension-gain-pop.gain-big {
+  font-size: 15px;
+  border-color: #fde047;
+  color: #fef08a;
+}
+
+.tension-gain-pop.gain-boost {
+  font-size: 15px;
+  background: linear-gradient(180deg, #f97316 0%, #dc2626 100%);
+  border-color: #fde047;
+  color: #ffffff;
+}
+
+.tension-gain-pop.gain-conceded {
+  font-size: 14px;
+  background: rgba(154, 52, 18, 0.94);
+  border-color: #fb923c;
+  color: #fef08a;
+}
+
+@keyframes comebackGlow {
+  from { box-shadow: 0 0 14px rgba(249, 115, 22, 0.78), 0 8px 16px rgba(15, 23, 42, 0.42); }
+  to { box-shadow: 0 0 26px rgba(250, 204, 21, 0.98), 0 8px 16px rgba(15, 23, 42, 0.42); }
+}
+
+@keyframes comebackBadgePulse {
+  from { transform: translateX(-50%) scale(1); }
+  to { transform: translateX(-50%) scale(1.07); }
+}
+
+@keyframes tensionGainFloat {
+  0% {
+    opacity: 0;
+    transform: translate(calc(-50% + var(--pop-dx, 0px)), 8px) scale(0.75);
+  }
+  20% {
+    opacity: 1;
+    transform: translate(calc(-50% + var(--pop-dx, 0px)), -4px) scale(1.08);
+  }
+  72% {
+    opacity: 1;
+    transform: translate(calc(-50% + var(--pop-dx, 0px)), -26px) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(calc(-50% + var(--pop-dx, 0px)), -42px) scale(0.92);
+  }
 }
 
 @keyframes specialCirclePulse {
@@ -1648,12 +2033,13 @@ body {
 }
 
 .title-corner-sim,
-.title-corner-setpiece {
+.title-corner-setpiece,
+.title-corner-custom {
   display: inline-flex;
   align-items: center;
   gap: 5px;
   min-height: 48px;
-  padding: 10px 16px;
+  padding: 10px 14px;
   border-radius: 999px;
   border: 3px solid #0f172a;
   color: #0f172a;
@@ -1672,8 +2058,13 @@ body {
   background: linear-gradient(180deg, #bae6fd 0%, #38bdf8 100%);
 }
 
+.title-corner-custom {
+  background: linear-gradient(180deg, #f5d0fe 0%, #c084fc 100%);
+}
+
 .title-corner-sim:active,
-.title-corner-setpiece:active {
+.title-corner-setpiece:active,
+.title-corner-custom:active {
   transform: translateY(2px);
   box-shadow: 0 2px 0 #0f172a;
 }
@@ -2111,6 +2502,207 @@ body {
 
 .hud.setpiece-sim-mode .minimap-wrap {
   top: max(66px, calc(env(safe-area-inset-top) + 60px));
+}
+
+/* ==========================================================================
+   カスタム要素プレビューシミュレーター UI
+   ========================================================================== */
+.custom-top-bar {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.custom-top-left {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.custom-cam-seg {
+  pointer-events: auto;
+  display: inline-flex;
+  background: rgba(15, 23, 42, 0.86);
+  border: 3px solid #0f172a;
+  border-radius: 999px;
+  padding: 2px;
+  gap: 2px;
+  box-shadow: 0 4px 0 #0f172a;
+}
+
+.custom-cam-btn {
+  pointer-events: auto;
+  border: none;
+  border-radius: 999px;
+  background: transparent;
+  color: #e2e8f0;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 900;
+  padding: 7px 11px;
+  cursor: pointer;
+}
+
+.custom-cam-btn.active {
+  background: #fde047;
+  color: #0f172a;
+}
+
+.custom-demo-btn {
+  background: linear-gradient(180deg, #bae6fd 0%, #38bdf8 100%);
+}
+
+.custom-demo-shoot-btn {
+  background: linear-gradient(180deg, #fed7aa 0%, #fb923c 100%);
+}
+
+.custom-rand-btn {
+  background: linear-gradient(180deg, #f5d0fe 0%, #c084fc 100%);
+  padding-left: 12px;
+  padding-right: 12px;
+}
+
+.custom-sim-panel {
+  width: min(96vw, 640px);
+  padding: 12px 14px 14px;
+}
+
+.custom-sim-header {
+  margin-bottom: 8px;
+}
+
+.custom-sim-title {
+  color: #6b21a8;
+}
+
+.custom-summary-pill {
+  font-size: 12px;
+  font-weight: 900;
+  color: #0f172a;
+  background: #f1f5f9;
+  border: 2px solid #cbd5e1;
+  border-radius: 999px;
+  padding: 3px 10px;
+  white-space: nowrap;
+}
+
+.custom-tab-bar {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+.custom-tab-btn {
+  border: 3px solid #0f172a;
+  border-radius: 14px;
+  background: #f1f5f9;
+  color: #334155;
+  font-family: inherit;
+  font-size: clamp(13px, 2.2vw, 15px);
+  font-weight: 900;
+  padding: 9px 4px;
+  cursor: pointer;
+  box-shadow: 0 3px 0 #0f172a;
+  transition: transform 0.08s ease;
+}
+
+.custom-tab-btn:active {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 #0f172a;
+}
+
+.custom-tab-btn.active {
+  background: linear-gradient(180deg, #fde047 0%, #f59e0b 100%);
+  color: #0f172a;
+}
+
+.custom-pane {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.custom-subrow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  background: #f8fafc;
+  border: 2px solid #e2e8f0;
+  border-radius: 12px;
+  padding: 5px 10px;
+}
+
+.custom-opt-grid {
+  display: grid;
+  gap: 7px;
+}
+
+.custom-opt-grid.grid-4 { grid-template-columns: repeat(4, 1fr); }
+.custom-opt-grid.grid-3 { grid-template-columns: repeat(3, 1fr); }
+.custom-opt-grid.grid-2 { grid-template-columns: repeat(2, 1fr); }
+
+.custom-opt-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  min-height: 58px;
+  padding: 7px 4px;
+  border: 3px solid #0f172a;
+  border-radius: 14px;
+  background: #ffffff;
+  color: #0f172a;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 900;
+  cursor: pointer;
+  box-shadow: 0 3px 0 #0f172a;
+  transition: transform 0.08s ease;
+}
+
+.custom-opt-btn:active {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 #0f172a;
+}
+
+.custom-opt-btn.active {
+  background: linear-gradient(180deg, #fef08a 0%, #fde047 100%);
+  border-color: #ea580c;
+  box-shadow: 0 3px 0 #9a3412, 0 0 10px rgba(250, 204, 21, 0.75);
+}
+
+.custom-opt-icon {
+  font-size: 20px;
+  line-height: 1;
+}
+
+.custom-opt-swatch {
+  width: 28px;
+  height: 16px;
+  border-radius: 999px;
+  border: 2px solid #0f172a;
+  display: inline-block;
+}
+
+.custom-opt-name {
+  font-size: 12px;
+  line-height: 1.1;
+  white-space: nowrap;
+}
+
+.custom-weather-desc {
+  background: #eff6ff;
+  border: 2.5px solid #38bdf8;
+  border-radius: 12px;
+  padding: 7px 12px;
+  font-size: 13px;
+  font-weight: 900;
+  color: #0f172a;
+  text-align: center;
 }
 
 /* 横向き画面（デスクトップ検証など）でもHUDが窮屈にならないよう調整 */

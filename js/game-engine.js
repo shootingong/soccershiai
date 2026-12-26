@@ -55,9 +55,12 @@
       this._canvasRect = null;
       this._projVec = new THREE.Vector3();
 
-      // 3Dスタジアム＆エフェクトプール構築（星・砂煙・紙吹雪はすべて InstancedMesh 1ドローコール化）
+      // 3Dスタジアム＆天候＆エフェクトプール構築（すべて InstancedMesh 1ドローコール化）
       this.stadium = SoccerGame.MatchAssets.createMatchStadium(this.PITCH);
       this.scene.add(this.stadium.root);
+
+      this.weather = SoccerGame.MatchAssets.createWeatherSystem();
+      this.scene.add(this.weather.root);
 
       this.particles = SoccerGame.MatchAssets.createStarParticlePool(72);
       this.scene.add(this.particles.root);
@@ -159,6 +162,8 @@
       this.scores = { home: 0, away: 0 };
       this.tension = { home: 0, away: 0 };
       this.tensionNotifiedFull = false;
+      this.homeTactic = 'balance'; // 'balance' (4-3-3) | 'attack' (3-3-4) | 'defense' (5-3-2)
+      this.passCombo = { team: null, count: 0, timer: 0 };
       this.stats = {
         shots: { home: 0, away: 0 },
         specials: { home: 0, away: 0 },
@@ -467,9 +472,16 @@
       this.forceSpecialShotId = null;
       this.simMode = false;
       this.setPieceSimMode = false;
+      this.customSimMode = false;
       this.pk.isMatchPK = false;
       this.pk.goalZ = -this.PITCH.halfL;
       this.goalTapGuide.group.position.set(0, 0, -this.PITCH.halfL);
+
+      // カスタムシミュレーターのプレビューが本編へ影響しないよう標準の見た目・天候を保証
+      if (this._restoreDefaultVisuals) this._restoreDefaultVisuals();
+      this.customSimMode = false;
+      this._resetPassCombo();
+      this.setHomeTactic(this.homeTactic, { silent: true });
 
       // 全選手のカード・退場・スタミナを初期化
       this.players.forEach(p => {
@@ -525,6 +537,7 @@
       this.forceSpecialShotId = null;
       this.simMode = false;
       this.setPieceSimMode = false;
+      this.customSimMode = false;
       this.pk.isMatchPK = false;
       this.pk.goalZ = -this.PITCH.halfL;
       if (this.cb.onHalftime) this.cb.onHalftime(false);
@@ -690,6 +703,7 @@
       this.ballState.directShotEligible = false;
       this.ballState.directShotQueued = false;
       this.ballState.directShotPrefKind = null;
+      this._resetPassCombo();
 
       const teamList = team === 'home' ? this.homePlayers : this.awayPlayers;
       const kickerCandidate =
@@ -1322,10 +1336,156 @@
        パス・スライディング・シュート・テンションのコアロジック
        ===================================================================== */
 
-    _addTension(team, amount) {
-      if (this.period === 'pk') return;
+    /** 現在の自チーム作戦定義（バランス 4-3-3／せめる 3-3-4／まもる 5-3-2）を返す */
+    getHomeTacticDef() {
+      const map = this.cfg.FORMATIONS;
+      if (!map) return { id: 'balance', label: 'バランス', code: '4-3-3', icon: '⚖️', lineShiftZ: 0, supportFwdBonus: 0, defShadowCount: 3 };
+      return map[this.homeTactic] || map.balance;
+    }
+
+    /** かんたん作戦（フォーメーション3種）を切り替え、自チーム11人の基準位置＆AI役割を即時反映 */
+    setHomeTactic(tacticId, opts = {}) {
+      const map = this.cfg.FORMATIONS;
+      if (!map) return this.homeTactic;
+      const def = map[tacticId] || map.balance;
+      const changed = this.homeTactic !== def.id;
+      this.homeTactic = def.id;
+
+      if (Array.isArray(def.slots) && this.homePlayers.length) {
+        for (let i = 0; i < this.homePlayers.length; i++) {
+          const p = this.homePlayers[i];
+          const s = def.slots[i];
+          if (!p || !s) continue;
+          p.role = s.role;
+          p.homeX = s.x;
+          p.homeZ = s.z;
+        }
+      }
+      this._supportUpdateTimer = 0;
+
+      if (!opts.silent) {
+        this.sound.sfx('tactic');
+        if (changed && (this.phase === 'playing' || this.phase === 'freeKick' || this.phase === 'cornerKick' || this.phase === 'goalKick' || this.phase === 'throwIn')) {
+          const rect = this._getCanvasRect();
+          if (this.cb.onComicPop) {
+            this.cb.onComicPop(`${def.icon} ${def.label} ${def.code}!!`, rect.width * 0.5, 200, 'steal');
+          }
+        }
+      }
+      this._emitHUD(true);
+      return this.homeTactic;
+    }
+
+    /** 試合中ワンタップで作戦を順番切替（バランス → せめる → まもる） */
+    cycleHomeTactic() {
+      const order = ['balance', 'attack', 'defense'];
+      const curIdx = order.indexOf(this.homeTactic);
+      const nextId = order[(curIdx + 1) % order.length];
+      return this.setHomeTactic(nextId);
+    }
+
+    /** パスコンボをリセット */
+    _resetPassCombo() {
+      if (!this.passCombo) {
+        this.passCombo = { team: null, count: 0, timer: 0 };
+        return;
+      }
+      this.passCombo.team = null;
+      this.passCombo.count = 0;
+      this.passCombo.timer = 0;
+    }
+
+    /** パス／ロブパス成功時のパスコンボ更新＆テンションボーナス・演出・実況 */
+    _onPassCompleted(team, receiver) {
+      if (!team || !receiver) return;
+      const pcCfg = this.cfg.PASS_COMBO || {
+        triggerCount: 3, maxBonusCount: 5, timeoutSec: 7.5, bonusAtTrigger: 8, bonusPerExtra: 6
+      };
+      if (this.passCombo.team === team) {
+        this.passCombo.count += 1;
+      } else {
+        this.passCombo.team = team;
+        this.passCombo.count = 1;
+      }
+      this.passCombo.timer = pcCfg.timeoutSec;
+
+      const count = this.passCombo.count;
+      let gain = this.cfg.TENSION.onPassComplete || 3;
+      let isComboTrigger = false;
+      if (count === pcCfg.triggerCount) {
+        gain += pcCfg.bonusAtTrigger;
+        isComboTrigger = true;
+      } else if (count > pcCfg.triggerCount && count <= pcCfg.maxBonusCount) {
+        gain += pcCfg.bonusPerExtra;
+        isComboTrigger = true;
+      }
+
+      this._addTension(team, gain, { reason: isComboTrigger ? 'combo' : 'pass' });
+
+      if (team === 'home') {
+        if (count === 2) {
+          this.sound.sfx('combo', 2);
+        } else if (count === pcCfg.triggerCount) {
+          this.sound.sfx('combo', 3);
+          this.particles.spawnBurst(receiver.x, 1.5, receiver.z, 22);
+          this._spawnComicPop(`🔥 ${count}コンボパス!!`, receiver.x, 2.25, receiver.z, 'special');
+          this._triggerCrowdCheer(true, ['ナイスパス!!', 'スゴイッ!!', 'ワァァァーッ!!']);
+          this.sound.say('passCombo', { priority: 2 });
+        } else if (count > pcCfg.triggerCount) {
+          this.sound.sfx('combo', count);
+          this.particles.spawnBurst(receiver.x, 1.5, receiver.z, 26);
+          this._spawnComicPop(`🔥 ${count}コンボパス!!`, receiver.x, 2.25, receiver.z, 'special');
+          if (count === pcCfg.maxBonusCount) {
+            this._triggerCrowdCheer(true, ['スゴイッ!!', 'ワァァァーッ!!']);
+          }
+        }
+      }
+      this._emitHUD(true);
+    }
+
+    /** 点差に応じたテンション獲得倍率を算出（負けている側ほど1回の好プレーで大きく溜まる） */
+    _getTensionScoreMultiplier(team) {
+      if (this.simMode || this.setPieceSimMode || this.period === 'pk') return 1.0;
+      const m = this.cfg.TENSION.scoreDiffMult;
+      if (!m) return 1.0;
+      const other = team === 'home' ? 'away' : 'home';
+      const diff = this.scores[team] - this.scores[other];
+      if (diff <= -2) return m.behind2Plus;
+      if (diff === -1) return m.behind1;
+      if (diff === 0) return m.tied;
+      if (diff === 1) return team === 'away' ? m.ahead1Away : m.ahead1Home;
+      return team === 'away' ? m.ahead2PlusAway : m.ahead2PlusHome;
+    }
+
+    /** 劣勢ブースト段階（0:通常 / 1:1点ビハインド / 2:2点以上ビハインド） */
+    _getComebackLevel(team) {
+      if (this.simMode || this.setPieceSimMode || this.period === 'pk') return 0;
+      const other = team === 'home' ? 'away' : 'home';
+      const diff = this.scores[team] - this.scores[other];
+      if (diff <= -2) return 2;
+      if (diff === -1) return 1;
+      return 0;
+    }
+
+    _addTension(team, amount, opts = {}) {
+      if (this.period === 'pk' || !amount || amount <= 0) return 0;
+      const reason = (opts && opts.reason) || 'action';
+      const isTick = reason === 'tick';
+      const mult = isTick ? 1.0 : this._getTensionScoreMultiplier(team);
       const prev = this.tension[team];
-      this.tension[team] = clamp(prev + amount, 0, this.cfg.TENSION.max);
+      this.tension[team] = clamp(prev + amount * mult, 0, this.cfg.TENSION.max);
+      const gained = this.tension[team] - prev;
+
+      if (!isTick && gained >= 0.8 && this.cb.onTensionGain) {
+        this.cb.onTensionGain({
+          team,
+          amount: Math.max(1, Math.round(gained)),
+          reason,
+          boosted: mult > 1.05,
+          total: this.tension[team]
+        });
+      }
+
       if (team === 'home' && prev < 100 && this.tension.home >= 100 && !this.tensionNotifiedFull) {
         this.tensionNotifiedFull = true;
         this.sound.sfx('tensionFull');
@@ -1333,6 +1493,7 @@
         this._spawnComicPop('テンションMAX!!', 0, 2.2, this.ball.group.position.z, 'special');
         this._triggerCrowdCheer(true, ['キターッ!!', 'ワァァァーッ!!']);
       }
+      return gained;
     }
 
     /** 始点→終点のパスコース上で最も近い有効な相手フィールド選手までの距離（m）を算出 */
@@ -1768,6 +1929,7 @@
       bs.directShotEligible = false;
       bs.directShotQueued = false;
       bs.directShotPrefKind = null;
+      this._resetPassCombo();
 
       this.ball.setPosition(bx, Math.max(this.ball.radius, 0.45), bz);
       this.particles.spawnBurst(bx, 0.85, bz, 12);
@@ -1795,6 +1957,7 @@
       bs.directShotEligible = false;
       bs.directShotQueued = false;
       bs.directShotPrefKind = null;
+      this._resetPassCombo();
 
       this.pendingOut = {
         type,
@@ -2405,6 +2568,12 @@
       shooter.rotY = Math.atan2(0 - shooter.x, targetGoalZ - shooter.z);
       shooter.char.root.rotation.y = shooter.rotY;
       this.stats.shots[team]++;
+      const isComboShot = Boolean(
+        this.passCombo &&
+        this.passCombo.team === team &&
+        this.passCombo.count >= ((this.cfg.PASS_COMBO && this.cfg.PASS_COMBO.triggerCount) || 3)
+      );
+      this._resetPassCombo();
 
       if (isSpecial) {
         // ひっさつシュート発動！技ごとの専用カットイン＆ヘッドオーラ展開（空中ならジャンプ姿勢のまま展開！）
@@ -2463,10 +2632,14 @@
       this._setPlayerMood(shooter, 'shoot', 1.4);
       const enemyGK = team === 'home' ? this.awayPlayers[0] : this.homePlayers[0];
       this._setPlayerMood(enemyGK, 'shoot', 1.3);
-      const tensionGain = aerialKind
+      const baseShotGain = aerialKind
         ? (this.cfg.TENSION.onDirectShot || this.cfg.TENSION.onNormalShot)
         : this.cfg.TENSION.onNormalShot;
-      this._addTension(team, tensionGain);
+      const comboShotExtra = isComboShot ? ((this.cfg.PASS_COMBO && this.cfg.PASS_COMBO.comboShotBonus) || 5) : 0;
+      if (isComboShot && team === 'home') {
+        this._spawnComicPop('🔥 コンボシュート!!', shooter.x, 2.35, shooter.z, 'special');
+      }
+      this._addTension(team, baseShotGain + comboShotExtra, { reason: isComboShot ? 'combo' : (aerialKind ? 'direct' : 'shot') });
       this._launchShotBall(shooter, team, targetGoalZ, false, null, { aerialKind, startY });
     }
 
@@ -2791,6 +2964,9 @@
       bs.carrier = gk;
       bs.lastTeam = gk.team;
       bs.gkHoldTimer = 0.62; // キャッチ後すぐに投げてパスを出す
+      this._resetPassCombo();
+      this._emitHUD(true);
+      this._addTension(gk.team, this.cfg.TENSION.onKeeperCatch, { reason: 'catch' });
 
       // ボールがゴール内に残らないよう、即座にピッチ内側のGK両手位置へ吸着
       const handX = gk.x + Math.sin(gk.rotY) * 0.62;
@@ -2916,9 +3092,9 @@
       this.catchRing.group.visible = false;
       this.goalTapGuide.group.visible = false;
 
-      // 失点側のテンションを少し上げる
+      // 失点側の闘志が燃えてテンション上昇（「ぜったい取り返すぞ！」）
       const concededTeam = team === 'home' ? 'away' : 'home';
-      this._addTension(concededTeam, this.cfg.TENSION.onGoalConceded);
+      this._addTension(concededTeam, this.cfg.TENSION.onGoalConceded, { reason: 'conceded' });
 
       // ゴールネット揺れ＆花火＆紙吹雪＆爆発パーティクル
       const goalObj = goalZ < 0 ? this.stadium.northGoal : this.stadium.southGoal;
@@ -3363,6 +3539,12 @@
         this.players.forEach((p, i) => SoccerGame.MatchAssets.updateMatchCharacter(p.char, dt, this.clockTime + i * 0.4));
         this.ball.update(dt, this.clockTime, this.particles);
         this.renderer.render(this.scene, this.camera);
+        return;
+      }
+
+      // カスタムプレビューシミュレーター中（ユニフォーム・ボール・スタジアム・天候プレビュー）
+      if (this.phase === 'customSim' && this._updateCustomSim) {
+        this._updateCustomSim(dt);
         return;
       }
 
@@ -3851,8 +4033,16 @@
           }
         }
       }
-      this._addTension('home', this.cfg.TENSION.perSecond * dt);
-      this._addTension('away', this.cfg.TENSION.perSecond * dt);
+      this._addTension('home', this.cfg.TENSION.perSecond * dt, { reason: 'tick' });
+      this._addTension('away', this.cfg.TENSION.perSecond * dt, { reason: 'tick' });
+
+      // パスコンボ継続タイマー（ボール保持ドリブル中のみ減算し、パス飛行中は切れない）
+      if (this.passCombo.count > 0 && this.ballState.mode === 'carried') {
+        this.passCombo.timer -= dt;
+        if (this.passCombo.timer <= 0) {
+          this._resetPassCombo();
+        }
+      }
 
       // 歓声クールダウン更新＆自チームが相手ペナルティエリア付近へ突入した瞬間に盛り上がり歓声！
       if (this.cheerCooldown > 0) this.cheerCooldown = Math.max(0, this.cheerCooldown - dt);
@@ -4003,7 +4193,9 @@
                 this._triggerTrapMiss(e, bx, bz, bs.endPos.x - bs.startPos.x, bs.endPos.z - bs.startPos.z);
                 return;
               }
-              this._addTension(victimTeam, this.cfg.TENSION.onPassIntercepted);
+              this._resetPassCombo();
+              this._addTension(e.team, this.cfg.TENSION.onInterceptSuccess, { reason: 'intercept' });
+              this._addTension(victimTeam, this.cfg.TENSION.onPassIntercepted, { reason: 'lost' });
               this.stats.steals[e.team]++;
               bs.mode = 'carried';
               bs.carrier = e;
@@ -4064,24 +4256,32 @@
                 this._triggerTrapMiss(trapper, bx, bz, bs.endPos.x - bs.startPos.x, bs.endPos.z - bs.startPos.z);
                 return;
               }
+              const lobPassSuccess = trapper.team === bs.lastTeam && trapper !== bs.fromPlayer;
               bs.mode = 'carried';
               bs.carrier = trapper;
               bs.lastTeam = trapper.team;
               bs.lastTouchTeam = trapper.team;
               this.enemyActionCooldown = 1.1;
+              if (lobPassSuccess) {
+                this._onPassCompleted(trapper.team, trapper);
+              } else {
+                this._resetPassCombo();
+              }
             } else {
               bs.directShotEligible = false;
               bs.directShotQueued = false;
               bs.directShotPrefKind = null;
-              // 落下点にまだ選手がいなければ軽くバウンドさせて走り込む味方が拾えるようにする
+              // 落下点にまだ選手がいなければ、浮き球の勢いを少し引き継いで軽く弾みながら芝の上を転がす
               const dx = bs.endPos.x - bs.startPos.x;
               const dz = bs.endPos.z - bs.startPos.z;
               const dl = Math.max(0.01, Math.hypot(dx, dz));
+              const airSpeed = dl / Math.max(0.25, bs.dur);
+              const rollSpeed = clamp(airSpeed * 0.38, 3.2, 5.4);
               bs.mode = 'loose';
               bs.lastTouchTeam = bs.lastTeam;
-              bs.looseVx = (dx / dl) * 2.4;
-              bs.looseVy = 3.2;
-              bs.looseVz = (dz / dl) * 2.4;
+              bs.looseVx = (dx / dl) * rollSpeed;
+              bs.looseVy = clamp(2.5 + (bs.arcH || 2.5) * 0.24, 2.8, 4.0);
+              bs.looseVz = (dz / dl) * rollSpeed;
               bs.loosePickupDelay = 0;
               bs.looseReason = 'lob';
             }
@@ -4095,11 +4295,17 @@
               this._triggerTrapMiss(receiver, bx, bz, bs.endPos.x - bs.startPos.x, bs.endPos.z - bs.startPos.z);
               return;
             }
+            const normalPassSuccess = bs.mode === 'pass' && receiver.team === bs.lastTeam && receiver !== bs.fromPlayer;
             bs.mode = 'carried';
             bs.carrier = receiver;
             bs.lastTeam = receiver.team;
             bs.lastTouchTeam = receiver.team;
             this.enemyActionCooldown = 1.1;
+            if (normalPassSuccess) {
+              this._onPassCompleted(receiver.team, receiver);
+            } else if (bs.mode === 'pass') {
+              this._resetPassCombo();
+            }
           } else {
             // 受け手が転倒中なら最寄り選手が回収
             this._assignNearestCarrier(bx, bz);
@@ -4380,15 +4586,19 @@
         if (ny <= this.ball.radius) {
           ny = this.ball.radius;
           if (Math.abs(bs.looseVy) > 0.65) {
-            bs.looseVy = -bs.looseVy * 0.45;
-            bs.looseVx *= 0.84;
-            bs.looseVz *= 0.84;
+            bs.looseVy = -bs.looseVy * 0.44;
+            bs.looseVx *= 0.87;
+            bs.looseVz *= 0.87;
           } else {
             bs.looseVy = 0;
-            // 芝の上を自然に転がりながら減速
-            const rollDamp = Math.pow(0.28, dt);
+            // 芝の上を自然に転がりながら緩やかに減速（ふわっとパス着地後に少し転がる感触）
+            const rollDamp = Math.pow(0.46, dt);
             bs.looseVx *= rollDamp;
             bs.looseVz *= rollDamp;
+            if (bs.looseVx * bs.looseVx + bs.looseVz * bs.looseVz < 0.015) {
+              bs.looseVx = 0;
+              bs.looseVz = 0;
+            }
           }
         }
 
@@ -4435,8 +4645,8 @@
         }
 
         this.ball.setPosition(nx, ny, nz);
-        this.ball.mesh.rotation.x += bs.looseVz * dt * 1.8;
-        this.ball.mesh.rotation.z -= bs.looseVx * dt * 1.8;
+        this.ball.mesh.rotation.x += bs.looseVz * dt * 2.5;
+        this.ball.mesh.rotation.z -= bs.looseVx * dt * 2.5;
         this.ball.update(dt, this.clockTime, this.particles);
 
         // 誰かが近づいたら拾う（トラップミス直後のごく短い瞬間はこぼれ球が視覚的に見えるよう待機）
@@ -4568,14 +4778,15 @@
         const m = mates[mIdx];
         const isFrontMid = (m.role === 'ST' || m.role === 'LW' || m.role === 'RW' || m.role === 'LCM' || m.role === 'RCM' || m.role === 'CM');
 
-        // 役割別の基準サポート座標（ボール保持者の位置に応じて自然なパス三角形を作る）
+        // 役割別の基準サポート座標（ボール保持者の位置＋作戦の前線押し上げ補正に応じてパス三角形を作る）
+        const tacticFwdShift = team === 'home' ? (this.getHomeTacticDef().supportFwdBonus || 0) : 0;
         let prefX;
         let fwdOff;
         if (m.role === 'ST') {
-          fwdOff = 11.5 * fwdScale;
+          fwdOff = 11.5 * fwdScale + tacticFwdShift;
           prefX = Math.abs(anchor.x) < 6.5 ? (anchor.x >= 0 ? -5.8 : 5.8) : clamp(-anchor.x * 0.25, -5.5, 5.5);
         } else if (m.role === 'LW' || m.role === 'RW') {
-          fwdOff = 9.6 * fwdScale;
+          fwdOff = 9.6 * fwdScale + tacticFwdShift;
           prefX = m.homeX * 0.72 + anchor.x * 0.20;
           if (Math.abs(prefX - anchor.x) < 6.5) {
             if (Math.abs(anchor.x) > 13 && anchor.x * m.homeX > 0) {
@@ -4586,17 +4797,17 @@
             }
           }
         } else if (m.role === 'LCM' || m.role === 'RCM') {
-          fwdOff = 4.2 * fwdScale;
+          fwdOff = 4.2 * fwdScale + tacticFwdShift * 0.8;
           prefX = m.homeX * 0.76 + anchor.x * 0.22;
         } else if (m.role === 'CM') {
-          fwdOff = anchor.isGK ? 0.5 : (-5.2 * backScale);
+          fwdOff = (anchor.isGK ? 0.5 : (-5.2 * backScale)) + tacticFwdShift * 0.6;
           prefX = clamp(-anchor.x * 0.38, -8.5, 8.5);
         } else if (m.role === 'LB' || m.role === 'RB') {
-          fwdOff = anchor.isGK ? -6.5 : (-8.6 * backScale);
+          fwdOff = (anchor.isGK ? -6.5 : (-8.6 * backScale)) + tacticFwdShift * 0.5;
           prefX = m.homeX * 0.85 + anchor.x * 0.14;
         } else {
           // LCB / RCB
-          fwdOff = anchor.isGK ? -11.5 : (-15.5 * backScale);
+          fwdOff = (anchor.isGK ? -11.5 : (-15.5 * backScale)) + tacticFwdShift * 0.4;
           prefX = m.homeX * 0.90 + anchor.x * 0.12;
         }
 
@@ -4742,18 +4953,25 @@
         this._lastSupportAnchor = null;
       }
 
-      // 並走守備をする味方の上位3人を事前決定し、X座標順に左・中・右へ綺麗に割り当て（重なり防止）
+      // 並走守備をする味方人数を作戦に応じて切替（せめる:2人 / バランス:3人 / まもる:4人）
       let shadowSlotMap = null;
       if (carrier && carrier.team === 'away') {
-        const top3 = this.homePlayers
+        const shadowMax = this.getHomeTacticDef().defShadowCount || 3;
+        const topDefs = this.homePlayers
           .filter(p => !p.sentOff && !p.isGK && p.stunTimer <= 0 && p.slideTimer <= 0)
           .sort((a, b) => dist2D(a.x, a.z, carrier.x, carrier.z) - dist2D(b.x, b.z, carrier.x, carrier.z))
-          .slice(0, 3)
+          .slice(0, shadowMax)
           .sort((a, b) => a.x - b.x);
         shadowSlotMap = new Map();
-        const offsets = top3.length === 3 ? [-4.4, 0, 4.4] : (top3.length === 2 ? [-3.2, 3.2] : [0]);
-        for (let k = 0; k < top3.length; k++) {
-          shadowSlotMap.set(top3[k], offsets[k]);
+        const offsetPresets = {
+          1: [0],
+          2: [-3.4, 3.4],
+          3: [-4.4, 0, 4.4],
+          4: [-5.8, -1.9, 1.9, 5.8]
+        };
+        const offsets = offsetPresets[topDefs.length] || [0];
+        for (let k = 0; k < topDefs.length; k++) {
+          shadowSlotMap.set(topDefs[k], offsets[k]);
         }
       }
 
@@ -4886,8 +5104,10 @@
                   return;
                 }
 
-                // クリーンなボール奪取成功！奪った選手はドヤ笑顔、奪われた選手はショック顔！
-                this._addTension(victim.team, this.cfg.TENSION.onBallStolen);
+                // クリーンなボール奪取成功！奪った選手は好プレーで大きく上昇、奪われた側も控えめに闘志アップ
+                this._resetPassCombo();
+                this._addTension(p.team, this.cfg.TENSION.onStealSuccess, { reason: 'steal' });
+                this._addTension(victim.team, this.cfg.TENSION.onBallStolen, { reason: 'lost' });
                 this.stats.steals[p.team]++;
                 victim.stunTimer = this.cfg.DEFENSE.stunDurationSteal;
                 victim.char.playAction('tumble', { loop: false, dur: this.cfg.DEFENSE.stunDurationSteal });
@@ -5096,12 +5316,13 @@
           continue;
         }
 
-        // 11. 通常の4-3-3フォーメーション連動移動（ボール位置に応じて押し上げ・押し下げ）
+        // 11. フォーメーション＆作戦（4-3-3／3-3-4／5-3-2）連動移動（ボール位置に応じて押し上げ・押し下げ）
         const attackShift = p.team === 'home'
           ? (bs.lastTeam === 'home' ? -13 : 6)
           : (bs.lastTeam === 'away' ? 13 : -6);
+        const homeLineShift = p.team === 'home' ? (this.getHomeTacticDef().lineShiftZ || 0) : 0;
         const dynamicZ = clamp(
-          p.homeZ + ballZRatio * 18 + attackShift * 0.55,
+          p.homeZ + homeLineShift + ballZRatio * 18 + attackShift * 0.55,
           -this.PITCH.halfL + 5.5,
           this.PITCH.halfL - 5.5
         );
@@ -5790,6 +6011,9 @@
         clockText: this.period === 'pk' ? 'PK' : this._formatClock(),
         homeTension: this.tension.home,
         awayTension: this.tension.away,
+        homeComebackLevel: this._getComebackLevel('home'),
+        homeTactic: this.homeTactic,
+        homePassCombo: (this.passCombo && this.passCombo.team === 'home' && this.phase === 'playing') ? this.passCombo.count : 0,
         uiMode,
         phase: this.phase,
         isHotChance,

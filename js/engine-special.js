@@ -460,6 +460,9 @@
         } else {
           // 50%：めでたく完全キャッチ（ミラクルセーブ）
           this.stats.saves[gk.team]++;
+          if (!this.simMode) {
+            this._addTension(gk.team, this.cfg.TENSION.onKeeperCatch, { reason: 'catch' });
+          }
           this.ball.clearSpecialAura();
           this.specialVfx.clear();
           gk.z = gk.team === 'home' ? (this.PITCH.halfL - 2.1) : (-this.PITCH.halfL + 2.1);

@@ -45,6 +45,9 @@
     lobPass: [
       { id: 'lob_pass_01', style: 'excited', text: 'フワッと浮き球パス！スペースへ出したー！', speak: 'フワッと、うきだまパス！スペースへ、だしたー！' }
     ],
+    passCombo: [
+      { id: 'pass_combo_01', style: 'excited', text: 'お見事！華麗なパスコンボがつながったーっ！', speak: 'おみごと！かれいな、パスコンボが、つながったーっ！' }
+    ],
     freeKick: [
       { id: 'free_kick_01', style: 'excited', text: 'さあ、フリーキックだ！パスかシュートを狙おう！', speak: 'さあ、フリーキックだ！パスか、シュートを、ねらおう！' }
     ],
@@ -225,6 +228,7 @@
     pkStart:         { id: 'vo_pk',             text: 'PKせんで けっちゃくだー！' },
     pass:            { id: 'vo_pass',           text: 'ナイスパス！つながったー！' },
     lobPass:         { id: 'vo_lob_pass',       text: 'フワッと うきだまパス！いいところへ だしたー！' },
+    passCombo:       { id: 'vo_pass_combo',     text: 'おみごと！かれいな パスコンボが つながったーっ！' },
     freeKick:        { id: 'vo_free_kick',          text: 'さあ、フリーキックだ！パスか シュートを ねらおう！' },
     freeKickAway:    { id: 'vo_free_kick_enemy',    text: 'ピンチ！ライバルの フリーキックだ！しっかり まもろう！' },
     trapMiss:        { id: 'vo_trap_miss',          text: 'おっと、トラップミス！ボールが こぼれたー！' },
@@ -1468,6 +1472,21 @@
             // ダイレクトシュート予約完了の気持ちいいキラッ音
             this._tone(587, 880, 0.10, 'triangle', 0.22, now);
             this._tone(880, 1175, 0.13, 'sine', 0.20, now + 0.06);
+            break;
+          case 'combo': {
+            // パスコンボ数に応じて音程が軽快に上がるキラキラアルペジオ音
+            const cnt = Math.max(2, Math.min(7, Number(arg) || 3));
+            const base = 440 * Math.pow(1.08, cnt - 2);
+            this._tone(base, base * 1.25, 0.08, 'triangle', 0.20, now);
+            if (cnt >= 3) {
+              this._tone(base * 1.25, base * 1.5, 0.09, 'triangle', 0.22, now + 0.07);
+              this._tone(base * 1.5, base * 2.0, 0.18, 'sine', 0.24, now + 0.14);
+            }
+            break;
+          }
+          case 'tactic':
+            // 作戦切替の軽快なピッ音
+            this._tone(523, 784, 0.09, 'triangle', 0.18, now);
             break;
           case 'aerialHit':
             // 空中ヘディング／ボレーのパワフルなインパクト音
