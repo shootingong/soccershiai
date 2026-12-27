@@ -12,9 +12,7 @@
   const MatchEngine = SoccerGame.MatchEngine;
   if (!MatchEngine) return;
 
-  function clamp(v, min, max) {
-    return v < min ? min : (v > max ? max : v);
-  }
+  const { clamp } = SoccerGame.MathUtil;
 
   Object.assign(MatchEngine.prototype, {
     /** カスタムプレビュー用の内部状態を初期化（未生成時のみ） */
@@ -36,6 +34,7 @@
     /** タイトル画面からカスタムシミュレーターを起動 */
     enterCustomSimMode() {
       const cs = this._ensureCustomSimState();
+      this._visualsDirty = true;
       this.customSimMode = true;
       this.simMode = false;
       this.setPieceSimMode = false;
@@ -91,15 +90,17 @@
       if (this.weather) this.weather.setWeather('sunny');
       this.stadium.setWindFactor(1.0);
       this.stadium.applyTheme('day', this.scene, this.setup.lights, 'sunny');
+      if (this.stadium.resetEffects) this.stadium.resetEffects();
+      this._visualsDirty = false;
     },
 
     /** プレビュー用の選手・ボールのステージ配置 */
     _setupCustomSimStage() {
-      const homeST = this.homePlayers.find(p => p.role === 'ST') || this.homePlayers[1];
-      const homeLW = this.homePlayers.find(p => p.role === 'LW') || this.homePlayers[2];
-      const homeRW = this.homePlayers.find(p => p.role === 'RW') || this.homePlayers[3];
+      const homeST = this.homePlayers.find(p => p.num === '10') || this.homePlayers.find(p => p.role === 'ST') || this.homePlayers[1];
+      const homeLW = this.homePlayers.find(p => p.num === '11') || this.homePlayers.find(p => p.role === 'LW') || this.homePlayers[2];
+      const homeRW = this.homePlayers.find(p => p.num === '9') || this.homePlayers.find(p => p.role === 'RW') || this.homePlayers[3];
       const homeGK = this.homePlayers[0];
-      const awayST = this.awayPlayers.find(p => p.role === 'ST') || this.awayPlayers[1];
+      const awayST = this.awayPlayers.find(p => p.num === '10') || this.awayPlayers.find(p => p.role === 'ST') || this.awayPlayers[1];
       const awayCB = this.awayPlayers.find(p => p.role === 'LCB') || this.awayPlayers[2];
       const awayGK = this.awayPlayers[0];
 
@@ -152,14 +153,14 @@
       this.stadium.setWindFactor(cs.weather === 'wind' ? 2.6 : 1.0);
       this.stadium.applyTheme(cs.stadium, this.scene, this.setup.lights, cs.weather);
       const th = SoccerGame.MatchAssets.STADIUM_THEMES[cs.stadium] || SoccerGame.MatchAssets.STADIUM_THEMES.day;
-      this.stadium.updateScoreboard(0, 0, 'CUSTOM', `${th.icon} ${th.name}`);
+      this.stadium.updateScoreboard(0, 0, 'カスタム', `${th.icon} ${th.name}`);
     },
 
     /** 個別オプションを即時プレビュー反映 */
     setCustomSimOption(kind, value) {
       if (!this.customSimMode) return null;
       const cs = this._ensureCustomSimState();
-      const homeST = this.homePlayers.find(p => p.role === 'ST') || this.homePlayers[1];
+      const homeST = this.homePlayers.find(p => p.num === '10') || this.homePlayers.find(p => p.role === 'ST') || this.homePlayers[1];
 
       if (kind === 'homeUniform') {
         cs.homeUniform = value;

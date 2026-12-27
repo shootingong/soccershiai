@@ -21,106 +21,106 @@
    */
   const VOICE_LINES = {
     kickoff: [
-      { id: 'kickoff_01', style: 'excited', text: 'さあ、キックオフです！熱戦のスタートだ！', speak: 'さあ、キックオフです！ねっせんの、スタートだ！' },
-      { id: 'kickoff_02', style: 'excited', text: 'ホイッスルが鳴りました！試合開始だー！', speak: 'ホイッスルが、なりました！しあい、かいしだー！' }
+      { id: 'kickoff_01', style: 'excited', text: 'さあ、キックオフです！あつい しあいの スタートだ！', speak: 'さあ、キックオフです！あつい、しあいの、スタートだ！' },
+      { id: 'kickoff_02', style: 'excited', text: 'ホイッスルが なりました！しあい スタートだー！', speak: 'ホイッスルが、なりました！しあい、スタートだー！' }
     ],
     secondHalf: [
-      { id: 'second_half_01', style: 'excited', text: '後半戦キックオフ！勝負はここからだ！', speak: 'こうはんせん、キックオフ！しょうぶは、ここからだ！' },
-      { id: 'second_half_02', style: 'excited', text: 'さあ後半スタート！ゴールを目指せー！', speak: 'さあ、こうはんスタート！ゴールを、めざせー！' }
+      { id: 'second_half_01', style: 'excited', text: 'こうはん キックオフ！しょうぶは ここからだ！', speak: 'こうはん、キックオフ！しょうぶは、ここからだ！' },
+      { id: 'second_half_02', style: 'excited', text: 'さあ こうはんスタート！ゴールを めざせー！', speak: 'さあ、こうはんスタート！ゴールを、めざせー！' }
     ],
     extraTime: [
-      { id: 'extra_time_01', style: 'excited', text: 'なんと同点！勝負は延長戦に突入です！', speak: 'なんと、どうてん！しょうぶは、えんちょうせんに、とつにゅうです！' },
-      { id: 'extra_time_02', style: 'excited', text: '決着がつかない！熱い延長戦のスタートだ！', speak: 'けっちゃくが、つかない！あつい、えんちょうせんの、スタートだ！' }
+      { id: 'extra_time_01', style: 'excited', text: 'なんと おなじ てん！えんちょうせんに とつにゅうです！', speak: 'なんと、おなじ、てん！えんちょうせんに、とつにゅうです！' },
+      { id: 'extra_time_02', style: 'excited', text: 'けっちゃくが つかない！あつい えんちょうせんの スタートだ！', speak: 'けっちゃくが、つかない！あつい、えんちょうせんの、スタートだ！' }
     ],
     pkStart: [
-      { id: 'pk_start_01', style: 'excited', text: '運命のPK戦スタート！一球入魂だー！', speak: 'うんめいの、ピーケーせん、スタート！いっきゅう、にゅうこんだー！' },
-      { id: 'pk_start_02', style: 'excited', text: '勝負はPK戦へ！ドキドキの瞬間です！', speak: 'しょうぶは、ピーケーせんへ！ドキドキの、しゅんかんです！' }
+      { id: 'pk_start_01', style: 'excited', text: 'うんめいの PKせん スタート！ドキドキだー！', speak: 'うんめいの、ピーケーせん、スタート！ドキドキだー！' },
+      { id: 'pk_start_02', style: 'excited', text: 'しょうぶは PKせんへ！ドキドキの しゅんかんです！', speak: 'しょうぶは、ピーケーせんへ！ドキドキの、しゅんかんです！' }
     ],
     pass: [
       { id: 'pass_01', style: 'normal', text: 'ナイスパス！', speak: 'ナイス、パス！' },
-      { id: 'pass_02', style: 'normal', text: 'おっと、うまいパスがつながった！', speak: 'おっと、うまいパスが、つながった！' },
-      { id: 'pass_03', style: 'normal', text: 'いいぞ、味方へパスだ！', speak: 'いいぞ！みかたへ、パスだ！' },
-      { id: 'pass_04', style: 'normal', text: 'テンポよくつないでいく！', speak: 'テンポよく、つないでいく！' }
+      { id: 'pass_02', style: 'normal', text: 'おっと、うまい パスが つながった！', speak: 'おっと、うまいパスが、つながった！' },
+      { id: 'pass_03', style: 'normal', text: 'いいぞ、みかたへ パスだ！', speak: 'いいぞ！みかたへ、パスだ！' },
+      { id: 'pass_04', style: 'normal', text: 'テンポよく つないでいく！', speak: 'テンポよく、つないでいく！' }
     ],
     lobPass: [
-      { id: 'lob_pass_01', style: 'excited', text: 'フワッと浮き球パス！スペースへ出したー！', speak: 'フワッと、うきだまパス！スペースへ、だしたー！' }
+      { id: 'lob_pass_01', style: 'excited', text: 'フワッと うきだまパス！いいところへ だしたー！', speak: 'フワッと、うきだまパス！いいところへ、だしたー！' }
     ],
     centering: [
-      { id: 'centering_01', style: 'excited', text: 'ゴール前へナイスセンタリングだーっ！', speak: 'ゴールまえへ、ナイス、センタリングだーっ！' }
+      { id: 'centering_01', style: 'excited', text: 'ゴールまえへ ナイス センタリングだーっ！', speak: 'ゴールまえへ、ナイス、センタリングだーっ！' }
     ],
     passCombo: [
-      { id: 'pass_combo_01', style: 'excited', text: 'お見事！華麗なパスコンボがつながったーっ！', speak: 'おみごと！かれいな、パスコンボが、つながったーっ！' }
+      { id: 'pass_combo_01', style: 'excited', text: 'おみごと！すごい パスコンボが つながったーっ！', speak: 'おみごと！すごい、パスコンボが、つながったーっ！' }
     ],
     freeKick: [
-      { id: 'free_kick_01', style: 'excited', text: 'さあ、フリーキックだ！パスかシュートを狙おう！', speak: 'さあ、フリーキックだ！パスか、シュートを、ねらおう！' }
+      { id: 'free_kick_01', style: 'excited', text: 'さあ、フリーキックだ！パスか シュートを ねらおう！', speak: 'さあ、フリーキックだ！パスか、シュートを、ねらおう！' }
     ],
     freeKickAway: [
-      { id: 'free_kick_away_01', style: 'pinch', text: 'ピンチ！ライバルのフリーキックだ！しっかり守ろう！', speak: 'ピンチ！ライバルの、フリーキックだ！しっかり、まもろう！' }
+      { id: 'free_kick_away_01', style: 'pinch', text: 'ピンチ！ライバルの フリーキックだ！しっかり まもろう！', speak: 'ピンチ！ライバルの、フリーキックだ！しっかり、まもろう！' }
     ],
     trapMiss: [
-      { id: 'trap_miss_01', style: 'pinch', text: 'おっと、トラップミス！ボールがこぼれたー！', speak: 'おっと、トラップミス！ボールが、こぼれたー！' }
+      { id: 'trap_miss_01', style: 'pinch', text: 'おっと、トラップミス！ボールが こぼれたー！', speak: 'おっと、トラップミス！ボールが、こぼれたー！' }
     ],
     cornerKickHome: [
-      { id: 'corner_kick_home_01', style: 'excited', text: 'コーナーキックだ！ゴール前へチャンス！', speak: 'コーナーキックだ！ゴールまえへ、チャンス！' }
+      { id: 'corner_kick_home_01', style: 'excited', text: 'コーナーキックだ！ゴールまえへ チャンス！', speak: 'コーナーキックだ！ゴールまえへ、チャンス！' }
     ],
     cornerKickAway: [
-      { id: 'corner_kick_away_01', style: 'pinch', text: 'ピンチ！ライバルのコーナーキックだ！', speak: 'ピンチ！ライバルの、コーナーキックだ！' }
+      { id: 'corner_kick_away_01', style: 'pinch', text: 'ピンチ！ライバルの コーナーキックだ！', speak: 'ピンチ！ライバルの、コーナーキックだ！' }
     ],
     goalKickHome: [
-      { id: 'goal_kick_home_01', style: 'normal', text: 'キミのゴールキックから再開だ！', speak: 'キミの、ゴールキックから、さいかいだ！' }
+      { id: 'goal_kick_home_01', style: 'normal', text: 'キミの ゴールキックから スタートだ！', speak: 'キミの、ゴールキックから、スタートだ！' }
     ],
     goalKickAway: [
-      { id: 'goal_kick_away_01', style: 'normal', text: 'ライバルのゴールキックで再開です！', speak: 'ライバルの、ゴールキックで、さいかいです！' }
+      { id: 'goal_kick_away_01', style: 'normal', text: 'ライバルの ゴールキックで スタートです！', speak: 'ライバルの、ゴールキックで、スタートです！' }
     ],
     throwInHome: [
-      { id: 'throw_in_home_01', style: 'excited', text: 'タッチラインを割った！キミのスローインだ！', speak: 'タッチラインを、わった！キミの、スローインだ！' }
+      { id: 'throw_in_home_01', style: 'excited', text: 'タッチラインを わった！キミの スローインだ！', speak: 'タッチラインを、わった！キミの、スローインだ！' }
     ],
     throwInAway: [
-      { id: 'throw_in_away_01', style: 'normal', text: 'タッチラインを割った！ライバルのスローインです！', speak: 'タッチラインを、わった！ライバルの、スローインです！' }
+      { id: 'throw_in_away_01', style: 'normal', text: 'タッチラインを わった！ライバルの スローインです！', speak: 'タッチラインを、わった！ライバルの、スローインです！' }
     ],
     interceptHome: [
-      { id: 'intercept_home_01', style: 'excited', text: 'ナイスカット！パスを奪ったー！', speak: 'ナイス、カット！パスを、うばったー！' },
-      { id: 'intercept_home_02', style: 'excited', text: '見事なインターセプトだ！', speak: 'みごとな、インターセプトだ！' }
+      { id: 'intercept_home_01', style: 'excited', text: 'ナイスカット！パスを うばったー！', speak: 'ナイス、カット！パスを、うばったー！' },
+      { id: 'intercept_home_02', style: 'excited', text: 'みごとな パスカットだ！', speak: 'みごとな、パスカットだ！' }
     ],
     interceptAway: [
-      { id: 'intercept_away_01', style: 'pinch', text: 'あーっと！パスをカットされた！', speak: 'あーっと！パスを、カットされた！' },
-      { id: 'intercept_away_02', style: 'pinch', text: 'おっと、ライバルに読まれたか！', speak: 'おっと！ライバルに、よまれたか！' }
+      { id: 'intercept_away_01', style: 'pinch', text: 'あーっと！パスを カットされた！', speak: 'あーっと！パスを、カットされた！' },
+      { id: 'intercept_away_02', style: 'pinch', text: 'おっと、ライバルに よまれたか！', speak: 'おっと！ライバルに、よまれたか！' }
     ],
     slideStealHome: [
-      { id: 'slide_steal_home_01', style: 'excited', text: 'ズバッとスライディング！見事にボールを奪ったー！', speak: 'ズバッと、スライディング！みごとに、ボールを、うばったー！' },
-      { id: 'slide_steal_home_02', style: 'excited', text: 'ナイススライディング！ナイスディフェンス！', speak: 'ナイス、スライディング！ナイス、ディフェンス！' }
+      { id: 'slide_steal_home_01', style: 'excited', text: 'ズバッと スライディング！みごとに ボールを うばったー！', speak: 'ズバッと、スライディング！みごとに、ボールを、うばったー！' },
+      { id: 'slide_steal_home_02', style: 'excited', text: 'ナイス スライディング！ナイス ディフェンス！', speak: 'ナイス、スライディング！ナイス、ディフェンス！' }
     ],
     slideStealAway: [
-      { id: 'slide_steal_away_01', style: 'pinch', text: 'あーっと！スライディングで奪われた！', speak: 'あーっと！スライディングで、うばわれた！' },
-      { id: 'slide_steal_away_02', style: 'pinch', text: 'くぅー、ライバルのタックルが決まった！', speak: 'くぅー！ライバルのタックルが、きまった！' }
+      { id: 'slide_steal_away_01', style: 'pinch', text: 'あーっと！スライディングで うばわれた！', speak: 'あーっと！スライディングで、うばわれた！' },
+      { id: 'slide_steal_away_02', style: 'pinch', text: 'くぅー、ライバルの タックルが きまった！', speak: 'くぅー！ライバルのタックルが、きまった！' }
     ],
     slideMiss: [
       { id: 'slide_miss_01', style: 'normal', text: 'おっと、かわされたー！', speak: 'おっと！かわされたー！' },
-      { id: 'slide_miss_02', style: 'normal', text: 'スライディング空振りだー！', speak: 'スライディング、からぶりだー！' }
+      { id: 'slide_miss_02', style: 'normal', text: 'スライディング からぶりだー！', speak: 'スライディング、からぶりだー！' }
     ],
     foul: [
-      { id: 'foul_01', style: 'pinch', text: 'ピーッ！後ろからのスライディング！ファウルだー！', speak: 'ピーッ！うしろからの、スライディング！ファウルだー！' }
+      { id: 'foul_01', style: 'pinch', text: 'ピーッ！うしろからの スライディング！ファウルだー！', speak: 'ピーッ！うしろからの、スライディング！ファウルだー！' }
     ],
     foulPK: [
-      { id: 'foul_pk_01', style: 'special', text: 'ピーッ！ペナルティエリア内のファウル！PKだーっ！', speak: 'ピーッ！ペナルティエリアないの、ファウル！ピーケーだーっ！' }
+      { id: 'foul_pk_01', style: 'special', text: 'ピーッ！ゴールまえの ファウル！PKだーっ！', speak: 'ピーッ！ゴールまえの、ファウル！ピーケーだーっ！' }
     ],
     yellowCard: [
-      { id: 'yellow_card_01', style: 'pinch', text: 'あーっと！イエローカードが出たー！気をつけて！', speak: 'あーっと！イエローカードが、でたー！きをつけて！' }
+      { id: 'yellow_card_01', style: 'pinch', text: 'あーっと！イエローカードが でたー！きをつけて！', speak: 'あーっと！イエローカードが、でたー！きをつけて！' }
     ],
     redCard: [
-      { id: 'red_card_01', style: 'special', text: 'なんとレッドカード！一発退場だーっ！', speak: 'なんと、レッドカード！いっぱつ、たいじょうだーっ！' }
+      { id: 'red_card_01', style: 'special', text: 'なんと レッドカード！いっぱつ たいじょうだーっ！', speak: 'なんと、レッドカード！いっぱつ、たいじょうだーっ！' }
     ],
     secondYellow: [
-      { id: 'second_yellow_01', style: 'special', text: 'イエローカード2枚目！退場になってしまったーっ！', speak: 'イエローカード、にまいめ！たいじょうに、なってしまったーっ！' }
+      { id: 'second_yellow_01', style: 'special', text: 'イエローカード 2まいめ！たいじょうに なってしまったーっ！', speak: 'イエローカード、にまいめ！たいじょうに、なってしまったーっ！' }
     ],
     shootNormal: [
       { id: 'shoot_normal_01', style: 'excited', text: 'シュートだー！', speak: 'シュートだー！' },
-      { id: 'shoot_normal_02', style: 'excited', text: '思い切って狙ったー！', speak: 'おもいきって、ねらったー！' },
-      { id: 'shoot_normal_03', style: 'excited', text: 'ゴールへシュート！決まるかー！？', speak: 'ゴールへ、シュート！きまるかー！？' }
+      { id: 'shoot_normal_02', style: 'excited', text: 'おもいきって ねらったー！', speak: 'おもいきって、ねらったー！' },
+      { id: 'shoot_normal_03', style: 'excited', text: 'ゴールへ シュート！きまるかー！？', speak: 'ゴールへ、シュート！きまるかー！？' }
     ],
     shootLong: [
-      { id: 'shoot_long_01', style: 'excited', text: 'おおっと！超ロングシュートだー！', speak: 'おおっと！ちょう、ロングシュートだー！' },
-      { id: 'shoot_long_02', style: 'excited', text: 'ハーフウェイライン手前から狙ったー！', speak: 'ハーフウェイライン、てまえから、ねらったー！' }
+      { id: 'shoot_long_01', style: 'excited', text: 'おおっと！ちょう ロングシュートだー！', speak: 'おおっと！ちょう、ロングシュートだー！' },
+      { id: 'shoot_long_02', style: 'excited', text: 'とおくから ねらったー！', speak: 'とおくから、ねらったー！' }
     ],
     headerShot: [
       { id: 'header_shot_01', style: 'excited', text: 'ジャンピング ヘディングシュートだーっ！', speak: 'ジャンピング、ヘディングシュートだーっ！' }
@@ -129,85 +129,85 @@
       { id: 'volley_shot_01', style: 'excited', text: 'ダイレクト ボレーシュートだーっ！', speak: 'ダイレクト、ボレーシュートだーっ！' }
     ],
     shootEnemy: [
-      { id: 'shoot_enemy_01', style: 'pinch', text: 'あぶない！ライバルのシュートだ！キャッチしよう！', speak: 'あぶない！ライバルのシュートだ！キャッチしよう！' },
-      { id: 'shoot_enemy_02', style: 'pinch', text: 'シュートが来るぞ！ボールをタップでキャッチだ！', speak: 'シュートが、くるぞ！ボールをタップで、キャッチだ！' }
+      { id: 'shoot_enemy_01', style: 'pinch', text: 'あぶない！ライバルの シュートだ！キャッチしよう！', speak: 'あぶない！ライバルのシュートだ！キャッチしよう！' },
+      { id: 'shoot_enemy_02', style: 'pinch', text: 'シュートが くるぞ！ボールを タップで キャッチだ！', speak: 'シュートが、くるぞ！ボールをタップで、キャッチだ！' }
     ],
     specialHome: [
-      { id: 'special_home_01', style: 'special', text: 'きたーっ！ひっさつシュート発動だーっ！誰も止められない！', speak: 'きたーっ！ひっさつシュート、はつどうだーっ！だれも、とめられない！' },
-      { id: 'special_home_02', style: 'special', text: 'テンション満タン！スーパーひっさつシュートだーっ！', speak: 'テンション、まんたん！スーパー、ひっさつシュートだーっ！' }
+      { id: 'special_home_01', style: 'special', text: 'きたーっ！ひっさつシュート はつどうだーっ！だれも とめられない！', speak: 'きたーっ！ひっさつシュート、はつどうだーっ！だれも、とめられない！' },
+      { id: 'special_home_02', style: 'special', text: 'テンション まんたん！スーパー ひっさつシュートだーっ！', speak: 'テンション、まんたん！スーパー、ひっさつシュートだーっ！' }
     ],
     specialAway: [
-      { id: 'special_away_01', style: 'pinch', text: 'うわーっ！ライバルのひっさつシュートが来たーっ！', speak: 'うわーっ！ライバルの、ひっさつシュートが、きたーっ！' },
-      { id: 'special_away_02', style: 'pinch', text: '大変だ！ライバルがスーパーシュートを放ったー！', speak: 'たいへんだ！ライバルが、スーパーシュートを、はなったー！' }
+      { id: 'special_away_01', style: 'pinch', text: 'うわーっ！ライバルの ひっさつシュートが きたーっ！', speak: 'うわーっ！ライバルの、ひっさつシュートが、きたーっ！' },
+      { id: 'special_away_02', style: 'pinch', text: 'たいへんだ！ライバルが スーパーシュートを うったー！', speak: 'たいへんだ！ライバルが、スーパーシュートを、うったー！' }
     ],
     specialClash: [
-      { id: 'vo_special_clash', style: 'pinch', text: 'うおおっ！キーパーが受け止めたー！しかしボールがまだ唸っている！耐えられるかーっ！？', speak: 'うおおっ！キーパーがうけとめたー！しかしボールがまだうなっている！たえられるかーっ！？' }
+      { id: 'vo_special_clash', style: 'pinch', text: 'うおおっ！キーパーが とめたー！でも ボールが まだ ブルブル！たえられるかーっ！？', speak: 'うおおっ！キーパーがとめたー！でもボールがまだブルブル！たえられるかーっ！？' }
     ],
     specialBreakthrough: [
-      { id: 'vo_special_breakthrough', style: 'special', text: '耐えきれなーい！キーパーごと吹っ飛ばして、ゴーーール！！', speak: 'たえきれなーい！キーパーごとふっとばして、ゴーーール！！' }
+      { id: 'vo_special_breakthrough', style: 'special', text: 'たえきれなーい！キーパーごと ふっとばして、ゴーーール！！', speak: 'たえきれなーい！キーパーごとふっとばして、ゴーーール！！' }
     ],
     specialMiracleSave: [
-      { id: 'vo_special_miracle_save', style: 'special', text: '止めたーっ！なんとひっさつシュートを完全にキャッチしたーっ！ミラクルセーブだーっ！', speak: 'とめたーっ！なんとひっさつシュートをかんぜんにキャッチしたーっ！ミラクルセーブだーっ！' }
+      { id: 'vo_special_miracle_save', style: 'special', text: 'とめたーっ！なんと ひっさつシュートを キャッチしたーっ！ミラクルセーブだーっ！', speak: 'とめたーっ！なんとひっさつシュートをキャッチしたーっ！ミラクルセーブだーっ！' }
     ],
     gkCatchHome: [
       { id: 'gk_catch_home_01', style: 'excited', text: 'ナイスキャッチ！スーパーセーブだー！', speak: 'ナイス、キャッチ！スーパーセーブだー！' },
-      { id: 'gk_catch_home_02', style: 'excited', text: 'やったー！キーパーがしっかり止めた！', speak: 'やったー！キーパーが、しっかり、とめた！' }
+      { id: 'gk_catch_home_02', style: 'excited', text: 'やったー！キーパーが しっかり とめた！', speak: 'やったー！キーパーが、しっかり、とめた！' }
     ],
     gkCatchAway: [
-      { id: 'gk_catch_away_01', style: 'normal', text: 'おしい！相手キーパーがナイスセーブ！', speak: 'おしい！あいてキーパーが、ナイスセーブ！' },
-      { id: 'gk_catch_away_02', style: 'normal', text: 'うーん、キーパーに止められたー！', speak: 'うーん、キーパーに、とめられたー！' }
+      { id: 'gk_catch_away_01', style: 'normal', text: 'おしい！あいて キーパーが ナイスセーブ！', speak: 'おしい！あいてキーパーが、ナイスセーブ！' },
+      { id: 'gk_catch_away_02', style: 'normal', text: 'うーん、キーパーに とめられたー！', speak: 'うーん、キーパーに、とめられたー！' }
     ],
     gkThrow: [
-      { id: 'gk_throw_01', style: 'normal', text: 'キーパー、すかさず味方へスロー！', speak: 'キーパー、すかさず、みかたへスロー！' },
-      { id: 'gk_throw_02', style: 'normal', text: 'ナイススローで反撃開始だ！', speak: 'ナイススローで、はんげき、かいしだ！' }
+      { id: 'gk_throw_01', style: 'normal', text: 'キーパー、すぐに みかたへ スロー！', speak: 'キーパー、すぐに、みかたへスロー！' },
+      { id: 'gk_throw_02', style: 'normal', text: 'ナイススローで こうげき スタートだ！', speak: 'ナイススローで、こうげき、スタートだ！' }
     ],
     postHit: [
-      { id: 'post_hit_01', style: 'excited', text: 'カーン！なんとポストにはじかれたー！', speak: 'カーン！なんと、ポストに、はじかれたー！' },
-      { id: 'post_hit_02', style: 'normal', text: 'おしい！あとちょっとだったー！', speak: 'おしい！あと、ちょっとだったー！' }
+      { id: 'post_hit_01', style: 'excited', text: 'カーン！なんと ポストに はじかれたー！', speak: 'カーン！なんと、ポストに、はじかれたー！' },
+      { id: 'post_hit_02', style: 'normal', text: 'おしい！あと ちょっとだったー！', speak: 'おしい！あと、ちょっとだったー！' }
     ],
     shotMiss: [
       { id: 'shot_miss_01', style: 'normal', text: 'おしいっ！シュートは ゴールの わくの そとだー！', speak: 'おしいっ！シュートは、ゴールの、わくの、そとだー！' },
       { id: 'shot_miss_02', style: 'normal', text: 'あーっと はずれた！ゴールの わくの そとだー！', speak: 'あーっと、はずれた！ゴールの、わくの、そとだー！' }
     ],
     goalHome: [
-      { id: 'goal_home_01', style: 'special', text: 'ゴーーール！やったー！見事に決まったーっ！', speak: 'ゴール！やったー！みごとに、きまったーっ！' },
-      { id: 'goal_home_02', style: 'special', text: '入ったーっ！スタジアムが大歓声だー！', speak: 'はいったーっ！スタジアムが、だいかんせいだー！' },
-      { id: 'goal_home_03', style: 'special', text: 'スーパーゴーーール！すばらしいシュートだ！', speak: 'スーパーゴール！すばらしい、シュートだ！' }
+      { id: 'goal_home_01', style: 'special', text: 'ゴーーール！やったー！みごとに きまったーっ！', speak: 'ゴール！やったー！みごとに、きまったーっ！' },
+      { id: 'goal_home_02', style: 'special', text: 'はいったーっ！スタジアムが だいかんせいだー！', speak: 'はいったーっ！スタジアムが、だいかんせいだー！' },
+      { id: 'goal_home_03', style: 'special', text: 'スーパーゴーーール！すばらしい シュートだ！', speak: 'スーパーゴール！すばらしい、シュートだ！' }
     ],
     goalAway: [
-      { id: 'goal_away_01', style: 'pinch', text: 'あーっと、決められた！でもまだまだこれからだ！', speak: 'あーっと、きめられた！でも、まだまだ、これからだ！' },
-      { id: 'goal_away_02', style: 'pinch', text: 'ゴールを許した！反撃のチャンスを狙おう！', speak: 'ゴールを、ゆるした！はんげきのチャンスを、ねらおう！' }
+      { id: 'goal_away_01', style: 'pinch', text: 'あーっと、きめられた！でも まだまだ これからだ！', speak: 'あーっと、きめられた！でも、まだまだ、これからだ！' },
+      { id: 'goal_away_02', style: 'pinch', text: 'ゴールを きめられた！つぎの チャンスを ねらおう！', speak: 'ゴールを、きめられた！つぎのチャンスを、ねらおう！' }
     ],
     tensionFullHome: [
-      { id: 'tension_full_home_01', style: 'excited', text: 'テンション満タン！ひっさつシュートが打てるぞ！', speak: 'テンション、まんたん！ひっさつシュートが、うてるぞ！' }
+      { id: 'tension_full_home_01', style: 'excited', text: 'テンション まんたん！ひっさつシュートが うてるぞ！', speak: 'テンション、まんたん！ひっさつシュートが、うてるぞ！' }
     ],
     last10Sec: [
-      { id: 'last_10sec_01', style: 'excited', text: '残り10秒！ラストスパートだーっ！', speak: 'のこり、じゅうびょう！ラストスパートだーっ！' }
+      { id: 'last_10sec_01', style: 'excited', text: 'のこり 10びょう！ラストスパートだーっ！', speak: 'のこり、じゅうびょう！ラストスパートだーっ！' }
     ],
     halftime: [
-      { id: 'halftime_01', style: 'calm', text: 'ここで前半終了！後半もがんばろう！', speak: 'ここで、ぜんはん、しゅうりょう！こうはんも、がんばろう！' }
+      { id: 'halftime_01', style: 'calm', text: 'ここで ぜんはん しゅうりょう！こうはんも がんばろう！', speak: 'ここで、ぜんはん、しゅうりょう！こうはんも、がんばろう！' }
     ],
     replay: [
-      { id: 'replay_01', style: 'calm', text: 'もういちどスローリプレイで見てみよう！', speak: 'もういちど、スローリプレイで、みてみよう！' },
-      { id: 'replay_02', style: 'calm', text: '別アングルからのリプレイです！', speak: 'べつアングルからの、リプレイです！' }
+      { id: 'replay_01', style: 'calm', text: 'もういちど リプレイで みてみよう！', speak: 'もういちど、リプレイで、みてみよう！' },
+      { id: 'replay_02', style: 'calm', text: 'べつアングルからの リプレイです！', speak: 'べつアングルからの、リプレイです！' }
     ],
     pkGoalHome: [
-      { id: 'pk_goal_home_01', style: 'special', text: '決まったー！ナイスPKゴール！', speak: 'きまったー！ナイス、ピーケーゴール！' }
+      { id: 'pk_goal_home_01', style: 'special', text: 'きまったー！ナイス PKゴール！', speak: 'きまったー！ナイス、ピーケーゴール！' }
     ],
     pkMissHome: [
-      { id: 'pk_miss_home_01', style: 'normal', text: 'あーっと、止められた！次こそ決めるぞ！', speak: 'あーっと、とめられた！つぎこそ、きめるぞ！' }
+      { id: 'pk_miss_home_01', style: 'normal', text: 'あーっと、とめられた！つぎこそ きめるぞ！', speak: 'あーっと、とめられた！つぎこそ、きめるぞ！' }
     ],
     pkSaveHome: [
-      { id: 'pk_save_home_01', style: 'special', text: '止めたーっ！ビッグセーブだーっ！', speak: 'とめたーっ！ビッグセーブだーっ！' }
+      { id: 'pk_save_home_01', style: 'special', text: 'とめたーっ！ビッグセーブだーっ！', speak: 'とめたーっ！ビッグセーブだーっ！' }
     ],
     pkGoalAway: [
-      { id: 'pk_goal_away_01', style: 'pinch', text: '決められた！でも落ち着いていこう！', speak: 'きめられた！でも、おちついて、いこう！' }
+      { id: 'pk_goal_away_01', style: 'pinch', text: 'きめられた！でも おちついて いこう！', speak: 'きめられた！でも、おちついて、いこう！' }
     ],
     win: [
-      { id: 'win_01', style: 'special', text: '試合終了ーっ！やったー！キミのチームの優勝だー！', speak: 'しあい、しゅうりょうーっ！やったー！キミのチームの、ゆうしょうだー！' }
+      { id: 'win_01', style: 'special', text: 'しあい しゅうりょうーっ！やったー！キミの チームの だいしょうりだー！', speak: 'しあい、しゅうりょうーっ！やったー！キミのチームの、だいしょうりだー！' }
     ],
     lose: [
-      { id: 'lose_01', style: 'calm', text: '試合終了！惜しかったー！次は絶対に勝とう！', speak: 'しあい、しゅうりょう！おしかったー！つぎは、ぜったいに、かとう！' }
+      { id: 'lose_01', style: 'calm', text: 'しあい しゅうりょう！おしかったー！つぎは ぜったいに かとう！', speak: 'しあい、しゅうりょう！おしかったー！つぎは、ぜったいに、かとう！' }
     ]
   };
 
@@ -232,14 +232,14 @@
     pass:            { id: 'vo_pass',           text: 'ナイスパス！つながったー！' },
     lobPass:         { id: 'vo_lob_pass',       text: 'フワッと うきだまパス！いいところへ だしたー！' },
     centering:       { id: 'vo_centering',      text: 'ゴールまえへ ナイス センタリングだーっ！' },
-    passCombo:       { id: 'vo_pass_combo',     text: 'おみごと！かれいな パスコンボが つながったーっ！' },
+    passCombo:       { id: 'vo_pass_combo',     text: 'おみごと！すごい パスコンボが つながったーっ！' },
     freeKick:        { id: 'vo_free_kick',          text: 'さあ、フリーキックだ！パスか シュートを ねらおう！' },
     freeKickAway:    { id: 'vo_free_kick_enemy',    text: 'ピンチ！ライバルの フリーキックだ！しっかり まもろう！' },
     trapMiss:        { id: 'vo_trap_miss',          text: 'おっと、トラップミス！ボールが こぼれたー！' },
     cornerKickHome:  { id: 'vo_corner_kick_player', text: 'コーナーキックだ！ゴールまえへ チャンス！' },
     cornerKickAway:  { id: 'vo_corner_kick_enemy',  text: 'ピンチ！ライバルの コーナーキックだ！' },
-    goalKickHome:    { id: 'vo_goal_kick_player',   text: 'キミの ゴールキックから さいかいだ！' },
-    goalKickAway:    { id: 'vo_goal_kick_enemy',    text: 'ライバルの ゴールキックで さいかいです！' },
+    goalKickHome:    { id: 'vo_goal_kick_player',   text: 'キミの ゴールキックから スタートだ！' },
+    goalKickAway:    { id: 'vo_goal_kick_enemy',    text: 'ライバルの ゴールキックで スタートです！' },
     throwInHome:     { id: 'vo_throw_in_player',    text: 'タッチラインを わった！キミの スローインだ！' },
     throwInAway:     { id: 'vo_throw_in_enemy',     text: 'タッチラインを わった！ライバルの スローインです！' },
     interceptHome:   { id: 'vo_steal_player',   text: 'ナイス ディフェンス！ボールを うばったー！' },
@@ -272,13 +272,13 @@
     tensionFullHome: { id: 'vo_tension_max',    text: 'テンション マックス！ひっさつシュートが うてるぞー！' },
     last10Sec:       { id: 'vo_last_10sec',     text: 'のこり 10びょう！ラストスパートだーっ！' },
     halftime:        { id: 'vo_halftime',       text: 'ぜんはん しゅうりょう！ハーフタイムです！' },
-    replay:          { id: 'vo_replay',         text: 'もういちど スローリプレイで みてみよう！' },
+    replay:          { id: 'vo_replay',         text: 'もういちど リプレイで みてみよう！' },
     pkGoalHome:      { id: 'vo_goal_player',    text: 'ゴーーール！ナイス PKゴール！' },
     pkMissHome:      { id: 'vo_save_enemy',     text: 'おしいっ！あいての キーパーに とめられたー！' },
     pkSaveHome:      { id: 'vo_save_player',    text: 'スーパーキャッチ！ナイスキーパー！' },
     pkGoalAway:      { id: 'vo_goal_enemy',     text: 'あーっと！きめられた！おちついて いこう！' },
     win:             { id: 'vo_win',            text: 'しあい しゅうりょう！キミの チームの だいしょうりだー！' },
-    lose:            { id: 'vo_lose',           text: 'しあい しゅうりょう！おしくも まけた！つぎは リベンジだ！' }
+    lose:            { id: 'vo_lose',           text: 'しあい しゅうりょう！おしくも まけた！つぎは ぜったい かとう！' }
   };
 
   /** ブラウザ音声合成で誤読しやすい略語・表記のみ自然な読みへ軽く補正（自然な日本語文の抑揚を維持） */
@@ -636,8 +636,9 @@
       };
 
       for (let i = 0; i < priorityIds.length; i++) enqueueId(priorityIds[i]);
-      const allIds = Object.keys(files);
-      for (let i = 0; i < allIds.length; i++) enqueueId(allIds[i]);
+      // ANNOUNCER_MAP で実際に使用されるスロットのみをプリフェッチし、未使用音声の無駄通信を防止
+      const usedIds = Object.keys(ANNOUNCER_MAP);
+      for (let i = 0; i < usedIds.length; i++) enqueueId(ANNOUNCER_MAP[usedIds[i]].id);
 
       this._pumpPrefetchQueue();
     }
@@ -650,7 +651,13 @@
         if (!url || this.missingUrls[url] || this.rawBuffers.has(url) || this.decodedBuffers.has(url)) continue;
         this.prefetchInFlight++;
         fetch(url)
-          .then(res => (res.ok ? res.arrayBuffer() : null))
+          .then(res => {
+            if (res.status === 404) {
+              this.missingUrls[url] = true;
+              return null;
+            }
+            return res.ok ? res.arrayBuffer() : null;
+          })
           .then(buf => {
             if (buf && !this.decodedBuffers.has(url)) {
               this.rawBuffers.set(url, buf);
@@ -689,7 +696,13 @@
         this.rawBuffers.delete(url); // デコードへ所有権移行して生バイナリを即解放
         loadRaw = Promise.resolve(rawCached);
       } else if (typeof fetch === 'function' && !(typeof window !== 'undefined' && window.location && window.location.protocol === 'file:')) {
-        loadRaw = fetch(url).then(r => (r.ok ? r.arrayBuffer() : null)).catch(() => null);
+        loadRaw = fetch(url).then(r => {
+          if (r.status === 404) {
+            this.missingUrls[url] = true;
+            return null;
+          }
+          return r.ok ? r.arrayBuffer() : null;
+        }).catch(() => null);
       } else {
         loadRaw = Promise.resolve(null);
       }
@@ -732,7 +745,10 @@
             this.currentAudio = null;
             this.isAudioPlaying = false;
             this._syncBgmScheduler();
-            this._flushQueuedSpeech();
+            // playPromise.catch 経由でフォールバック処理が動く場合はここでキューを先行消費しない
+            if (!audio._handlingFail) {
+              this._flushQueuedSpeech();
+            }
           }
         });
         audio.addEventListener('ended', () => {
@@ -841,6 +857,15 @@
 
     isBgmEnabled() {
       return this.bgmEnabled;
+    }
+
+    /** 効果音（SE）のON/OFFを切り替え */
+    setSfxEnabled(enabled) {
+      this.sfxEnabled = Boolean(enabled);
+    }
+
+    isSfxEnabled() {
+      return this.sfxEnabled;
     }
 
     /** 一時停止と連動してBGMを一時停止／再開 */
@@ -1117,11 +1142,17 @@
     /** 外部（ゲームエンジン等）から実況音声の再生中（予約待機中含む）状態を参照する公開API */
     isSpeaking() {
       if (!this.voiceEnabled || this.tabMuted) return false;
-      if (this.queuedSpeech) return true;
-      // AudioContext が自動再生ブロック等で600ms以上 suspended のまま進まない場合だけ待機ロックを回避
+      // AudioContext が自動再生ブロックやタブ復帰直後等で 650ms 以上 suspended のまま進まない場合はロックを自動解放（queuedSpeech より先に判定してハング＆遅延ゴースト発声を防ぐ）
       if (this.ctx && this.ctx.state !== 'running' && this.isAudioPlaying && !this.currentAudio) {
-        if (performance.now() - this.voiceStartAt > 650) return false;
+        if (performance.now() - this.voiceStartAt > 650) {
+          this.voicePlayToken++;
+          this.isAudioPlaying = false;
+          this.queuedSpeech = null;
+          this._syncBgmScheduler();
+          return false;
+        }
       }
+      if (this.queuedSpeech) return true;
       return this._isSpeakingNow();
     }
 
@@ -1198,7 +1229,15 @@
       }
 
       // 再生中の音声がある場合は途中でブツ切りキャンセルせず、重要実況は終了直後へ予約連結・それ以外は自然にスキップする
-      const audioActuallyPlaying = this._isSpeakingNow() && !(this.activeVoiceSource && this.ctx && this.ctx.state !== 'running');
+      const suspendedStalled = Boolean(
+        this.ctx && this.ctx.state !== 'running' && this.isAudioPlaying && !this.currentAudio && (now - this.voiceStartAt > 650)
+      );
+      if (suspendedStalled) {
+        this.voicePlayToken++;
+        this.isAudioPlaying = false;
+        this.queuedSpeech = null;
+      }
+      const audioActuallyPlaying = this._isSpeakingNow() && !(this.ctx && this.ctx.state !== 'running' && !this.currentAudio && !this.isSpeechPlaying);
       if (audioActuallyPlaying && !forceInterrupt) {
         if (queueAfterCurrent || priority >= 3) {
           // 既に優先度の高い音声が予約済みなら上書きしない
@@ -1306,7 +1345,25 @@
           };
 
           if (this.ctx.state === 'suspended') {
-            this.ctx.resume().then(launchNode).catch(() => {
+            // タブ復帰直後などで resume() が解決しない場合に古い音声が遅延発火・ロックしないよう 450ms で安全解放
+            let settled = false;
+            const resumeGuard = setTimeout(() => {
+              if (settled || token !== this.voicePlayToken) return;
+              settled = true;
+              this.voicePlayToken++;
+              this.isAudioPlaying = false;
+              this.queuedSpeech = null;
+              this._syncBgmScheduler();
+            }, 450);
+            this.ctx.resume().then(() => {
+              if (settled) return;
+              settled = true;
+              clearTimeout(resumeGuard);
+              launchNode();
+            }).catch(() => {
+              if (settled) return;
+              settled = true;
+              clearTimeout(resumeGuard);
               if (token === this.voicePlayToken) {
                 this.isAudioPlaying = false;
                 this._syncBgmScheduler();
@@ -1351,13 +1408,17 @@
         audio.pause();
         try { audio.currentTime = 0; } catch (e) {}
         this.currentAudio = audio;
+        audio._handlingFail = true;
         this.htmlAudioStartAt = performance.now();
         this.voiceStartAt = this.htmlAudioStartAt;
         this.isAudioPlaying = true;
         this._syncBgmScheduler();
         const playPromise = audio.play();
-        if (playPromise && typeof playPromise.catch === 'function') {
-          playPromise.catch(() => {
+        if (playPromise && typeof playPromise.then === 'function') {
+          playPromise.then(() => {
+            audio._handlingFail = false;
+          }).catch(() => {
+            audio._handlingFail = false;
             if (this.currentAudio === audio) {
               this.currentAudio = null;
               this.isAudioPlaying = false;
@@ -1369,6 +1430,8 @@
             }
             if (token === this.voicePlayToken) onFail();
           });
+        } else {
+          audio._handlingFail = false;
         }
       } catch (e) {
         this.currentAudio = null;
@@ -1479,7 +1542,7 @@
             break;
           case 'combo': {
             // パスコンボ数に応じて音程が軽快に上がるキラキラアルペジオ音
-            const cnt = Math.max(2, Math.min(7, Number(arg) || 3));
+            const cnt = Math.max(2, Math.min(7, Number(param) || 3));
             const base = 440 * Math.pow(1.08, cnt - 2);
             this._tone(base, base * 1.25, 0.08, 'triangle', 0.20, now);
             if (cnt >= 3) {

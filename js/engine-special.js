@@ -12,9 +12,7 @@
   const MatchEngine = SoccerGame.MatchEngine;
   if (!MatchEngine) return;
 
-  function clamp(v, lo, hi) {
-    return v < lo ? lo : (v > hi ? hi : v);
-  }
+  const { clamp } = SoccerGame.MathUtil;
 
   Object.assign(MatchEngine.prototype, {
     /* =====================================================================
@@ -66,7 +64,7 @@
     _setupSimIdleScene() {
       this.phase = 'simIdle';
       this._resetPositionsForKickoff('home');
-      this.stadium.updateScoreboard(0, 0, 'SIM', 'SPECIAL');
+      this.stadium.updateScoreboard(0, 0, 'れんしゅう', 'ひっさつ');
       this.camera.position.set(0, 18, 22);
       this._camCurLook.set(0, 1.8, -14);
       this.camera.lookAt(this._camCurLook);

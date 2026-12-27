@@ -28,8 +28,7 @@
       this.sound.setBgmTempo(1.0);
       this.sound.sfx('whistle');
       this._clearMoveTarget();
-      this.catchRing.group.visible = false;
-      this.goalTapGuide.group.visible = false;
+      this._hideAllVisualGuides();
 
       if (this.period === 'firstHalf') {
         this._startHalftimeBreak('secondHalf');
@@ -65,37 +64,44 @@
         secondHalf: {
           badge: '☕ ハーフタイム きゅうけい',
           waitPrefix: 'こうはんまで',
+          skipBtn: '⏭️ すぐに こうはんスタート！',
           readyBtn: '⚽ タップして こうはんスタート!!',
           readyMsg: 'じゅんび OK！ したの ボタンを タップして こうはんスタート！'
         },
         extra1: {
-          badge: '🔥 おなじ てん！えんちょうせん まえ きゅうけい',
+          badge: '⚡ おなじ てん！えんちょうせん まえ きゅうけい',
           waitPrefix: 'えんちょう ぜんはんまで',
+          skipBtn: '⏭️ すぐに えんちょうスタート！',
           readyBtn: '⚽ タップして えんちょうぜんはん スタート!!',
           readyMsg: 'えんちょうせん！ したの ボタンを タップして スタート！'
         },
         extra2: {
           badge: '⚡ えんちょう ハーフタイム',
           waitPrefix: 'えんちょう こうはんまで',
+          skipBtn: '⏭️ すぐに えんちょうこうはん！',
           readyBtn: '⚽ タップして えんちょうこうはん スタート!!',
           readyMsg: 'ラストしょうぶ！ したの ボタンを タップして スタート！'
         },
         pk: {
           badge: '🥅 おなじ てん！うんめいの PKせん まえ きゅうけい',
           waitPrefix: 'PKせんまで',
+          skipBtn: '⏭️ すぐに PKせんスタート！',
           readyBtn: '⚽ タップして PKせん スタート!!',
           readyMsg: 'うんめいの PKせん！ したの ボタンを タップして スタート！'
         }
       };
       const meta = map[this.pendingBreakNext] || map.secondHalf;
+      const canSkip = !ready && this.halftimeElapsed >= 3.0;
       return {
         ready,
+        canSkip,
         remainingSec: ready ? 0 : this.phaseTimer,
         totalSec: this.halftimeTotalSec,
         homeScore: this.scores.home,
         awayScore: this.scores.away,
         badge: meta.badge,
         waitPrefix: meta.waitPrefix,
+        skipBtn: meta.skipBtn,
         readyBtn: meta.readyBtn,
         readyMsg: meta.readyMsg,
         animMsg: (this.halftimeSet && this.halftimeSet.msg) || 'せんしゅたちが きゅうけい＆ストレッチちゅう！'
@@ -151,7 +157,7 @@
         placeHuddle(awayActive,  5.0, -2.2);
       } else if (setInfo.id === 'radioTaiso') {
         const placeRows = (list, sideSign) => {
-          const cap = list.find(p => p.role === 'ST') || list[list.length - 1];
+          const cap = list.find(p => p.num === '10') || list.find(p => p.role === 'ST') || list[list.length - 1];
           const others = list.filter(p => p !== cap);
           if (cap) place(cap, sideSign * 2.2, 5.0, 0, 'radioTaiso', {}, 'happy');
           others.forEach((p, i) => {
@@ -179,7 +185,7 @@
         placeWaveRow(awayActive, -2.6, 0.25);
       } else if (setInfo.id === 'picnicRest') {
         const placePicnic = (list, cx, cz, faceSign) => {
-          const cap = list.find(p => p.role === 'ST') || list[list.length - 1];
+          const cap = list.find(p => p.num === '10') || list.find(p => p.role === 'ST') || list[list.length - 1];
           const others = list.filter(p => p !== cap);
           if (cap) place(cap, cx, cz, faceSign > 0 ? 0 : Math.PI, 'wave', {}, 'steal');
           others.forEach((p, i) => {
@@ -327,8 +333,8 @@
       }
       this._applyHalftimeSet(chosen);
 
-      const sbText = nextStage === 'pk' ? 'NEXT: PK' : (nextStage === 'secondHalf' ? 'HALF TIME' : 'EXTRA TIME');
-      this.stadium.updateScoreboard(this.scores.home, this.scores.away, 'BREAK', sbText);
+      const sbText = nextStage === 'pk' ? 'つぎは PK！' : (nextStage === 'secondHalf' ? 'ハーフタイム' : 'えんちょう');
+      this.stadium.updateScoreboard(this.scores.home, this.scores.away, 'きゅうけい', sbText);
       this.stadium.triggerCrowdCheer(3.5);
       this.sound.setBgm('halftime');
       this.sound.sfx('cheer');

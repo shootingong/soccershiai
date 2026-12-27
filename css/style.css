@@ -430,7 +430,15 @@ body {
 .halftime-start-btn {
   min-height: 72px;
   font-size: clamp(19px, 4.8vw, 25px);
-  animation: specialBtnPulse 0.65s ease-in-out infinite alternate;
+  animation: startBtnPulse 0.72s ease-in-out infinite alternate;
+}
+
+.halftime-start-btn.is-skip-mode {
+  min-height: 60px;
+  font-size: clamp(16px, 4.1vw, 20px);
+  background: linear-gradient(180deg, #bae6fd 0%, #38bdf8 100%);
+  color: #0f172a;
+  animation: none;
 }
 
 .comic-pop.type-cheer {
@@ -599,7 +607,7 @@ body {
 
 .countdown-pop-wrap {
   position: absolute;
-  top: max(144px, calc(env(safe-area-inset-top) + 138px));
+  top: max(154px, calc(env(safe-area-inset-top) + 148px));
   left: 50%;
   transform: translateX(-50%);
   z-index: 21;
@@ -1043,7 +1051,7 @@ body {
 }
 
 .hud-tactic-code {
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 900;
   color: #fde047;
   letter-spacing: 0.04em;
@@ -1051,19 +1059,23 @@ body {
 }
 
 .hud.pk-active .hud-tactic-btn,
+.hud.match-pk-active .hud-tactic-btn,
+.hud.match-pk-active .minimap-wrap,
 .hud.replay-active .hud-tactic-btn,
 .hud.halftime-active .hud-tactic-btn,
 .hud.setpiece-sim-mode .hud-tactic-btn,
-.hud.catch-active .hud-tactic-btn {
+.hud.catch-active .hud-tactic-btn,
+.hud.cutin-showing .hud-tactic-btn,
+.hud.banner-showing .hud-tactic-btn {
   display: none;
 }
 
-/* パスコンボ表示バッジ（左下ガイドのすぐ上に配置・中央キャラを隠さない） */
+/* パスコンボ表示バッジ（左下ガイドのすぐ上に配置・2行ガイド時でも接触しない安全余白） */
 .pass-combo-badge {
   pointer-events: none;
   position: absolute;
   left: 16px;
-  bottom: max(84px, calc(env(safe-area-inset-bottom) + 78px));
+  bottom: max(96px, calc(env(safe-area-inset-bottom) + 90px));
   z-index: 18;
   padding: 6px 14px;
   border-radius: 999px;
@@ -1166,7 +1178,7 @@ body {
 }
 
 .tactic-btn span {
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 900;
   color: #475569;
 }
@@ -1451,7 +1463,7 @@ body {
 }
 
 .pass-circle-btn.centering-mode .pass-circle-label {
-  font-size: clamp(10px, 1.48vw, 12px);
+  font-size: clamp(10.5px, 1.55vw, 12.5px);
   letter-spacing: -0.05em;
 }
 
@@ -1508,13 +1520,15 @@ body {
   font-size: 24px;
 }
 
+/* キャッチボタン：普段の右下2ボタンと同じ右手親指ゾーン（右寄せ大きめ）に配置して押し遅れを防止 */
 .btn-catch {
-  flex: 1;
-  max-width: 340px;
-  padding: 0 18px;
+  margin-left: auto;
+  width: min(82vw, 380px);
+  max-width: 380px;
+  padding: 0 20px;
   background: linear-gradient(180deg, #4ade80 0%, #16a34a 100%);
-  min-height: 72px;
-  font-size: clamp(18px, 4.4vw, 24px);
+  min-height: 78px;
+  font-size: clamp(19px, 4.4vw, 25px);
   animation: catchPulse 0.4s ease-in-out infinite alternate;
 }
 
@@ -1759,15 +1773,6 @@ body {
   cursor: default;
 }
 
-.shoot-circle-btn.defense-mode {
-  opacity: 1;
-  filter: none;
-  background: linear-gradient(180deg, #34d399 0%, #059669 100%);
-  border-color: #fef08a;
-  color: #ffffff;
-  box-shadow: inset 0 4px 0 rgba(255, 255, 255, 0.4), 0 4px 0 #0f172a;
-}
-
 .shoot-circle-btn.chance-hot {
   background: linear-gradient(180deg, #fde047 0%, #f97316 100%);
   border-color: #ffffff;
@@ -1840,11 +1845,6 @@ body {
   background: #fde047;
   color: #0f172a;
   border-color: #0f172a;
-}
-
-@keyframes specialBtnPulse {
-  from { transform: scale(1); }
-  to { transform: scale(1.035); }
 }
 
 /* ==========================================================================
@@ -2242,6 +2242,77 @@ body {
 
 .title-hero-cta-wrap {
   width: min(88vw, 460px);
+}
+
+/* タイトル画面の試合時間セレクト（みじかい 1分半 ／ ふつう 3分） */
+.match-length-picker {
+  margin-top: 8px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: rgba(15, 23, 42, 0.72);
+  border: 3px solid rgba(255, 255, 255, 0.85);
+  border-radius: 18px;
+  padding: 6px 8px;
+  box-shadow: 0 6px 16px rgba(15, 23, 42, 0.35);
+}
+
+.match-length-head {
+  font-size: 13px;
+  font-weight: 900;
+  color: #fde047;
+  white-space: nowrap;
+  padding-left: 4px;
+}
+
+.match-length-row {
+  flex: 1;
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 6px;
+}
+
+.match-length-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 8px 6px;
+  border-radius: 13px;
+  border: 2.5px solid #0f172a;
+  background: #ffffff;
+  color: #0f172a;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 900;
+  line-height: 1.1;
+  cursor: pointer;
+  box-shadow: 0 3px 0 #0f172a;
+  transition: transform 0.08s ease;
+}
+
+.match-length-btn span {
+  font-size: 11px;
+  font-weight: 900;
+  color: #475569;
+  background: #e2e8f0;
+  padding: 2px 6px;
+  border-radius: 999px;
+}
+
+.match-length-btn:active {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 #0f172a;
+}
+
+.match-length-btn.active {
+  background: linear-gradient(180deg, #38bdf8 0%, #0284c7 100%);
+  color: #ffffff;
+}
+
+.match-length-btn.active span {
+  background: rgba(15, 23, 42, 0.28);
+  color: #fde047;
 }
 
 .title-start-btn {
@@ -2696,9 +2767,10 @@ body {
   background: #f1f5f9;
   color: #334155;
   font-family: inherit;
-  font-size: clamp(13px, 2.2vw, 15px);
+  font-size: clamp(11.5px, 1.85vw, 14px);
   font-weight: 900;
-  padding: 9px 4px;
+  padding: 9px 2px;
+  white-space: nowrap;
   cursor: pointer;
   box-shadow: 0 3px 0 #0f172a;
   transition: transform 0.08s ease;
@@ -2801,13 +2873,21 @@ body {
   text-align: center;
 }
 
+.custom-preview-note {
+  margin-top: 8px;
+  font-size: 11.5px;
+  font-weight: 800;
+  color: #64748b;
+  text-align: center;
+}
+
 /* 横向き画面（デスクトップ検証など）でもHUDが窮屈にならないよう調整 */
 @media (orientation: landscape) and (max-height: 760px) {
   .hud-top { padding-top: 6px; gap: 4px; }
   .scoreboard { max-width: 580px; margin: 0 auto; width: 100%; }
   .hud-top-sub { max-width: 580px; margin: 0 auto; width: 100%; }
   .hud-bottom { padding-bottom: 12px; }
-  .shoot-ring-wrap { width: 98px; height: 98px; }
+  .action-circles-group { --shoot-ring-size: 98px; }
   .minimap-wrap { top: 124px; }
   #minimap-canvas { width: 68px; height: 104px; }
 }

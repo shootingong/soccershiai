@@ -12,9 +12,7 @@
   const MatchEngine = SoccerGame.MatchEngine;
   if (!MatchEngine) return;
 
-  function clamp(v, lo, hi) {
-    return v < lo ? lo : (v > hi ? hi : v);
-  }
+  const { clamp } = SoccerGame.MathUtil;
 
   Object.assign(MatchEngine.prototype, {
     /** 延長戦同点時のPK戦を開始 */

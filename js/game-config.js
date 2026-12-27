@@ -26,9 +26,15 @@
     centerCircleR: 8.5
   };
 
+  /** 試合時間プリセット（タイトル画面で5歳児・親子が選べる2択） */
+  const MATCH_LENGTHS = {
+    short:  { id: 'short',  label: 'みじかい', clock: '1:30', halfSec: 90,  extraSec: 60 },
+    normal: { id: 'normal', label: 'ふつう',   clock: '3:00', halfSec: 180, extraSec: 90 }
+  };
+
   /** 試合時間設定（秒） */
   const MATCH = {
-    halfDurationSec: 180,     // 前半3分・後半3分
+    halfDurationSec: 180,     // 前半3分・後半3分（みじかい選択時は90秒）
     halftimeBreakSec: 10,     // 各ピリオド間（後半・延長前半・延長後半・PK前）の小休止アニメーション時間（10秒）
     extraHalfDurationSec: 90, // 同点時の延長戦（延長前半1.5分・延長後半1.5分）
     pkStandardRounds: 5       // PK戦は基本5本勝負＋同点時サドンデス
@@ -231,7 +237,7 @@
       },
       {
         id: 'miracle_rainbow',
-        name: 'ミラクルレインボー砲!!',
+        name: 'ミラクルレインボーほう!!',
         team: 'home',
         dur: 1.26,
         pGoalLine: 0.72,
@@ -260,7 +266,7 @@
       },
       {
         id: 'dark_hurricane',
-        name: 'ダークハリケーン砲!!',
+        name: 'ダークハリケーンほう!!',
         team: 'away',
         dur: 1.30,
         pGoalLine: 0.72,
@@ -354,9 +360,28 @@
     };
   }
 
+  /** 全エンジンモジュール共通の軽量数学ユーティリティ */
+  const MathUtil = {
+    clamp(v, lo, hi) {
+      return v < lo ? lo : (v > hi ? hi : v);
+    },
+    dist2D(x1, z1, x2, z2) {
+      return Math.hypot(x2 - x1, z2 - z1);
+    },
+    lerpAngle(current, target, factor) {
+      let diff = target - current;
+      while (diff > Math.PI) diff -= Math.PI * 2;
+      while (diff < -Math.PI) diff += Math.PI * 2;
+      return current + diff * factor;
+    }
+  };
+
+  SoccerGame.MathUtil = MathUtil;
+
   SoccerGame.Config = {
     PITCH,
     MATCH,
+    MATCH_LENGTHS,
     SPEED,
     DEFENSE,
     DASH,

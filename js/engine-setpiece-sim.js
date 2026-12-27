@@ -80,6 +80,7 @@
       this.pendingSpecialShot = null;
       this.pendingOut = null;
       this.pk.isMatchPK = false;
+      this._resetAllPlayerCards();
       if (this.cb.onBannerHide) this.cb.onBannerHide();
       if (this.cb.onCutinHide) this.cb.onCutinHide();
       if (this.cb.onReplayState) this.cb.onReplayState(false, 0);
@@ -100,7 +101,7 @@
     _setupSetPieceSimIdleScene() {
       this.phase = 'simIdle';
       this._resetPositionsForKickoff('home');
-      this.stadium.updateScoreboard(0, 0, 'SIM', 'SET PIECE');
+      this.stadium.updateScoreboard(0, 0, 'れんしゅう', 'セットプレー');
       this.camera.position.set(0, 22, 26);
       this._camCurLook.set(0, 1.4, -10);
       this.camera.lookAt(this._camCurLook);
@@ -198,7 +199,14 @@
         this.camera.lookAt(this._camCurLook);
       }
 
-      this.stadium.updateScoreboard(this.scores.home, this.scores.away, 'SIM', type.toUpperCase());
+      const spLabels = {
+        freeKick: 'フリーキック',
+        goalKick: 'ゴールキック',
+        pk: 'PK',
+        cornerKick: 'コーナー',
+        throwIn: 'スローイン'
+      };
+      this.stadium.updateScoreboard(this.scores.home, this.scores.away, 'れんしゅう', spLabels[type] || 'セットプレー');
       if (this.cb.onSetPieceSimState) this.cb.onSetPieceSimState(true, true);
       this._emitHUD(true);
     }

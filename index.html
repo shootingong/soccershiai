@@ -83,7 +83,7 @@
 
       <!-- 残り10秒カウントダウン数字ポップ（上部スタンド帯に配置し中央キャラに被らない） -->
       <div id="countdown-overlay" class="countdown-pop-wrap hidden" aria-hidden="true">
-        <div id="countdown-label" class="countdown-pop-label">🔥 ラストスパート！</div>
+        <div id="countdown-label" class="countdown-pop-label">⏱️ ラストスパート！</div>
         <div id="countdown-num" class="countdown-pop-num">10</div>
       </div>
 
@@ -132,7 +132,7 @@
 
         <div class="hud-top-sub">
           <div class="top-controls">
-            <button id="btn-fullscreen" class="icon-btn icon-only-btn" type="button" aria-label="全画面表示の切り替え" title="ぜんがめん">
+            <button id="btn-fullscreen" class="icon-btn icon-only-btn" type="button" aria-label="ぜんがめんの きりかえ" title="ぜんがめん">
               <svg id="fs-icon-enter" class="ctrl-svg" viewBox="0 0 24 24" aria-hidden="true">
                 <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
               </svg>
@@ -140,7 +140,7 @@
                 <path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
               </svg>
             </button>
-            <button id="btn-pause" class="icon-btn icon-only-btn" type="button" aria-label="一時停止" title="いちじていし">
+            <button id="btn-pause" class="icon-btn icon-only-btn" type="button" aria-label="いちじていし" title="いちじていし">
               <svg class="ctrl-svg" viewBox="0 0 24 24" aria-hidden="true">
                 <rect x="6" y="4" width="4.5" height="16" rx="1.5" fill="currentColor"/>
                 <rect x="13.5" y="4" width="4.5" height="16" rx="1.5" fill="currentColor"/>
@@ -169,7 +169,7 @@
 
       <!-- パスコンボ表示バッジ（左下ガイドのすぐ上に表示・2レンで予告／3コンボ以上で豪華発光） -->
       <div id="pass-combo-badge" class="pass-combo-badge hidden" aria-live="polite">
-        <span id="pass-combo-text">🔥 3コンボパス!!</span>
+        <span id="pass-combo-text">⚡ 3コンボパス!!</span>
       </div>
 
       <!-- PK戦スコアパネル（PK戦時のみ表示） -->
@@ -216,7 +216,7 @@
 
           <div id="shoot-gauge-wrap" class="shoot-ring-wrap">
             <!-- 劣勢時の逆転パワー表示＆上昇ポップ（右下ボタン上縁に収め中央キャラには被らない） -->
-            <div id="home-comeback-badge" class="comeback-badge hidden" aria-hidden="true">🔥 ぎゃくてんUP</div>
+            <div id="home-comeback-badge" class="comeback-badge hidden" aria-hidden="true">⚡ ぎゃくてんアップ</div>
             <div id="tension-gain-layer" class="tension-gain-layer" aria-hidden="true"></div>
             <svg class="shoot-ring-svg" viewBox="0 0 120 120" aria-hidden="true">
               <defs>
@@ -267,7 +267,7 @@
             <path d="M16.5 9l5 6M21.5 9l-5 6" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/>
           </svg>
         </button>
-        <button id="btn-title-fullscreen" class="icon-btn icon-only-btn title-corner-btn" type="button" aria-label="全画面表示の切り替え" title="ぜんがめん">
+        <button id="btn-title-fullscreen" class="icon-btn icon-only-btn title-corner-btn" type="button" aria-label="ぜんがめんの きりかえ" title="ぜんがめん">
           <svg id="title-fs-icon-enter" class="ctrl-svg" viewBox="0 0 24 24" aria-hidden="true">
             <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
           </svg>
@@ -295,6 +295,14 @@
             <button type="button" class="tactic-btn active" data-tactic="balance">⚖️ バランス<span>4-3-3</span></button>
             <button type="button" class="tactic-btn" data-tactic="attack">⚔️ せめる<span>3-3-4</span></button>
             <button type="button" class="tactic-btn" data-tactic="defense">🛡️ まもる<span>5-3-2</span></button>
+          </div>
+        </div>
+        <!-- しあい時間セレクト（みじかい1分半／ふつう3分） -->
+        <div class="match-length-picker" id="match-length-picker" role="group" aria-label="しあいの じかん">
+          <span class="match-length-head">⏱️ じかん</span>
+          <div class="match-length-row">
+            <button type="button" class="match-length-btn" data-length="short">⚡ みじかい<span>1ふん半</span></button>
+            <button type="button" class="match-length-btn active" data-length="normal">⚽ ふつう<span>3ふん</span></button>
           </div>
         </div>
       </div>
@@ -444,15 +452,15 @@
       <!-- 下部カスタム切替パネル（タブ式・中央キャラ＆ボールに被らないコンパクト構成） -->
       <div id="custom-sim-panel" class="sim-panel custom-sim-panel">
         <div class="sim-header custom-sim-header">
-          <span class="sim-title custom-sim-title">🎨 カスタム プレビュー</span>
+          <span class="sim-title custom-sim-title">🎨 おためし カスタム</span>
           <span id="custom-summary-pill" class="custom-summary-pill">🇯🇵 サムライ・⚽ ノーマル</span>
         </div>
 
         <!-- 4カテゴリ切替タブ -->
         <div class="custom-tab-bar" id="custom-tab-bar" role="tablist">
-          <button type="button" class="custom-tab-btn active" data-tab="uniform">👕 ユニ</button>
+          <button type="button" class="custom-tab-btn active" data-tab="uniform">👕 ユニフォーム</button>
           <button type="button" class="custom-tab-btn" data-tab="ball">⚽ ボール</button>
-          <button type="button" class="custom-tab-btn" data-tab="stadium">🏟️ じょう</button>
+          <button type="button" class="custom-tab-btn" data-tab="stadium">🏟️ スタジアム</button>
           <button type="button" class="custom-tab-btn" data-tab="weather">🌦️ てんき</button>
         </div>
 
@@ -481,8 +489,9 @@
         <!-- タブ4：天候（4種＋効果ガイド） -->
         <div id="custom-pane-weather" class="custom-pane hidden">
           <div id="custom-weather-grid" class="custom-opt-grid grid-2"></div>
-          <div id="custom-weather-desc" class="custom-weather-desc">☀️ はれ：ふつうの ばっちり コンディション！</div>
+          <div id="custom-weather-desc" class="custom-weather-desc">☀️ はれ：とっても はしりやすい いい てんき！</div>
         </div>
+        <div class="custom-preview-note">※ここでは おためし せんようだよ（しあいでは もとの すがたに もどるよ）</div>
       </div>
     </section>
 
@@ -530,7 +539,7 @@
             <div class="howto-step-icon">🏆</div>
             <div class="howto-step-body">
               <div class="howto-step-head">しあいルール</div>
-              <p>ぜんはん3ふん・こうはん3ふん！<br />おなじ てんなら <strong>えんちょう → PKせん！</strong></p>
+              <p>ぜんはん・こうはん（1ふん半 か 3ふん）！<br />おなじ てんなら <strong>えんちょう → PKせん！</strong></p>
             </div>
           </div>
         </div>
@@ -549,6 +558,10 @@
           <div class="pause-setting-row">
             <span>🎵 おんがく</span>
             <button id="btn-pause-bgm" class="pill-toggle active" type="button">オン</button>
+          </div>
+          <div class="pause-setting-row">
+            <span>🔔 こうかおん</span>
+            <button id="btn-pause-sfx" class="pill-toggle active" type="button">オン</button>
           </div>
           <div class="pause-setting-row">
             <span>🔊 じっきょう</span>
@@ -628,9 +641,13 @@
   <script src="./audio/voices-announcer/announcer-manifest.js"></script>
   <script src="./js/sound.js"></script>
   <script src="./js/soccer3d-match-assets.js"></script>
+  <script src="./js/assets-environment.js"></script>
   <script src="./js/special-vfx.js"></script>
   <script src="./js/replay.js"></script>
   <script src="./js/game-engine.js"></script>
+  <script src="./js/engine-setpieces.js"></script>
+  <script src="./js/engine-scenes.js"></script>
+  <script src="./js/engine-ai.js"></script>
   <script src="./js/engine-special.js"></script>
   <script src="./js/engine-setpiece-sim.js"></script>
   <script src="./js/engine-custom-sim.js"></script>
