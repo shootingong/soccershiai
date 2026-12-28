@@ -490,12 +490,13 @@
       }
     }
 
-    /** HUD更新ヘルパー2：テンションリング＆左右丸ボタン（パス・シュート・ひっさつ・セットプレー）更新 */
+    /** HUD更新ヘルパー2：テンションリング＆左右丸ボタン（パス・キャッチ・シュート・ひっさつ・セットプレー）更新 */
     function updateActionButtonsUI(ht, flags) {
       const {
         full, isPKMode, isPKAim, isNormalAttack, isShootAttack,
         isCornerHome, isGoalKickHome, isThrowInHome, isDirectChance, isDirectReady,
-        isDefense, isHotChance, canCentering, hasForwardPass, comebackLv, hideCircleBtn
+        isDefense, isSpecialCatchReady, isSpecialCatch, isSpecialCatchJust, isSpecialCatchMiss,
+        isHotChance, canCentering, hasForwardPass, comebackLv, hideCircleBtn
       } = flags;
 
       if (homeTensionRing) {
@@ -513,17 +514,44 @@
         actionCirclesGroup.classList.toggle('hidden', hideCircleBtn);
       }
 
-      // 左ボタン：センタリング／まえにパス／クロス／ける／なげる／うばう
+      // 左ボタン：敵ひっさつ時「キャッチ！」／センタリング／まえにパス／クロス／ける／なげる／うばう
       const isPassSetPiece = isCornerHome || isGoalKickHome || isThrowInHome;
       const canCenteringNow = isShootAttack && canCentering;
       const canForwardPassNow = isShootAttack && !canCentering && hasForwardPass;
-      const passStandby = !isPassSetPiece && !isDefense && !canCenteringNow && !canForwardPassNow;
+      const isSpecialCatchActive = isSpecialCatch;
+      const passStandby =
+        !isSpecialCatchActive &&
+        !isSpecialCatchReady &&
+        !isSpecialCatchJust &&
+        !isPassSetPiece &&
+        !isDefense &&
+        !canCenteringNow &&
+        !canForwardPassNow;
       if (btnPass) {
+        btnPass.classList.toggle('special-catch-ready', isSpecialCatchReady);
+        btnPass.classList.toggle('special-catch-mode', isSpecialCatchActive);
+        btnPass.classList.toggle('special-catch-just', isSpecialCatchJust);
         btnPass.classList.toggle('setpiece-mode', isPassSetPiece);
         btnPass.classList.toggle('centering-mode', canCenteringNow);
         btnPass.classList.toggle('defense-mode', isDefense);
-        btnPass.classList.toggle('standby', passStandby);
-        if (isCornerHome) {
+        btnPass.classList.toggle('standby', passStandby || isSpecialCatchMiss);
+        if (isSpecialCatchActive) {
+          btnPassIcon.textContent = '🧤';
+          btnPassLabel.textContent = 'キャッチ！';
+          btnPass.setAttribute('aria-label', 'タイミングよく ひっさつシュートを キャッチ！');
+        } else if (isSpecialCatchReady) {
+          btnPassIcon.textContent = '🧤';
+          btnPassLabel.textContent = 'キャッチ！';
+          btnPass.setAttribute('aria-label', 'ひっさつキャッチ じゅんびちゅう');
+        } else if (isSpecialCatchJust) {
+          btnPassIcon.textContent = '✨';
+          btnPassLabel.textContent = 'ナイス!!';
+          btnPass.setAttribute('aria-label', 'ジャストキャッチ せいこう！');
+        } else if (isSpecialCatchMiss) {
+          btnPassIcon.textContent = '💦';
+          btnPassLabel.textContent = 'はやい!';
+          btnPass.setAttribute('aria-label', 'タイミングが はやかった');
+        } else if (isCornerHome) {
           btnPassIcon.textContent = '🚩';
           btnPassLabel.textContent = 'クロス';
           btnPass.setAttribute('aria-label', 'コーナーキックのクロスを あげる');
@@ -607,13 +635,26 @@
         full, isPKAim, isNormalAttack, isFreeKickHome,
         isCornerHome, isGoalKickHome, isThrowInHome,
         isDirectChance, isDirectReady, isDefense, isCatch,
+        isSpecialCatchReady, isSpecialCatch, isSpecialCatchJust, isSpecialCatchMiss,
         isHotChance, carrierFar, canCentering, hasForwardPass
       } = flags;
 
       let guideText = '';
       let guideCls = 'play-guide-pill';
       if (!isCatch) {
-        if (state.isMatchPK && isPKAim) {
+        if (isSpecialCatch) {
+          guideText = '🧤 キーパーの めのまえに きたら キャッチ！をタップ!!';
+          guideCls += ' guide-direct-ready';
+        } else if (isSpecialCatchReady) {
+          guideText = '🧤 ライバルの ひっさつ！ めのまえで キャッチ！を ねらえ！';
+          guideCls += ' guide-chance';
+        } else if (isSpecialCatchJust) {
+          guideText = '⚡ ジャスト!! ブルブル しょうぶ だ!!';
+          guideCls += ' guide-chance';
+        } else if (isSpecialCatchMiss) {
+          guideText = '💦 タイミングが はやかった…!!';
+          guideCls += ' guide-defense';
+        } else if (state.isMatchPK && isPKAim) {
           guideText = '🥅 キミの PK！ ゴール か PKボタンを タップ！';
           guideCls += ' guide-pk';
         } else if (state.isMatchPK && state.uiMode === 'pkEnemyAim') {
@@ -672,7 +713,7 @@
             guideText = '⚽ ゴールへ ドリブル！ シュートボタンで うとう！';
           }
         } else if (isDefense) {
-          guideText = '💨 うばうボタン か きいろのみかたタップで うばう！';
+          guideText = '💨 みかたタップ（ながおしダッシュ！）か うばうボタン！';
           guideCls += ' guide-defense';
         }
       }
@@ -904,6 +945,10 @@
             isDirectChance: state.uiMode === 'directChance',
             isDirectReady: state.uiMode === 'directReady',
             isDefense: state.uiMode === 'defense',
+            isSpecialCatchReady: state.uiMode === 'specialCatchReady',
+            isSpecialCatch: state.uiMode === 'specialCatch',
+            isSpecialCatchJust: state.uiMode === 'specialCatchJust',
+            isSpecialCatchMiss: state.uiMode === 'specialCatchMiss',
             isCatch,
             isHotChance,
             carrierFar,

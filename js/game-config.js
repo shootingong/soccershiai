@@ -259,8 +259,9 @@
         id: 'blaze_tiger',
         name: 'ブレイズタイガーシュート!!',
         team: 'away',
-        dur: 1.08,
+        dur: 1.26,
         pGoalLine: 0.68,
+        catchWindow: 0.30,
         shockColor: '#fb923c',
         cutinTheme: 'tiger'
       },
@@ -268,8 +269,9 @@
         id: 'dark_hurricane',
         name: 'ダークハリケーンほう!!',
         team: 'away',
-        dur: 1.30,
+        dur: 1.62,
         pGoalLine: 0.72,
+        catchWindow: 0.27,
         shockColor: '#6366f1',
         cutinTheme: 'hurricane'
       },
@@ -277,8 +279,9 @@
         id: 'crimson_fang',
         name: 'クリムゾンファング!!',
         team: 'away',
-        dur: 1.12,
+        dur: 1.32,
         pGoalLine: 0.69,
+        catchWindow: 0.27,
         shockColor: '#ef4444',
         cutinTheme: 'crimson'
       }

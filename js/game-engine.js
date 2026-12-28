@@ -140,9 +140,9 @@
       this.cheerCooldown = 0;         // 歓声の連続鳴りすぎ防止クールダウン（秒）
       this._homeInChanceZone = false; // ペナルティエリア付近へ突入した瞬間の歓声エッジ判定
 
-      // ピッチ上のタップ移動目標＆長押し1.5倍ダッシュ＆ダブルタップロブパス判定
+      // ピッチ上のタップ移動目標＆長押し1.5倍ダッシュ（攻撃移動／守備チェイス共通）＆ダブルタップロブパス判定
       this.moveTarget = null;
-      this.dashHold = { active: false, pointerId: null, holdTime: 0, exhausted: false };
+      this.dashHold = { active: false, mode: 'attack', player: null, pointerId: null, holdTime: 0, exhausted: false };
       this.lastGroundTap = { time: 0, clientX: 0, clientY: 0 };
       this._groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
       this._tapRay = new THREE.Raycaster();
@@ -210,6 +210,9 @@
         goalLineChecked: false,
         netRipped: false,
         caughtByTap: false,
+        specialClashPending: false,
+        specialCatchAttempted: false,
+        specialCatchResult: null,
         gkDove: false,
         shockTimer: 0,
         gkHoldTimer: 0,
@@ -717,6 +720,8 @@
       this.moveTarget = null;
       if (!opts.keepDashHold) {
         this.dashHold.active = false;
+        this.dashHold.mode = 'attack';
+        this.dashHold.player = null;
         this.dashHold.pointerId = null;
         this.dashHold.holdTime = 0;
         this.dashHold.exhausted = false;
@@ -1111,6 +1116,8 @@
             this.moveMarker.show(clamp(targetPt.x, -this.PITCH.halfW + 0.5, this.PITCH.halfW - 0.5), targetPt.z);
             this.tapPulse.trigger(clamp(targetPt.x, -this.PITCH.halfW + 0.5, this.PITCH.halfW - 0.5), targetPt.z, '#fde047');
             this.dashHold.active = true;
+            this.dashHold.mode = 'attack';
+            this.dashHold.player = null;
             this.dashHold.pointerId = pointerId;
             this.dashHold.holdTime = 0;
             this.dashHold.exhausted = (this.ballState.carrier.stamina <= 0.02);
@@ -1119,28 +1126,62 @@
         return;
       }
 
-      // 3. 守備時（敵チームがボール保持中）：味方選手タップでボールへ走り近づくとスライディング！
+      // 3. 守備時（敵チームがボール保持中）：味方選手タップでボールへ走り近づくとスライディング！（長押しで1.5倍ダッシュ追撃！）
       if (this.ballState.mode === 'carried' && this.ballState.carrier && this.ballState.carrier.team === 'away') {
         const defenders = this.homePlayers.filter(p => !p.sentOff && !p.isGK && p.stunTimer <= 0 && p.slideTimer <= 0);
-        const picked = this._pickPlayerByTap(clientX, clientY, defenders, 74);
+        const picked = this._pickPlayerByTap(clientX, clientY, defenders, 76);
         if (picked) {
           this._commandDefenderSlide(picked);
+          if (picked.slideTimer <= 0 && picked.chaseCarrier) {
+            this.dashHold.active = true;
+            this.dashHold.mode = 'defense';
+            this.dashHold.player = picked;
+            this.dashHold.pointerId = pointerId;
+            this.dashHold.holdTime = 0;
+            this.dashHold.exhausted = (picked.stamina <= 0.02);
+          }
           return;
         }
-        // 敵ボール保持者自身をタップした場合も、一番近い味方が突進してくれる親切設計
+        // 敵ボール保持者自身をタップした場合も、一番近い味方が突進＆長押しダッシュしてくれる親切設計
         if (this._isTapNearWorld(clientX, clientY, this.ballState.carrier.x, 1.0, this.ballState.carrier.z, 70)) {
-          this.triggerSlideButton();
+          const chaser = this.triggerSlideButton();
+          if (chaser && chaser.slideTimer <= 0 && chaser.chaseCarrier) {
+            this.dashHold.active = true;
+            this.dashHold.mode = 'defense';
+            this.dashHold.player = chaser;
+            this.dashHold.pointerId = pointerId;
+            this.dashHold.holdTime = 0;
+            this.dashHold.exhausted = (chaser.stamina <= 0.02);
+          }
         }
       }
     }
 
-    /** 長押し中に指を動かしたら移動目的地をリアルタイム追従 */
+    /** 長押し中に指を動かしたら攻撃時は移動目的地をリアルタイム追従、守備時は追撃ダッシュを維持 */
     handleCanvasMove(clientX, clientY, pointerId = null) {
       if (this.paused || this.phase !== 'playing') return;
       if (!this.dashHold.active) return;
       if (pointerId !== null && this.dashHold.pointerId !== null && pointerId !== this.dashHold.pointerId) return;
+
+      // 守備時の味方長押しダッシュ中は少し指が動いても継続（敵がボールを失うかスライディング開始で終了）
+      if (this.dashHold.mode === 'defense') {
+        const defP = this.dashHold.player;
+        if (
+          this.ballState.mode !== 'carried' ||
+          !this.ballState.carrier ||
+          this.ballState.carrier.team !== 'away' ||
+          !defP ||
+          !defP.chaseCarrier ||
+          defP.slideTimer > 0 ||
+          defP.stunTimer > 0
+        ) {
+          this.handleCanvasUp(pointerId);
+        }
+        return;
+      }
+
       if (this.ballState.mode !== 'carried' || !this.ballState.carrier || this.ballState.carrier.team !== 'home') {
-        this.dashHold.active = false;
+        this.handleCanvasUp(pointerId);
         return;
       }
       const pt = this._screenToPitchPoint(clientX, clientY);
@@ -1151,11 +1192,13 @@
       }
     }
 
-    /** 指を離したら長押しダッシュ解除（移動自体は目的地まで継続） */
+    /** 指を離したら長押しダッシュ解除（移動・追撃自体は継続） */
     handleCanvasUp(pointerId = null) {
       if (!this.dashHold.active) return;
       if (pointerId !== null && this.dashHold.pointerId !== null && pointerId !== this.dashHold.pointerId) return;
       this.dashHold.active = false;
+      this.dashHold.mode = 'attack';
+      this.dashHold.player = null;
       this.dashHold.pointerId = null;
       this.dashHold.holdTime = 0;
       this.dashHold.exhausted = false;
@@ -1329,6 +1372,16 @@
         return;
       }
       if (this.phase !== 'playing') return;
+      // 敵ひっさつシュート飛来中：パスボタンが変化した「キャッチ！」のタイミングタップ判定！
+      if (
+        this.ballState.mode === 'shot' &&
+        this.ballState.shotTeam === 'away' &&
+        this.ballState.isSpecial &&
+        !this.simMode
+      ) {
+        this.triggerSpecialCatchAttempt();
+        return;
+      }
       if (this.ballState.mode === 'carried' && this.ballState.carrier) {
         if (this.ballState.carrier.team === 'away') {
           this.triggerSlideButton();
@@ -1348,10 +1401,74 @@
       }
     }
 
+    /**
+     * 敵ひっさつシュートの「キャッチ！」タイミング判定
+     * ボールが自チームGKの目の前に来た瞬間にタップできればブルブルモード（キーパー対決）へ突入！
+     * 1シュートにつき1回勝負（早押し連打は不可）
+     */
+    _computeSpecialGkArrivalTime(bs) {
+      const dzTotal = Math.max(2.5, Math.abs(bs.goalZ - bs.startPos.z));
+      const saveFrac = clamp(1 - 1.65 / dzTotal, 0.15, 0.98);
+      let qSave = saveFrac;
+      if (bs.specialId === 'crimson_fang') {
+        // クリムゾンファングの爪後急加速カーブの逆関数で正確なGK到達時刻を算出
+        qSave = saveFrac < 0.4928
+          ? (saveFrac / 0.88)
+          : (0.56 + ((saveFrac - 0.4928) / 0.5072) * 0.44);
+      }
+      return bs.dur * bs.pGoalLine * qSave;
+    }
+
+    triggerSpecialCatchAttempt() {
+      if (this.paused || this.phase !== 'playing' || this.simMode) return;
+      const bs = this.ballState;
+      if (bs.mode !== 'shot' || bs.shotTeam !== 'away' || !bs.isSpecial) return;
+      if (bs.goalLineChecked || bs.specialCatchAttempted) return;
+      // カットイン明け直後の誤タップ（80ms未満）は早押しペナルティにせず無視する親切設計
+      if (bs.t < 0.08) return;
+
+      const homeGK = this.homePlayers[0];
+      const arrivalT = this._computeSpecialGkArrivalTime(bs);
+      const timeToGk = arrivalT - bs.t;
+      const sweetWindow = (bs.specialShotDef && bs.specialShotDef.catchWindow) || 0.28;
+
+      bs.specialCatchAttempted = true;
+
+      if (timeToGk <= sweetWindow && timeToGk >= -0.08) {
+        // ジャストタイミング成功！ブルブルモード突入確定！
+        bs.specialCatchResult = 'just';
+        bs.specialClashPending = true;
+        this._setPlayerMood(homeGK, 'shoot', 2.0);
+        this.sound.sfx('catch');
+        this._spawnComicPop('ジャスト!!', homeGK.x, 2.55, homeGK.z, 'catch');
+        this.tapPulse.trigger(homeGK.x, homeGK.z, '#4ade80');
+        this.particles.spawnBurst(homeGK.x, 1.5, homeGK.z - 0.5, 18);
+
+        // すでにGKの目の前（到達直前／到達済み）なら即座にブルブル対決を開始！
+        const gkSaveZ = bs.goalZ - bs.outSign * 1.65;
+        if (timeToGk <= 0.04 || (this.ball.group.position.z - gkSaveZ) * bs.outSign >= 0) {
+          bs.goalLineChecked = true;
+          bs.specialClashPending = false;
+          this.catchRing.group.visible = false;
+          this._startSpecialClash(homeGK);
+          return;
+        }
+        this._emitHUD(true);
+      } else {
+        // タイミングが早すぎた！連打不可にしてそのまま必殺シュートが襲いかかる
+        bs.specialCatchResult = 'early';
+        bs.specialClashPending = false;
+        this._setPlayerMood(homeGK, 'shock', 1.4);
+        this.sound.sfx('miss');
+        this._spawnComicPop('はやいっ!!', homeGK.x, 2.45, homeGK.z, 'danger');
+        this._emitHUD(true);
+      }
+    }
+
     /** 敵ボール保持者タップ時：ボールに一番近い味方へスライディング突進指令 */
     triggerSlideButton() {
-      if (this.paused || this.phase !== 'playing') return;
-      if (this.ballState.mode !== 'carried' || !this.ballState.carrier || this.ballState.carrier.team !== 'away') return;
+      if (this.paused || this.phase !== 'playing') return null;
+      if (this.ballState.mode !== 'carried' || !this.ballState.carrier || this.ballState.carrier.team !== 'away') return null;
       const carrier = this.ballState.carrier;
       let best = null;
       let bestD = Infinity;
@@ -1364,6 +1481,7 @@
         }
       }
       if (best) this._commandDefenderSlide(best);
+      return best;
     }
 
     /** 「キャッチ！」ボタン（または飛来ボールタップ） */
@@ -1930,6 +2048,9 @@
       defender.slideTimer = this.cfg.SPEED.slideDuration;
       defender.slideChecked = false;
       defender.chaseCarrier = false;
+      if (this.dashHold.active && this.dashHold.mode === 'defense' && this.dashHold.player === defender) {
+        this.handleCanvasUp();
+      }
       defender.char.playAction('slide', { loop: false, dur: this.cfg.SPEED.slideDuration + 0.08 });
       this._setPlayerMood(defender, 'shoot', 1.0);
 
@@ -1973,7 +2094,8 @@
         this.enterPhase('cutin', {
           timer: 0.95,
           maxWait: 9.5, // ひっさつシュート発動音声（敵4.4秒・味方3.1秒＋読込余裕）を確実に鳴らし切る上限
-          voiceDoneDelay: 0.16
+          voiceDoneDelay: 0.16,
+          emitHUD: true
         });
         if (aerialKind === 'header') {
           shooter.char.playAction('headJump', { loop: false, dur: 1.25 });
@@ -2058,16 +2180,22 @@
       let crossY = 0.85 + Math.random() * (goalH - 1.65);
 
       if (isSpecial) {
-        // ひっさつシュートは敵味方とも20%でGKが受け止めるブルブル対決へ突入！（シミュレーターの 'none' 時は無効）
-        const clashTriggered = (this.forceSpecialClashMode === 'none')
-          ? false
-          : ((this.forceSpecialClashMode !== null)
-            ? true
-            : (Math.random() < this.cfg.DEFENSE.specialCatchClashChance));
+        // 試合中の敵ひっさつはプレイヤーのタイミング「キャッチ！」タップでブルブル対決へ突入！
+        // 自チームひっさつは従来通り20%で敵GKとのブルブル対決（シミュレーター指定時は指定モードを優先）
+        let clashTriggered = false;
+        if (this.forceSpecialClashMode === 'none') {
+          clashTriggered = false;
+        } else if (this.forceSpecialClashMode !== null) {
+          clashTriggered = true;
+        } else if (team === 'away' && !this.simMode) {
+          clashTriggered = false;
+        } else {
+          clashTriggered = (Math.random() < this.cfg.DEFENSE.specialCatchClashChance);
+        }
         outcome = 'goal';
         willScore = true;
-        if (clashTriggered) {
-          // 対決時はGKが正面でガシッと受け止めやすい中央〜やや横・胸の高さへ飛ばす
+        if (clashTriggered || (team === 'away' && !this.simMode)) {
+          // 敵ひっさつ時・対決時はGKの正面〜やや横・胸の高さへ飛ばしてタイミングを見極めやすくする
           crossX = side * (0.4 + Math.random() * 1.6);
           crossY = 1.38 + Math.random() * 0.42;
         } else {
@@ -2167,6 +2295,8 @@
       bs.goalLineChecked = false;
       bs.netRipped = false;
       bs.caughtByTap = false;
+      bs.specialCatchAttempted = false;
+      bs.specialCatchResult = null;
       bs.gkDove = false;
       bs.shockTimer = 0;
       bs.t = 0;
@@ -2278,6 +2408,10 @@
         this.ball.clearSpecialAura();
         this.ball.setPosition(bs.startPos.x, bs.startPos.y, bs.startPos.z);
         this._tmpVec.subVectors(bs.goalCrossPos, bs.startPos);
+        if (team === 'away' && !this.simMode) {
+          // 敵ひっさつ発射フレームで即座に「キャッチ！」ボタンを有効化
+          this._emitHUD(true);
+        }
         this.specialVfx.start(activeDef.id, this._tmpVec, false);
         this.specialVfx.enableTrail(bs.startPos, this._tmpVec);
         // リプレイ上で「まさに蹴った瞬間」からボールが変化するよう発射フレームを即時記録！
@@ -3246,7 +3380,7 @@
         if (
           bs.specialId === 'crimson_fang' &&
           !bs.clawTriggered &&
-          ((bz - bs.clawTriggerZ) * bs.outSign >= 0 || p >= bs.pGoalLine * 0.72)
+          ((bz - bs.clawTriggerZ) * bs.outSign >= 0 || p >= bs.pGoalLine * 0.56)
         ) {
           bs.clawTriggered = true;
           const clawZ = bs.goalZ - bs.outSign * 2.6;
@@ -3320,10 +3454,13 @@
         }
       }
 
-      const dzTotal = Math.abs(bs.goalZ - bs.startPos.z);
-      const saveFrac = clamp(1 - 1.65 / Math.max(2.5, dzTotal), 0.15, 0.98);
-      const timeToGkSave = bs.dur * bs.pGoalLine * saveFrac - bs.t;
-      if (!bs.gkDove && !bs.specialClashPending && timeToGkSave <= 0.44 && bs.shotOutcome !== 'missOut') {
+      const timeToGkSave = bs.isSpecial
+        ? (this._computeSpecialGkArrivalTime(bs) - bs.t)
+        : (bs.dur * bs.pGoalLine * clamp(1 - 1.65 / Math.max(2.5, Math.abs(bs.goalZ - bs.startPos.z)), 0.15, 0.98) - bs.t);
+      // 試合中の敵ひっさつ飛来中は、タイミングキャッチ待機のためGKを直前まで正面に構えさせる
+      const waitSpecialCatch = bs.isSpecial && bs.shotTeam === 'away' && !this.simMode && !bs.specialCatchAttempted;
+      const diveLeadSec = waitSpecialCatch ? 0.14 : 0.44;
+      if (!bs.gkDove && !bs.specialClashPending && timeToGkSave <= diveLeadSec && bs.shotOutcome !== 'missOut') {
         bs.gkDove = true;
         defendGK.rotY = defendGK.team === 'away' ? 0 : Math.PI;
         defendGK.char.root.rotation.y = defendGK.rotY;
@@ -3692,17 +3829,26 @@
           clamp(bz * 0.62 + bs.goalZ * 0.38, -this.PITCH.halfL, this.PITCH.halfL)
         );
       } else if (bs.mode === 'shot' && bs.shotTeam === 'away') {
-        // 敵シュート飛来時はサイドからのシュートも含め、ボールと自ゴールを確実にフレーム内へ収める
-        const pullBack = bs.isSpecial ? 24 : 19.5;
-        const camH = bs.isSpecial ? 17.5 : 14.2;
-        const camX = isPortrait
-          ? clamp(bx * 0.92, -(halfW - 0.8), halfW - 0.8)
-          : clamp(bx * 0.72, -(halfW - 4.0), halfW - 4.0);
-        const lookX = isPortrait
-          ? clamp(bx * 0.88, -(halfW - 1.5), halfW - 1.5)
-          : clamp(bx * 0.68, -(halfW - 5.0), halfW - 5.0);
-        this._camTargetPos.set(camX, camH, clamp(bz + pullBack, 26, 62));
-        this._camLookAt.set(lookX, 1.8, Math.min(this.PITCH.halfL, bz + 4));
+        // 敵シュート飛来時：ひっさつ時は自ゴールGKと飛来ボールを両方画面内へ収めてタイミングを見極めやすくする！
+        if (bs.isSpecial && !this.simMode) {
+          const camH = isPortrait ? 19.5 : 15.5;
+          const camX = clamp(bx * 0.48, -14, 14);
+          const lookX = clamp(bx * 0.42, -10, 10);
+          const lookZ = clamp(bz * 0.42 + (this.PITCH.halfL - 2.0) * 0.58, 16, this.PITCH.halfL - 1.0);
+          this._camTargetPos.set(camX, camH, 60.5);
+          this._camLookAt.set(lookX, 1.6, lookZ);
+        } else {
+          const pullBack = bs.isSpecial ? 24 : 19.5;
+          const camH = bs.isSpecial ? 17.5 : 14.2;
+          const camX = isPortrait
+            ? clamp(bx * 0.92, -(halfW - 0.8), halfW - 0.8)
+            : clamp(bx * 0.72, -(halfW - 4.0), halfW - 4.0);
+          const lookX = isPortrait
+            ? clamp(bx * 0.88, -(halfW - 1.5), halfW - 1.5)
+            : clamp(bx * 0.68, -(halfW - 5.0), halfW - 5.0);
+          this._camTargetPos.set(camX, camH, clamp(bz + pullBack, 26, 62));
+          this._camLookAt.set(lookX, 1.8, Math.min(this.PITCH.halfL, bz + 4));
+        }
       } else {
         const isHomeAttack = bs.lastTeam === 'home';
         const lookShiftZ = isHomeAttack ? -8.5 : 3.0;
@@ -3729,8 +3875,9 @@
         );
       }
 
-      const posSmooth = Math.min(1, dt * 7.2);
-      const lookSmooth = Math.min(1, dt * 9.5);
+      const isEnemySpecialFlight = bs.mode === 'shot' && bs.shotTeam === 'away' && bs.isSpecial && !this.simMode;
+      const posSmooth = Math.min(1, dt * (isEnemySpecialFlight ? 11.5 : 7.2));
+      const lookSmooth = Math.min(1, dt * (isEnemySpecialFlight ? 13.0 : 9.5));
       this.camera.position.lerp(this._camTargetPos, posSmooth);
       this._camCurLook.lerp(this._camLookAt, lookSmooth);
       this.camera.lookAt(this._camCurLook);
@@ -3771,6 +3918,8 @@
       } else if (this.phase === 'pkShot' && this.pk.turn === 'away') {
         const pkProg = bs.t / Math.max(0.05, bs.dur);
         uiMode = (!this.pk.tapSaved && pkProg < bs.pGkPlane) ? 'catch' : 'pkEnemyAim';
+      } else if (this.phase === 'cutin' && this.pendingSpecialShot && this.pendingSpecialShot.team === 'away' && !this.simMode) {
+        uiMode = 'specialCatchReady';
       } else if (this.phase === 'specialClash') {
         uiMode = 'specialClash';
       } else if (this.phase === 'specialClashSave') {
@@ -3785,6 +3934,16 @@
         uiMode = this.setPiece.team === 'home' ? 'throwInHome' : 'throwInAway';
       } else if (this.phase === 'playing') {
         if (
+          bs.mode === 'shot' &&
+          bs.shotTeam === 'away' &&
+          bs.isSpecial &&
+          !bs.goalLineChecked &&
+          !this.simMode
+        ) {
+          if (!bs.specialCatchAttempted) uiMode = 'specialCatch';
+          else if (bs.specialCatchResult === 'just') uiMode = 'specialCatchJust';
+          else uiMode = 'specialCatchMiss';
+        } else if (
           bs.mode === 'shot' &&
           bs.shotTeam === 'away' &&
           !bs.isSpecial &&

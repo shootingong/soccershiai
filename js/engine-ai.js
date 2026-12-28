@@ -558,15 +558,45 @@
       _offBallCtx.hasEnemyChase = hasEnemyChase;
     },
 
-    /** 個別選手のダッシュスタミナ・ダッシュゲージ・イエローバッジ更新 */
+    /** 個別選手のダッシュスタミナ・ダッシュゲージ・イエローバッジ更新（攻撃移動＆守備味方長押し共通対応） */
     _updatePlayerDashAndBadges(p, carrier, dt) {
       const dashCfg = this.cfg.DASH;
-      const canHomeDash =
+      // 守備時の味方長押しダッシュが終了条件を満たしたら自動でクリーンアップ
+      if (this.dashHold.active && this.dashHold.mode === 'defense') {
+        const dp = this.dashHold.player;
+        if (
+          !carrier ||
+          carrier.team !== 'away' ||
+          !dp ||
+          dp.sentOff ||
+          !dp.chaseCarrier ||
+          dp.slideTimer > 0 ||
+          dp.stunTimer > 0
+        ) {
+          this.handleCanvasUp();
+        }
+      }
+
+      const canHomeAttackDash =
         p === carrier &&
         p.team === 'home' &&
         this.dashHold.active &&
+        this.dashHold.mode === 'attack' &&
         !this.dashHold.exhausted &&
         Boolean(this.moveTarget);
+      const canHomeDefenseDash =
+        p.team === 'home' &&
+        !p.isGK &&
+        carrier &&
+        carrier.team === 'away' &&
+        this.dashHold.active &&
+        this.dashHold.mode === 'defense' &&
+        this.dashHold.player === p &&
+        p.chaseCarrier &&
+        p.slideTimer <= 0 &&
+        p.stunTimer <= 0 &&
+        !this.dashHold.exhausted;
+      const canHomeDash = canHomeAttackDash || canHomeDefenseDash;
       const canAwayDash =
         p === carrier &&
         p.team === 'away' &&
@@ -768,7 +798,7 @@
       const bx = ctx.bx;
       const bz = ctx.bz;
 
-      // 5. スライディング突進指令を受けている味方（タップされた選手）
+      // 5. スライディング突進指令を受けている味方（タップされた選手・長押し中は1.5倍ダッシュ追撃！）
       if (p.chaseCarrier && carrier && carrier.team !== p.team) {
         p.chaseTimer -= dt;
         const d = dist2D(p.x, p.z, carrier.x, carrier.z);
@@ -780,8 +810,19 @@
         if (p.chaseTimer <= 0) {
           p.chaseCarrier = false;
         } else {
-          this._movePlayerToward(p, carrier.x, carrier.z, this.cfg.SPEED.chaseRun, dt);
-          SoccerGame.MatchAssets.updateMatchCharacter(p.char, dt, this.clockTime + idx * 0.3);
+          const chaseSpeed = p.isDashing
+            ? (this.cfg.SPEED.chaseRun * this.cfg.DASH.speedMultiplier)
+            : this.cfg.SPEED.chaseRun;
+          if (p.isDashing) {
+            p.chaseTimer = Math.max(p.chaseTimer, 1.0);
+            p.dustTimer -= dt;
+            if (p.dustTimer <= 0) {
+              p.dustTimer = 0.14;
+              this.dustPool.spawn(p.x, 0, p.z, 1);
+            }
+          }
+          this._movePlayerToward(p, carrier.x, carrier.z, chaseSpeed, dt);
+          SoccerGame.MatchAssets.updateMatchCharacter(p.char, dt, this.clockTime * (p.isDashing ? 1.45 : 1.0) + idx * 0.3);
           return;
         }
       } else {

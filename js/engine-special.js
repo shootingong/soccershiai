@@ -280,7 +280,17 @@
         };
       }
 
-      // 5. まっすぐ剛速球軌道（ドラゴンファイヤー／ブレイズタイガー／クリムゾンファング）
+      // 5. 紅蓮の爪フェイント＋直後に急加速して伸びてくる軌道（クリムゾンファング）
+      if (sid === 'crimson_fang') {
+        const qEff = q < 0.56 ? (q * 0.88) : (0.4928 + ((q - 0.56) / 0.44) * 0.5072);
+        return {
+          x: sx + (gx - sx) * qEff,
+          y: sy + (gy - sy) * qEff + Math.sin(qEff * Math.PI) * 0.22,
+          z: sz + (gz - sz) * qEff
+        };
+      }
+
+      // 6. まっすぐ剛速球軌道（ドラゴンファイヤー／ブレイズタイガー）
       return {
         x: sx + (gx - sx) * q,
         y: sy + (gy - sy) * q + Math.sin(q * Math.PI) * 0.18,
