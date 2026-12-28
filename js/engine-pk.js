@@ -321,24 +321,31 @@
       const goalZ = this.pk.goalZ;
       const inSign = -(bs.pkOutSign || -1);
 
-      // セーブ時の共通演出（GKの両手位置へボールを吸着し、ゴール内に残さない）
+      // セーブ時の共通演出（ダイブ着地後はそのまま両手抱え込みポーズへ繋ぎ、常に両グローブの中点へボールを吸着）
       const applySaveVisual = () => {
         const keeper = this.pk.keeper;
-        this._setPlayerMood(keeper, 'steal', 2.0);
+        this._setPlayerMood(keeper, 'steal', 2.4);
         this._setPlayerMood(this.pk.kicker, 'shock', 2.0);
-        keeper.char.snapKeeperDivePeak();
-        const saveX = bs.pkAimX;
-        const saveY = bs.pkAimY;
-        const saveZ = bs.pkSaveZ + inSign * 0.12;
-        this.ball.setPosition(saveX, Math.max(this.ball.radius, saveY), saveZ);
-        this.particles.spawnBurst(saveX, saveY, saveZ, 28);
+        if (keeper.char.action && keeper.char.action.type === 'keeperDive') {
+          keeper.char.snapKeeperDivePeak();
+          this.pk.saveDiveX = keeper.char.action.targetX !== undefined
+            ? keeper.char.action.targetX
+            : (keeper.char.bodyRoot.position.x || 0);
+        } else {
+          this.pk.saveDiveX = 0;
+          keeper.char.playAction('gkHoldBall', { loop: true });
+          SoccerGame.MatchAssets.updateMatchCharacter(keeper.char, 0, this.clockTime);
+        }
+        this._syncBallToKeeperGloves(keeper);
+        const bp = this.ball.group.position;
+        this.particles.spawnBurst(bp.x, bp.y, bp.z, 28);
         this.sound.sfx('catch');
         this.sound.say(turn === 'home' ? 'pkMissHome' : 'pkSaveHome', { priority: 3, queueAfterCurrent: true });
         if (turn === 'away') {
           // PK HUDや「セーブ!!」ポップと重ならないよう、大歓声SE＆観客ウェーブのみ発生
           this._triggerCrowdCheer(false, null, { force: true });
         }
-        this._spawnComicPop('セーブ!!', saveX, saveY + 0.9, saveZ, 'catch');
+        this._spawnComicPop('セーブ!!', bp.x, bp.y + 0.9, bp.z, 'catch');
       };
 
       // 試合中のペナルティエリア内ファウルによるPKの場合
@@ -412,6 +419,23 @@
         return hGoals > aGoals ? 'home' : 'away';
       }
       return null;
+    },
+
+    /** GKの左右グローブ実ワールド座標の中点へボールを密着配置（ダイブ中・抱え込み中ともズレゼロ） */
+    _syncBallToKeeperGloves(keeper) {
+      if (!keeper || !keeper.char) return;
+      const ch = keeper.char;
+      ch.root.updateMatrixWorld(true);
+      if (!this._pkGloveL) this._pkGloveL = new THREE.Vector3();
+      if (!this._pkGloveR) this._pkGloveR = new THREE.Vector3();
+      this._pkGloveL.set(0, -0.56, 0.04);
+      this._pkGloveR.set(0, -0.56, 0.04);
+      ch.leftArm.localToWorld(this._pkGloveL);
+      ch.rightArm.localToWorld(this._pkGloveR);
+      const gx = (this._pkGloveL.x + this._pkGloveR.x) * 0.5;
+      const gy = Math.max(this.ball.radius, (this._pkGloveL.y + this._pkGloveR.y) * 0.5);
+      const gz = (this._pkGloveL.z + this._pkGloveR.z) * 0.5;
+      this.ball.setPosition(gx, gy, gz);
     },
 
     /** PKフレーム更新（PK戦および試合中PKの両方・北／南ゴール両対応） */
@@ -521,24 +545,24 @@
       }
 
       if (this.phase === 'pkResultWait') {
-        // セーブ後はGKの伸ばした両手グローブのワールド座標を追跡して保持し続ける
+        // セーブ後：ダイブ着地が完了した瞬間に keeperIdle（両手開き）へ戻さず、その場で gkHoldBall（両手抱え込み）へ移行し常に両グローブ間へボールを密着保持
         if (!this.ballState.willScore && this.pk.keeper) {
           const k = this.pk.keeper;
           const a = k.char.action;
           const keeperFaceSign = (this.ballState.pkOutSign < 0) ? 1 : -1;
-          if (a && a.type === 'keeperDive') {
-            const armSY = k.char.leftArm.scale.y || 1;
-            const gloveReach = 1.35 + (armSY - 1.0) * 1.073;
-            const tz = k.char.bodyRoot.rotation.z;
-            const localGloveX = k.char.bodyRoot.position.x - Math.sin(tz) * gloveReach;
-            const gx = k.x + localGloveX * keeperFaceSign;
-            const gy = Math.max(this.ball.radius, k.char.bodyRoot.position.y + Math.cos(tz) * gloveReach);
-            this.ball.setPosition(gx, gy, k.z + inSign * 0.25);
-          } else {
-            const gx = k.x + k.char.bodyRoot.position.x * keeperFaceSign;
-            const gy = Math.max(this.ball.radius, 1.15 + k.char.bodyRoot.position.y);
-            this.ball.setPosition(gx, gy, k.z + inSign * 0.48);
+          if (!a || (a.type !== 'keeperDive' && a.type !== 'gkHoldBall')) {
+            const halfGW = this.PITCH.goalWidth / 2;
+            const diveLocalX = this.pk.saveDiveX || 0;
+            this.pk.saveDiveX = 0;
+            k.x = clamp(k.x + diveLocalX * keeperFaceSign, -(halfGW - 0.55), halfGW - 0.55);
+            k.char.root.position.set(k.x, 0, k.z);
+            k.char.root.rotation.y = k.rotY;
+            k.char.bodyRoot.position.set(0, 0, 0);
+            k.char.bodyRoot.rotation.set(0, 0, 0);
+            k.char.playAction('gkHoldBall', { loop: true });
+            SoccerGame.MatchAssets.updateMatchCharacter(k.char, 0, this.clockTime);
           }
+          this._syncBallToKeeperGloves(k);
         }
         // 実況音声が最後まで鳴り終えてから次へ進む（途中キャンセル防止）
         if (this._tickVoiceWaitPhase(dt)) {
@@ -553,20 +577,25 @@
             this.pk.isMatchPK = false;
             const halfGW = this.PITCH.goalWidth / 2;
             const keeperFaceSign = (this.ballState.pkOutSign < 0) ? 1 : -1;
-            gk.x = clamp(gk.x + gk.char.bodyRoot.position.x * keeperFaceSign, -(halfGW - 0.55), halfGW - 0.55);
+            const diveOffset = (gk.char.action && gk.char.action.type === 'keeperDive')
+              ? gk.char.bodyRoot.position.x
+              : (this.pk.saveDiveX || 0);
+            this.pk.saveDiveX = 0;
+            gk.x = clamp(gk.x + diveOffset * keeperFaceSign, -(halfGW - 0.55), halfGW - 0.55);
             gk.z = gk.team === 'home' ? (this.PITCH.halfL - 2.1) : (-this.PITCH.halfL + 2.1);
             gk.rotY = gk.team === 'home' ? Math.PI : 0;
             gk.char.root.position.set(gk.x, 0, gk.z);
             gk.char.root.rotation.y = gk.rotY;
             gk.char.bodyRoot.position.set(0, 0, 0);
-            gk.char.playAction('gkCatch', { loop: false, dur: 0.45 });
+            gk.char.bodyRoot.rotation.set(0, 0, 0);
+            gk.char.playAction('gkHoldBall', { loop: true });
 
             const bs = this.ballState;
             bs.mode = 'gkHold';
             bs.carrier = gk;
             bs.lastTeam = gk.team;
             bs.gkHoldTimer = 0.42;
-            this.ball.setPosition(gk.x + Math.sin(gk.rotY) * 0.62, 1.3, gk.z + Math.cos(gk.rotY) * 0.62);
+            this.ball.setPosition(gk.x + Math.sin(gk.rotY) * 0.54, 1.09, gk.z + Math.cos(gk.rotY) * 0.54);
             this.phase = 'playing';
             this._emitHUD(true);
             return;

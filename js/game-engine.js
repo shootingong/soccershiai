@@ -2261,7 +2261,7 @@
       const handZ = gk.z + Math.cos(gk.rotY) * 0.62;
       this.ball.setPosition(handX, 1.3, handZ);
 
-      gk.char.playAction('gkCatch', { loop: false, dur: 0.6 });
+      gk.char.playAction('gkHoldBall', { loop: true });
       this._setPlayerMood(gk, 'steal', 1.8);
       if (bs.fromPlayer && bs.fromPlayer.team !== gk.team) {
         this._setPlayerMood(bs.fromPlayer, 'shock', 1.6);
@@ -2302,7 +2302,7 @@
       const handX = gk.x + Math.sin(gk.rotY) * 0.62;
       const handZ = gk.z + Math.cos(gk.rotY) * 0.62;
       this.ball.setPosition(handX, 1.3, handZ);
-      gk.char.playAction('gkCatch', { loop: false, dur: 0.52 });
+      gk.char.playAction('gkHoldBall', { loop: true });
     }
 
     /** GKがキャッチしたボールを味方へスロー */
