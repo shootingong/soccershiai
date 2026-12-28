@@ -1693,6 +1693,57 @@
             this._noise(0.16, 3600, 0.28, now + 0.07, 700);
             this._tone(1320, 180, 0.18, 'sawtooth', 0.22, now + 0.07);
             break;
+          case 'freeze':
+            // 氷結ストップ「カチーン!!」音
+            this._tone(1760, 2349, 0.14, 'sine', 0.22, now);
+            this._tone(1318, 1975, 0.18, 'triangle', 0.18, now + 0.03);
+            this._noise(0.12, 4800, 0.14, now, 1800);
+            break;
+          case 'shatter':
+            // 氷砕け急発進「パリンッ!!」音
+            this._noise(0.22, 4600, 0.30, now, 1400);
+            this._tone(2100, 420, 0.14, 'triangle', 0.22, now);
+            this._tone(1480, 260, 0.16, 'sawtooth', 0.16, now + 0.04);
+            break;
+          case 'warp':
+            // 瞬間移動ワープ「シュンッ!!」音
+            this._tone(920, 260, 0.12, 'sine', 0.22, now);
+            this._tone(340, 1280, 0.14, 'triangle', 0.18, now + 0.05);
+            break;
+          case 'bounce':
+            // ジャンピングバウンド「ポヨンッ!!」音
+            this._tone(180, 540, 0.15, 'sine', 0.28, now);
+            this._tone(260, 680, 0.12, 'triangle', 0.16, now + 0.02);
+            break;
+          case 'bubble':
+            // ゆらゆらファントムバブル「ポワンッ♪」音
+            this._tone(420, 660, 0.16, 'sine', 0.20, now);
+            this._tone(580, 880, 0.18, 'sine', 0.16, now + 0.08);
+            break;
+          case 'sonic':
+            // マッハソニック超高速「ズキューン!!」音
+            this._noise(0.28, 3200, 0.30, now, 800);
+            this._tone(1520, 140, 0.26, 'sawtooth', 0.24, now);
+            this._tone(880, 90, 0.24, 'triangle', 0.20, now + 0.02);
+            break;
+          case 'boomerang':
+            // トルネードブーメラン回転「シュバババッ!!」音
+            this._noise(0.32, 1900, 0.22, now, 520);
+            this._tone(360, 740, 0.15, 'triangle', 0.18, now);
+            this._tone(740, 320, 0.18, 'triangle', 0.18, now + 0.14);
+            break;
+          case 'tripleMerge':
+            // シャドウトリプル3球合体「キラーン!!」音
+            this._tone(440, 880, 0.12, 'triangle', 0.22, now);
+            this._tone(659, 1318, 0.16, 'sine', 0.22, now + 0.05);
+            this._noise(0.14, 2800, 0.18, now + 0.04, 700);
+            break;
+          case 'gkSlip':
+            // GKタイミング早押し空振り転倒「ズコーッ!!」音
+            this._tone(460, 150, 0.20, 'triangle', 0.24, now);
+            this._noise(0.22, 950, 0.20, now + 0.12, 260);
+            this._tone(170, 82, 0.18, 'sine', 0.22, now + 0.16);
+            break;
           case 'goal':
             // ファンファーレ＋歓声ノイズ
             this._noise(1.1, 1400, 0.18, now, 650);

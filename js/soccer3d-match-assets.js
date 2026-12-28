@@ -645,6 +645,76 @@
       return;
     }
 
+    if (type === 'keeperEarlyFail') {
+      // ひっさつキャッチ早押し失敗：勢いよく横っ飛び空振り → ドテッと着地してゴロゴロ転ぶコミカル動作！
+      a.t += dt;
+      const dur = Math.max(0.4, a.dur || 1.55);
+      const p = Math.min(1, a.t / dur);
+      const dir = a.dir || 1;
+      let bx = 0, by = 0, rx = 0, ry = 0, rz = 0;
+      let lArmX = -1.35, lArmZ = -0.45, rArmX = -1.35, rArmZ = 0.45;
+      let lLegX = 0, rLegX = 0;
+
+      if (p < 0.34) {
+        // 1. 勢いよく横っ飛び空振りジャンプ！
+        const q = p / 0.34;
+        const arc = Math.sin(q * Math.PI);
+        bx = dir * q * 1.85;
+        by = arc * 1.18;
+        rz = -dir * q * 1.42;
+        rx = 0.28 * q;
+        lArmX = -1.55; rArmX = -1.55;
+        lArmZ = -0.35 - q * 0.45;
+        rArmZ = 0.35 + q * 0.45;
+        lLegX = 0.45 * arc;
+        rLegX = -0.45 * arc;
+      } else if (p < 0.72) {
+        // 2. ドテッと着地して芝生をゴロゴロ転がる！
+        const q = (p - 0.34) / 0.38;
+        bx = dir * (1.85 + q * 0.85);
+        by = -0.26 + Math.abs(Math.sin(q * Math.PI * 1.5)) * 0.24;
+        rz = -dir * (1.42 + q * 1.72);
+        rx = 0.28 + Math.sin(q * Math.PI) * 0.52;
+        ry = dir * Math.sin(q * Math.PI) * 0.35;
+        const flail = Math.sin(q * Math.PI * 5);
+        lArmX = -0.5 + flail * 0.9;
+        rArmX = -0.5 - flail * 0.9;
+        lArmZ = -1.1;
+        rArmZ = 1.1;
+        lLegX = flail * 0.85;
+        rLegX = -flail * 0.85;
+      } else {
+        // 3. 芝生にペタンと転んだままジタバタ悔しがる！
+        const q = (p - 0.72) / 0.28;
+        bx = dir * 2.70;
+        by = -0.32;
+        rz = -dir * 3.12;
+        rx = 0.16;
+        const kick = Math.sin(q * Math.PI * 6) * 0.42;
+        lArmX = -0.3; rArmX = -0.3;
+        lArmZ = -1.45; rArmZ = 1.45;
+        lLegX = kick;
+        rLegX = -kick;
+      }
+
+      ch.bodyRoot.position.set(bx, by, 0);
+      ch.bodyRoot.rotation.set(rx, ry, rz);
+      ch.headGroup.rotation.set(0.22, 0, -rz * 0.18);
+      ch.leftArm.rotation.set(lArmX, 0, lArmZ);
+      ch.rightArm.rotation.set(rArmX, 0, rArmZ);
+      ch.leftLeg.pivot.rotation.set(lLegX, 0, -0.18);
+      ch.rightLeg.pivot.rotation.set(rLegX, 0, 0.18);
+
+      if (p >= 1 && !a.loop) {
+        a.type = 'keeperIdle';
+        a.t = 0;
+        a.loop = true;
+        ch.resetPose();
+      }
+      Soccer3D.updateCharacterShadow(ch);
+      return;
+    }
+
     if (type === 'gkThrow') {
       a.t += dt;
       const p = Math.min(1, a.t / Math.max(0.1, a.dur || 0.52));

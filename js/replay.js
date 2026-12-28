@@ -191,13 +191,14 @@
       const span = Math.max(0.0001, fB.time - fA.time);
       const alpha = Math.max(0, Math.min(1, (targetTime - fA.time) / span));
 
-      // ボール補間反映
+      // ボール補間反映（ワープ消失フレーム specialVfxMode===3 のときはボールを不可視再現）
       const bx = fA.ballX + (fB.ballX - fA.ballX) * alpha;
       const by = fA.ballY + (fB.ballY - fA.ballY) * alpha;
       const bz = fA.ballZ + (fB.ballZ - fA.ballZ) * alpha;
       const dirX = fB.ballX - fA.ballX;
       const dirY = fB.ballY - fA.ballY;
       const dirZ = fB.ballZ - fA.ballZ;
+      ballObj.group.visible = ((fA.specialVfxMode | 0) !== 3);
       ballObj.setPosition(bx, by, bz);
       ballObj.mesh.rotation.x = fA.ballRx + (fB.ballRx - fA.ballRx) * alpha;
       ballObj.mesh.rotation.y = fA.ballRy + (fB.ballRy - fA.ballRy) * alpha;

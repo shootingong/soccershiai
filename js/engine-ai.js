@@ -1010,7 +1010,13 @@
           const homeGoalZ = p.team === 'home' ? this.PITCH.halfL - 2.0 : -this.PITCH.halfL + 2.0;
           const desiredX = clamp(bx * 0.24, -this.PITCH.goalWidth * 0.36, this.PITCH.goalWidth * 0.36);
           const actType = p.char.action.type;
-          if (actType !== 'keeperDive' && actType !== 'gkCatch' && actType !== 'gkHoldBall' && actType !== 'gkThrow') {
+          if (
+            actType !== 'keeperDive' &&
+            actType !== 'gkCatch' &&
+            actType !== 'gkHoldBall' &&
+            actType !== 'gkThrow' &&
+            actType !== 'keeperEarlyFail'
+          ) {
             const dx = desiredX - p.x;
             const dz = homeGoalZ - p.z;
             const move = Math.min(Math.hypot(dx, dz), (this.cfg.SPEED.gkMove || 3.3) * dt);

@@ -919,7 +919,211 @@
   }
 
   /**
-   * 統合 3D ひっさつエフェクト管理システム
+   * 8. アイスフリーズ：氷の結晶オーラ＆停止時の分厚い氷ブロック＋氷片飛散 InstancedMesh
+   */
+  function buildIceHead() {
+    const group = new THREE.Group();
+    const core = new THREE.Mesh(
+      new THREE.OctahedronGeometry(0.92, 0),
+      new THREE.MeshBasicMaterial({ color: '#bae6fd', transparent: true, opacity: 0.78, depthWrite: false })
+    );
+    const outerCrystal = new THREE.Mesh(
+      new THREE.OctahedronGeometry(1.16, 0),
+      new THREE.MeshBasicMaterial({ color: '#38bdf8', transparent: true, opacity: 0.42, wireframe: true })
+    );
+    const spikes = [];
+    const spGeo = new THREE.ConeGeometry(0.16, 1.05, 4);
+    const spMat = new THREE.MeshBasicMaterial({ color: '#e0f2fe', transparent: true, opacity: 0.92 });
+    const dirs = [[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]];
+    for (let i = 0; i < dirs.length; i++) {
+      const m = new THREE.Mesh(spGeo, spMat);
+      m.position.set(dirs[i][0] * 0.72, dirs[i][1] * 0.72, dirs[i][2] * 0.72);
+      m.lookAt(dirs[i][0] * 3, dirs[i][1] * 3, dirs[i][2] * 3);
+      m.rotateX(Math.PI / 2);
+      group.add(m);
+      spikes.push(m);
+    }
+    // 空中ストップ中（「カチーン!!」）にボールを丸ごと閉じ込める巨大な氷ブロック！
+    const freezeCube = new THREE.Mesh(
+      new THREE.BoxGeometry(2.1, 2.1, 2.1),
+      new THREE.MeshBasicMaterial({ color: '#7dd3fc', transparent: true, opacity: 0.56, depthWrite: false })
+    );
+    const freezeWire = new THREE.Mesh(
+      new THREE.BoxGeometry(2.16, 2.16, 2.16),
+      new THREE.MeshBasicMaterial({ color: '#ffffff', wireframe: true, transparent: true, opacity: 0.88 })
+    );
+    freezeCube.add(freezeWire);
+    freezeCube.visible = false;
+    group.add(core, outerCrystal, freezeCube);
+    group.visible = false;
+    return { group, core, outerCrystal, freezeCube };
+  }
+
+  /**
+   * 9. ファントムワープ：紫の怪しい幽霊オーラ＆2重ワープリング
+   */
+  function buildWarpHead() {
+    const group = new THREE.Group();
+    const core = new THREE.Mesh(
+      new THREE.SphereGeometry(0.76, 10, 8),
+      new THREE.MeshBasicMaterial({ color: '#3b0764', transparent: true, opacity: 0.86, depthWrite: false })
+    );
+    const glow = new THREE.Mesh(
+      new THREE.SphereGeometry(0.98, 10, 8),
+      new THREE.MeshBasicMaterial({ color: '#c084fc', transparent: true, opacity: 0.48, blending: THREE.AdditiveBlending, depthWrite: false })
+    );
+    const ring1 = new THREE.Mesh(
+      new THREE.TorusGeometry(1.06, 0.09, 6, 20),
+      new THREE.MeshBasicMaterial({ color: '#a855f7', transparent: true, opacity: 0.92, depthWrite: false })
+    );
+    const ring2 = new THREE.Mesh(
+      new THREE.TorusGeometry(1.24, 0.06, 6, 20),
+      new THREE.MeshBasicMaterial({ color: '#38bdf8', transparent: true, opacity: 0.86, depthWrite: false })
+    );
+    group.add(core, glow, ring1, ring2);
+    group.visible = false;
+    return { group, core, glow, ring1, ring2 };
+  }
+
+  /**
+   * 10. ジャンピングバウンド：弾むバネ輪っか付きネオンライムオーブ
+   */
+  function buildBoundHead() {
+    const group = new THREE.Group();
+    const core = new THREE.Mesh(
+      new THREE.SphereGeometry(0.78, 12, 10),
+      new THREE.MeshBasicMaterial({ color: '#4ade80', transparent: true, opacity: 0.84, depthWrite: false })
+    );
+    const coil1 = new THREE.Mesh(
+      new THREE.TorusGeometry(0.96, 0.11, 6, 18),
+      new THREE.MeshBasicMaterial({ color: '#fde047', transparent: true, opacity: 0.94 })
+    );
+    coil1.rotation.x = Math.PI / 2;
+    const coil2 = new THREE.Mesh(
+      new THREE.TorusGeometry(0.78, 0.08, 6, 18),
+      new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.9 })
+    );
+    coil2.rotation.x = Math.PI / 2;
+    coil2.position.y = -0.32;
+    group.add(core, coil1, coil2);
+    group.visible = false;
+    return { group, core, coil1, coil2 };
+  }
+
+  /**
+   * 11. ゆらゆらファントムバブル：キラキラ虹色シャボン玉ヘッド
+   */
+  function buildBubbleHead() {
+    const group = new THREE.Group();
+    const shell = new THREE.Mesh(
+      new THREE.SphereGeometry(1.18, 14, 12),
+      new THREE.MeshBasicMaterial({ color: '#a5f3fc', transparent: true, opacity: 0.44, depthWrite: false })
+    );
+    const shine = new THREE.Mesh(
+      new THREE.SphereGeometry(0.32, 8, 6),
+      new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.88, depthWrite: false })
+    );
+    shine.position.set(-0.46, 0.56, 0.52);
+    const ring1 = new THREE.Mesh(
+      new THREE.TorusGeometry(1.22, 0.055, 6, 22),
+      new THREE.MeshBasicMaterial({ color: '#f472b6', transparent: true, opacity: 0.8, depthWrite: false })
+    );
+    const ring2 = new THREE.Mesh(
+      new THREE.TorusGeometry(1.14, 0.055, 6, 22),
+      new THREE.MeshBasicMaterial({ color: '#67e8f9', transparent: true, opacity: 0.8, depthWrite: false })
+    );
+    group.add(shell, shine, ring1, ring2);
+    group.visible = false;
+    return { group, shell, ring1, ring2 };
+  }
+
+  /**
+   * 12. マッハソニック：音速突破ノーズコーン＆二重マッハ衝撃コーン
+   */
+  function buildSonicHead() {
+    const group = new THREE.Group();
+    const noseGeo = new THREE.ConeGeometry(0.88, 2.3, 12, 1, true);
+    noseGeo.rotateX(Math.PI / 2);
+    const nose = new THREE.Mesh(
+      noseGeo,
+      new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.85, side: THREE.DoubleSide, depthWrite: false })
+    );
+    nose.position.z = 0.45;
+    const cone2Geo = new THREE.ConeGeometry(1.42, 2.2, 14, 1, true);
+    cone2Geo.rotateX(Math.PI / 2);
+    const cone2 = new THREE.Mesh(
+      cone2Geo,
+      new THREE.MeshBasicMaterial({ color: '#22d3ee', transparent: true, opacity: 0.62, side: THREE.DoubleSide, depthWrite: false })
+    );
+    cone2.position.z = -0.35;
+    const core = new THREE.Mesh(
+      new THREE.SphereGeometry(0.68, 10, 8),
+      new THREE.MeshBasicMaterial({ color: '#06b6d4', transparent: true, opacity: 0.9, depthWrite: false })
+    );
+    group.add(core, nose, cone2);
+    group.visible = false;
+    return { group, core, nose, cone2 };
+  }
+
+  /**
+   * 13. トルネードブーメラン：高速回転する光のブーメラン刃＆オーラ円盤
+   */
+  function buildBoomerangHead() {
+    const group = new THREE.Group();
+    const spinGroup = new THREE.Group();
+    const bladeGeo = new THREE.TorusGeometry(1.18, 0.16, 6, 18, Math.PI * 1.12);
+    bladeGeo.rotateX(Math.PI / 2);
+    const b1 = new THREE.Mesh(bladeGeo, new THREE.MeshBasicMaterial({ color: '#f59e0b', transparent: true, opacity: 0.94 }));
+    const b2 = new THREE.Mesh(bladeGeo, new THREE.MeshBasicMaterial({ color: '#fef08a', transparent: true, opacity: 0.92 }));
+    b2.rotation.y = Math.PI;
+    const halo = new THREE.Mesh(
+      new THREE.RingGeometry(0.75, 1.38, 22),
+      new THREE.MeshBasicMaterial({ color: '#38bdf8', transparent: true, opacity: 0.56, side: THREE.DoubleSide, depthWrite: false })
+    );
+    halo.rotation.x = -Math.PI / 2;
+    spinGroup.add(b1, b2, halo);
+    group.add(spinGroup);
+    group.visible = false;
+    return { group, spinGroup };
+  }
+
+  /**
+   * 14. シャドウトリプル：中央本体オーラ＋左右分身2球（合体前まで展開）
+   */
+  function buildTripleHead() {
+    const group = new THREE.Group();
+    const core = new THREE.Mesh(
+      new THREE.SphereGeometry(0.74, 10, 8),
+      new THREE.MeshBasicMaterial({ color: '#9333ea', transparent: true, opacity: 0.88, depthWrite: false })
+    );
+    const ring = new THREE.Mesh(
+      new THREE.TorusGeometry(1.02, 0.08, 6, 18),
+      new THREE.MeshBasicMaterial({ color: '#f472b6', transparent: true, opacity: 0.9, depthWrite: false })
+    );
+    group.add(core, ring);
+    group.visible = false;
+
+    const makeClone = (col) => {
+      const g = new THREE.Group();
+      const s = new THREE.Mesh(
+        new THREE.SphereGeometry(0.58, 10, 8),
+        new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.84, depthWrite: false })
+      );
+      const r = new THREE.Mesh(
+        new THREE.TorusGeometry(0.82, 0.07, 6, 16),
+        new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.85, depthWrite: false })
+      );
+      g.add(s, r);
+      g.visible = false;
+      return { group: g, ring: r };
+    };
+    const cloneL = makeClone('#ec4899');
+    const cloneR = makeClone('#6366f1');
+    return { group, core, ring, cloneL, cloneR };
+  }
+
+  /**
+   * 統合 3D ひっさつエフェクト管理システム（全14技対応）
    */
   function createSpecialVFXSystem() {
     const root = new THREE.Group();
@@ -1027,6 +1231,112 @@
     const crimsonCore = createDynamicRibbon(MAX_TRAIL_PTS, '#ff6b81', 0.92, true);
     const crimsonClaw = buildCrimsonClawEffect();
 
+    // --- 新規7技のヘッド・リボン・InstancedMesh プール ---
+    // 8. アイスフリーズ
+    const iceHead = buildIceHead();
+    const iceOuter = createDynamicRibbon(MAX_TRAIL_PTS, '#0ea5e9', 0.86, false);
+    const iceCore = createDynamicRibbon(MAX_TRAIL_PTS, '#e0f2fe', 0.94, false);
+    const ICE_SHARD_COUNT = 16;
+    const iceShardMat = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.95 });
+    const iceShardInst = new THREE.InstancedMesh(new THREE.OctahedronGeometry(0.24, 0), iceShardMat, ICE_SHARD_COUNT);
+    iceShardInst.frustumCulled = false;
+    iceShardInst.visible = false;
+    const iceShards = [];
+    for (let i = 0; i < ICE_SHARD_COUNT; i++) {
+      iceShardInst.setColorAt(i, _instCol.set(i % 2 === 0 ? '#e0f2fe' : '#38bdf8'));
+      iceShards.push({ x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, rx: 0, ry: 0, life: 0, maxLife: 0.7 });
+    }
+    if (iceShardInst.instanceColor) iceShardInst.instanceColor.needsUpdate = true;
+    let iceFrozen = false;
+
+    // 9. ファントムワープ
+    const warpHead = buildWarpHead();
+    const warpRibbon = createDynamicRibbon(MAX_TRAIL_PTS, '#7c3aed', 0.82, false);
+    const warpPortals = [];
+    for (let i = 0; i < 2; i++) {
+      const pg = new THREE.Group();
+      const outer = new THREE.Mesh(
+        new THREE.RingGeometry(0.85, 1.38, 22),
+        new THREE.MeshBasicMaterial({ color: '#a855f7', transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false })
+      );
+      const inner = new THREE.Mesh(
+        new THREE.CircleGeometry(0.85, 18),
+        new THREE.MeshBasicMaterial({ color: '#1e1b4b', transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false })
+      );
+      pg.add(outer, inner);
+      pg.visible = false;
+      root.add(pg);
+      warpPortals.push({ group: pg, outerMat: outer.material, innerMat: inner.material, timer: 0 });
+    }
+    let warpPortalCursor = 0;
+    let warpHidden = false;
+
+    // 10. ジャンピングバウンド
+    const boundHead = buildBoundHead();
+    const boundOuter = createDynamicRibbon(MAX_TRAIL_PTS, '#22c55e', 0.88, false);
+    const boundCore = createDynamicRibbon(MAX_TRAIL_PTS, '#fef08a', 0.94, false);
+    const bounceRings = [];
+    const brGeo = new THREE.RingGeometry(0.65, 1.15, 22);
+    brGeo.rotateX(-Math.PI / 2);
+    for (let i = 0; i < 3; i++) {
+      const bm = new THREE.MeshBasicMaterial({ color: '#4ade80', transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false });
+      const m = new THREE.Mesh(brGeo, bm);
+      m.visible = false;
+      root.add(m);
+      bounceRings.push({ mesh: m, mat: bm, timer: 0 });
+    }
+    let bounceRingCursor = 0;
+
+    // 11. ゆらゆらファントムバブル
+    const bubbleHead = buildBubbleHead();
+    const bubbleRibbon = createDynamicRibbon(MAX_TRAIL_PTS, '#67e8f9', 0.54, false);
+    const BUBBLE_TRAIL_COUNT = 18;
+    const bubbleTrailInst = new THREE.InstancedMesh(
+      new THREE.SphereGeometry(0.28, 8, 6),
+      new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.72, depthWrite: false }),
+      BUBBLE_TRAIL_COUNT
+    );
+    bubbleTrailInst.frustumCulled = false;
+    bubbleTrailInst.visible = false;
+    const bubbleCols = ['#67e8f9', '#f472b6', '#c4b5fd', '#fef08a', '#a5f3fc'];
+    for (let i = 0; i < BUBBLE_TRAIL_COUNT; i++) {
+      bubbleTrailInst.setColorAt(i, _instCol.set(bubbleCols[i % bubbleCols.length]));
+    }
+    if (bubbleTrailInst.instanceColor) bubbleTrailInst.instanceColor.needsUpdate = true;
+
+    // 12. マッハソニック
+    const sonicHead = buildSonicHead();
+    const sonicOuter = createDynamicRibbon(MAX_TRAIL_PTS, '#06b6d4', 0.90, false);
+    const sonicCore = createDynamicRibbon(MAX_TRAIL_PTS, '#ffffff', 0.98, false);
+    const SONIC_RING_COUNT = 8;
+    const sonicRingInst = new THREE.InstancedMesh(
+      new THREE.TorusGeometry(1.15, 0.08, 6, 18),
+      new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.78, depthWrite: false }),
+      SONIC_RING_COUNT
+    );
+    sonicRingInst.frustumCulled = false;
+    sonicRingInst.visible = false;
+    for (let i = 0; i < SONIC_RING_COUNT; i++) {
+      sonicRingInst.setColorAt(i, _instCol.set(i % 2 === 0 ? '#ffffff' : '#22d3ee'));
+    }
+    if (sonicRingInst.instanceColor) sonicRingInst.instanceColor.needsUpdate = true;
+
+    // 13. トルネードブーメラン
+    const boomerangHead = buildBoomerangHead();
+    const boomerangOuter = createDynamicRibbon(MAX_TRAIL_PTS, '#f59e0b', 0.90, false);
+    const boomerangInner = createDynamicRibbon(MAX_TRAIL_PTS, '#38bdf8', 0.86, false);
+
+    // 14. シャドウトリプル
+    const tripleHead = buildTripleHead();
+    const tripleMainRibbon = createDynamicRibbon(MAX_TRAIL_PTS, '#9333ea', 0.88, false);
+    const tripleLeftRibbon = createDynamicRibbon(MAX_TRAIL_PTS, '#ec4899', 0.78, false);
+    const tripleRightRibbon = createDynamicRibbon(MAX_TRAIL_PTS, '#6366f1', 0.78, false);
+    const tripleMergeMat = new THREE.MeshBasicMaterial({ color: '#f0abfc', transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false });
+    const tripleMergeRing = new THREE.Mesh(new THREE.RingGeometry(0.95, 1.55, 24), tripleMergeMat);
+    tripleMergeRing.visible = false;
+    let tripleMergeTimer = 0;
+    let tripleSpread = 0;
+
     root.add(
       dragonHead.group, dragonBody.group, dragonRibbon.mesh,
       tigerHead.group, tigerBody.group, tigerRibbon.mesh,
@@ -1034,7 +1344,15 @@
       rainbowHead.group,
       meteorHead.group, meteorOuter.mesh, meteorInner.mesh, apexRing,
       hurricaneHead.group, hurricaneBlack.mesh, hurricaneViolet.mesh,
-      crimsonHead.group, crimsonOuter.mesh, crimsonCore.mesh, crimsonClaw.root
+      crimsonHead.group, crimsonOuter.mesh, crimsonCore.mesh, crimsonClaw.root,
+      iceHead.group, iceOuter.mesh, iceCore.mesh, iceShardInst,
+      warpHead.group, warpRibbon.mesh,
+      boundHead.group, boundOuter.mesh, boundCore.mesh,
+      bubbleHead.group, bubbleRibbon.mesh, bubbleTrailInst,
+      sonicHead.group, sonicOuter.mesh, sonicCore.mesh, sonicRingInst,
+      boomerangHead.group, boomerangOuter.mesh, boomerangInner.mesh,
+      tripleHead.group, tripleHead.cloneL.group, tripleHead.cloneR.group,
+      tripleMainRibbon.mesh, tripleLeftRibbon.mesh, tripleRightRibbon.mesh, tripleMergeRing
     );
     rainbowBands.forEach((b) => root.add(b.mesh));
 
@@ -1083,6 +1401,42 @@
       crimsonHead.group.visible = false;
       crimsonOuter.clear();
       crimsonCore.clear();
+
+      iceHead.group.visible = false;
+      iceHead.freezeCube.visible = false;
+      iceOuter.clear();
+      iceCore.clear();
+      iceShardInst.visible = false;
+
+      warpHead.group.visible = false;
+      warpRibbon.clear();
+      warpPortals.forEach((wp) => { wp.group.visible = false; wp.timer = 0; });
+
+      boundHead.group.visible = false;
+      boundOuter.clear();
+      boundCore.clear();
+      bounceRings.forEach((br) => { br.mesh.visible = false; br.timer = 0; });
+
+      bubbleHead.group.visible = false;
+      bubbleRibbon.clear();
+      bubbleTrailInst.visible = false;
+
+      sonicHead.group.visible = false;
+      sonicOuter.clear();
+      sonicCore.clear();
+      sonicRingInst.visible = false;
+
+      boomerangHead.group.visible = false;
+      boomerangOuter.clear();
+      boomerangInner.clear();
+
+      tripleHead.group.visible = false;
+      tripleHead.cloneL.group.visible = false;
+      tripleHead.cloneR.group.visible = false;
+      tripleMainRibbon.clear();
+      tripleLeftRibbon.clear();
+      tripleRightRibbon.clear();
+      tripleMergeRing.visible = false;
     }
 
     function pushTrailPoint(x, y, z) {
@@ -1235,7 +1589,106 @@
           hurricaneRingInst.visible = false;
           crimsonOuter.clear();
           crimsonCore.clear();
+          iceHead.freezeCube.visible = false;
+          iceOuter.clear();
+          iceCore.clear();
+          warpRibbon.clear();
+          warpHidden = false;
+          boundOuter.clear();
+          boundCore.clear();
+          bubbleRibbon.clear();
+          bubbleTrailInst.visible = false;
+          sonicOuter.clear();
+          sonicCore.clear();
+          sonicRingInst.visible = false;
+          boomerangOuter.clear();
+          boomerangInner.clear();
+          tripleHead.cloneL.group.visible = false;
+          tripleHead.cloneR.group.visible = false;
+          tripleMainRibbon.clear();
+          tripleLeftRibbon.clear();
+          tripleRightRibbon.clear();
+          tripleSpread = 0;
         }
+      },
+
+      /** 氷結ストップ状態（アイスフリーズ用）の氷ブロック表示切替 */
+      setIceFrozen(frozen) {
+        iceFrozen = Boolean(frozen);
+        iceHead.freezeCube.visible = iceFrozen;
+      },
+
+      /** 氷砕け急発進時の氷片バースト発火（アイスフリーズ用） */
+      triggerIceShatter(x, y, z) {
+        iceFrozen = false;
+        iceHead.freezeCube.visible = false;
+        iceShardMat.opacity = 1;
+        iceShardInst.visible = true;
+        for (let i = 0; i < iceShards.length; i++) {
+          const s = iceShards[i];
+          const ang = (i / iceShards.length) * Math.PI * 2 + (Math.random() - 0.5) * 0.4;
+          const spd = 4.5 + Math.random() * 6.5;
+          s.x = x; s.y = y; s.z = z;
+          s.vx = Math.cos(ang) * spd;
+          s.vy = Math.sin(ang) * spd * 0.8 + 2.4;
+          s.vz = (Math.random() - 0.5) * 5.0;
+          s.rx = Math.random() * 3;
+          s.ry = Math.random() * 3;
+          s.maxLife = 0.65 + Math.random() * 0.25;
+          s.life = s.maxLife;
+        }
+      },
+
+      /** ワープ消失／出現の状態制御＆ワープポータルリング発火（ファントムワープ用） */
+      setWarpHidden(hidden) {
+        warpHidden = Boolean(hidden);
+        if (warpHidden) {
+          warpHead.group.visible = false;
+          trailCount = 0;
+          warpRibbon.clear();
+        }
+      },
+
+      triggerWarpPortal(x, y, z, camera) {
+        const wp = warpPortals[warpPortalCursor++ % warpPortals.length];
+        wp.group.position.set(x, Math.max(0.9, y), z);
+        if (camera) wp.group.lookAt(camera.position);
+        wp.group.scale.setScalar(0.35);
+        wp.outerMat.opacity = 0.96;
+        wp.innerMat.opacity = 0.86;
+        wp.group.visible = true;
+        wp.timer = 0.46;
+      },
+
+      /** 軌跡バッファのみリセット（ワープ出現時など直前位置と線で繋がらないようにする） */
+      resetTrail(startPos) {
+        trailCount = 0;
+        if (startPos) pushTrailPoint(startPos.x, startPos.y, startPos.z);
+      },
+
+      /** 地面バウンド衝撃リング発火（ジャンピングバウンド用） */
+      triggerBounceRing(x, z) {
+        const br = bounceRings[bounceRingCursor++ % bounceRings.length];
+        br.mesh.position.set(x, 0.08, z);
+        br.mesh.scale.setScalar(0.45);
+        br.mat.opacity = 0.95;
+        br.mesh.visible = true;
+        br.timer = 0.48;
+      },
+
+      /** 分身2球の横展開幅更新＆合体フラッシュ発火（シャドウトリプル用） */
+      setTripleSpread(spreadMeters) {
+        tripleSpread = Math.max(0, spreadMeters || 0);
+      },
+
+      triggerTripleMerge(x, y, z, camera) {
+        tripleSpread = 0;
+        tripleMergeRing.position.set(x, Math.max(1.0, y), z);
+        if (camera) tripleMergeRing.lookAt(camera.position);
+        tripleMergeRing.scale.setScalar(0.45);
+        tripleMergeMat.opacity = 0.96;
+        tripleMergeRing.visible = true;
+        tripleMergeTimer = 0.48;
       },
 
       /** ゴール手前の巨大爪ひっかきエフェクト発火（クリムゾンファング専用） */
@@ -1259,6 +1712,11 @@
         headOnlyMode = false;
         trailCount = 0;
         apexRingTimer = 0;
+        iceFrozen = false;
+        warpHidden = false;
+        tripleMergeTimer = 0;
+        tripleSpread = 0;
+        for (let i = 0; i < iceShards.length; i++) iceShards[i].life = 0;
         hideAllEffects();
         crimsonClaw.reset();
       },
@@ -1286,12 +1744,81 @@
           if (apexRingTimer <= 0) apexRing.visible = false;
         }
 
+        // 氷片バースト（アイスフリーズ用 InstancedMesh）
+        if (iceShardInst.visible) {
+          let anyAlive = false;
+          for (let i = 0; i < iceShards.length; i++) {
+            const s = iceShards[i];
+            if (s.life > 0) {
+              s.life -= dt;
+              if (s.life > 0) {
+                anyAlive = true;
+                s.vy -= 11.5 * dt;
+                s.x += s.vx * dt;
+                s.y = Math.max(0.1, s.y + s.vy * dt);
+                s.z += s.vz * dt;
+                s.rx += dt * 11;
+                s.ry += dt * 13;
+                _instDummy.position.set(s.x, s.y, s.z);
+                _instDummy.rotation.set(s.rx, s.ry, 0);
+                _instDummy.scale.setScalar(Math.min(1, (s.life / s.maxLife) * 1.4));
+                _instDummy.updateMatrix();
+                iceShardInst.setMatrixAt(i, _instDummy.matrix);
+                continue;
+              }
+            }
+            _instDummy.position.set(0, -100, 0);
+            _instDummy.scale.setScalar(0);
+            _instDummy.updateMatrix();
+            iceShardInst.setMatrixAt(i, _instDummy.matrix);
+          }
+          iceShardInst.instanceMatrix.needsUpdate = true;
+          if (!anyAlive) iceShardInst.visible = false;
+        }
+
+        // ワープポータルリング（ファントムワープ用）
+        for (let i = 0; i < warpPortals.length; i++) {
+          const wp = warpPortals[i];
+          if (wp.timer > 0) {
+            wp.timer = Math.max(0, wp.timer - dt);
+            const p = 1 - wp.timer / 0.46;
+            wp.group.scale.setScalar(0.35 + Math.sin(p * Math.PI) * 1.65);
+            wp.group.rotation.z += dt * 12;
+            wp.outerMat.opacity = (1 - p) * 0.96;
+            wp.innerMat.opacity = (1 - p) * 0.85;
+            if (camera) wp.group.lookAt(camera.position);
+            if (wp.timer <= 0) wp.group.visible = false;
+          }
+        }
+
+        // 地面バウンド衝撃リング（ジャンピングバウンド用）
+        for (let i = 0; i < bounceRings.length; i++) {
+          const br = bounceRings[i];
+          if (br.timer > 0) {
+            br.timer = Math.max(0, br.timer - dt);
+            const p = 1 - br.timer / 0.48;
+            br.mesh.scale.setScalar(0.45 + p * 2.8);
+            br.mat.opacity = (1 - p) * 0.92;
+            if (br.timer <= 0) br.mesh.visible = false;
+          }
+        }
+
+        // 分身合体フラッシュリング（シャドウトリプル用）
+        if (tripleMergeTimer > 0) {
+          tripleMergeTimer = Math.max(0, tripleMergeTimer - dt);
+          const mp = 1 - tripleMergeTimer / 0.48;
+          tripleMergeRing.scale.setScalar(0.45 + mp * 3.4);
+          tripleMergeMat.opacity = (1 - mp) * 0.96;
+          if (camera) tripleMergeRing.lookAt(camera.position);
+          if (tripleMergeTimer <= 0) tripleMergeRing.visible = false;
+        }
+
         if (!activeId || !ballPos) return;
 
         if (overrideDir && overrideDir.lengthSq() > 0.0001) {
           lastDir.copy(overrideDir).normalize();
         }
-        if (!headOnlyMode) {
+        if (!headOnlyMode && !(activeId === 'phantom_warp' && warpHidden)) {
           pushTrailPoint(ballPos.x, ballPos.y, ballPos.z);
         }
 
@@ -1534,6 +2061,171 @@
           if (!headOnlyMode) {
             crimsonOuter.update(trailPts, trailCount, { halfW: 0.58, camera, time: clockTime, taperTail: 0.14, taperHead: 1.0 });
             crimsonCore.update(trailPts, trailCount, { halfW: 0.22, camera, time: clockTime, taperTail: 0.10, taperHead: 0.95 });
+          }
+          return;
+        }
+
+        if (activeId === 'ice_freeze') {
+          iceHead.group.visible = true;
+          iceHead.group.position.set(bx, by, bz);
+          iceHead.core.rotation.set(clockTime * 6, clockTime * 8, 0);
+          iceHead.outerCrystal.rotation.set(-clockTime * 5, clockTime * 7, clockTime * 4);
+          if (iceFrozen) {
+            const vib = 1.0 + Math.sin(clockTime * 48) * 0.05;
+            iceHead.freezeCube.scale.setScalar(vib);
+            iceHead.freezeCube.rotation.set(0.22, clockTime * 1.4, 0.15);
+          }
+          if (!headOnlyMode) {
+            iceOuter.update(trailPts, trailCount, { halfW: 0.56, camera, time: clockTime, taperTail: 0.15, taperHead: 0.98 });
+            iceCore.update(trailPts, trailCount, { halfW: 0.22, camera, time: clockTime, taperTail: 0.12, taperHead: 0.95 });
+          }
+          return;
+        }
+
+        if (activeId === 'phantom_warp') {
+          if (warpHidden) {
+            warpHead.group.visible = false;
+            return;
+          }
+          warpHead.group.visible = true;
+          warpHead.group.position.set(bx, by, bz);
+          warpHead.glow.scale.setScalar(0.95 + Math.sin(clockTime * 30) * 0.18);
+          warpHead.ring1.rotation.set(clockTime * 12, clockTime * 16, 0);
+          warpHead.ring2.rotation.set(-clockTime * 14, clockTime * 9, clockTime * 11);
+          if (!headOnlyMode) {
+            warpRibbon.update(trailPts, trailCount, { halfW: 0.50, camera, time: clockTime, taperTail: 0.10, taperHead: 0.96 });
+          }
+          return;
+        }
+
+        if (activeId === 'jumping_bound') {
+          boundHead.group.visible = true;
+          boundHead.group.position.set(bx, by, bz);
+          const squash = by < 0.72 ? 1.28 : 0.94;
+          const stretch = by < 0.72 ? 0.72 : 1.08;
+          boundHead.group.scale.set(squash, stretch, squash);
+          boundHead.coil1.rotation.z = clockTime * 14;
+          boundHead.coil2.rotation.z = -clockTime * 18;
+          if (!headOnlyMode) {
+            boundOuter.update(trailPts, trailCount, { halfW: 0.50, camera, time: clockTime, taperTail: 0.18, taperHead: 0.96 });
+            boundCore.update(trailPts, trailCount, { halfW: 0.20, camera, time: clockTime, taperTail: 0.12, taperHead: 0.92 });
+          }
+          return;
+        }
+
+        if (activeId === 'phantom_bubble') {
+          bubbleHead.group.visible = true;
+          bubbleHead.group.position.set(bx, by, bz);
+          const wx = 1.0 + Math.sin(clockTime * 11) * 0.12;
+          const wy = 1.0 + Math.cos(clockTime * 11) * 0.12;
+          bubbleHead.shell.scale.set(wx, wy, 1.0 + Math.sin(clockTime * 9) * 0.08);
+          bubbleHead.ring1.rotation.set(clockTime * 4.5, clockTime * 6.0, 0);
+          bubbleHead.ring2.rotation.set(-clockTime * 5.2, clockTime * 3.8, clockTime * 4.0);
+          if (!headOnlyMode) {
+            bubbleRibbon.update(trailPts, trailCount, { halfW: 0.68, camera, time: clockTime, taperTail: 0.35, taperHead: 0.92 });
+            if (trailCount < 3) {
+              bubbleTrailInst.visible = false;
+            } else {
+              for (let i = 0; i < BUBBLE_TRAIL_COUNT; i++) {
+                const idx = Math.floor((i / BUBBLE_TRAIL_COUNT) * (trailCount - 1));
+                if (idx >= trailCount - 1) {
+                  _instDummy.position.set(0, -100, 0);
+                  _instDummy.scale.setScalar(0);
+                  _instDummy.updateMatrix();
+                  bubbleTrailInst.setMatrixAt(i, _instDummy.matrix);
+                  continue;
+                }
+                const pt = trailPts[idx];
+                const ox = Math.sin(i * 4.7 + clockTime * 3.2) * 0.85;
+                const oy = Math.cos(i * 3.9 + clockTime * 2.8) * 0.65 + 0.25;
+                _instDummy.position.set(pt.x + ox, Math.max(0.35, pt.y + oy), pt.z);
+                _instDummy.rotation.set(0, 0, 0);
+                _instDummy.scale.setScalar(0.55 + Math.abs(Math.sin(clockTime * 5 + i)) * 0.72);
+                _instDummy.updateMatrix();
+                bubbleTrailInst.setMatrixAt(i, _instDummy.matrix);
+              }
+              bubbleTrailInst.instanceMatrix.needsUpdate = true;
+              bubbleTrailInst.visible = true;
+            }
+          }
+          return;
+        }
+
+        if (activeId === 'mach_sonic') {
+          sonicHead.group.visible = true;
+          sonicHead.group.position.set(bx, by, bz);
+          sonicHead.group.lookAt(lx, ly, lz);
+          const pulse = 1.0 + Math.sin(clockTime * 44) * 0.12;
+          sonicHead.nose.scale.set(pulse, pulse, 1.05);
+          sonicHead.cone2.scale.set(1.0 + Math.cos(clockTime * 36) * 0.14, 1.0 + Math.cos(clockTime * 36) * 0.14, 1);
+          if (!headOnlyMode) {
+            sonicOuter.update(trailPts, trailCount, { halfW: 0.68, camera, time: clockTime, taperTail: 0.08, taperHead: 1.05 });
+            sonicCore.update(trailPts, trailCount, { halfW: 0.28, camera, time: clockTime, taperTail: 0.05, taperHead: 1.0 });
+            if (trailCount < 4) {
+              sonicRingInst.visible = false;
+            } else {
+              for (let i = 0; i < SONIC_RING_COUNT; i++) {
+                const idx = Math.floor(((i + 1) / (SONIC_RING_COUNT + 1)) * (trailCount - 1));
+                if (idx >= trailCount - 1) {
+                  _instDummy.position.set(0, -100, 0);
+                  _instDummy.scale.setScalar(0);
+                  _instDummy.updateMatrix();
+                  sonicRingInst.setMatrixAt(i, _instDummy.matrix);
+                  continue;
+                }
+                const pt = trailPts[idx];
+                const next = trailPts[Math.min(trailCount - 1, idx + 1)];
+                _instDummy.position.set(pt.x, pt.y, pt.z);
+                _instDummy.lookAt(next.x, next.y, next.z);
+                const frac = idx / Math.max(1, trailCount - 1);
+                _instDummy.scale.setScalar(0.55 + (1 - frac) * 0.95);
+                _instDummy.updateMatrix();
+                sonicRingInst.setMatrixAt(i, _instDummy.matrix);
+              }
+              sonicRingInst.instanceMatrix.needsUpdate = true;
+              sonicRingInst.visible = true;
+            }
+          }
+          return;
+        }
+
+        if (activeId === 'tornado_boomerang') {
+          boomerangHead.group.visible = true;
+          boomerangHead.group.position.set(bx, by, bz);
+          boomerangHead.spinGroup.rotation.y += dt * 26;
+          boomerangHead.spinGroup.rotation.z = Math.sin(clockTime * 10) * 0.28;
+          if (!headOnlyMode) {
+            boomerangOuter.update(trailPts, trailCount, { halfW: 0.64, camera, time: clockTime, taperTail: 0.14, taperHead: 1.02 });
+            boomerangInner.update(trailPts, trailCount, { halfW: 0.24, camera, sideOffset: 0.34, time: clockTime, taperTail: 0.10, taperHead: 0.95 });
+          }
+          return;
+        }
+
+        if (activeId === 'shadow_triple') {
+          tripleHead.group.visible = true;
+          tripleHead.group.position.set(bx, by, bz);
+          tripleHead.core.scale.setScalar(0.96 + Math.sin(clockTime * 30) * 0.14);
+          tripleHead.ring.rotation.set(clockTime * 14, clockTime * 11, 0);
+          if (!headOnlyMode && tripleSpread > 0.18) {
+            tripleHead.cloneL.group.visible = true;
+            tripleHead.cloneR.group.visible = true;
+            tripleHead.cloneL.group.position.set(bx - tripleSpread, by + Math.sin(clockTime * 12) * 0.32, bz);
+            tripleHead.cloneR.group.position.set(bx + tripleSpread, by - Math.sin(clockTime * 12) * 0.32, bz);
+            tripleHead.cloneL.ring.rotation.set(clockTime * 16, -clockTime * 12, 0);
+            tripleHead.cloneR.ring.rotation.set(-clockTime * 16, clockTime * 12, 0);
+          } else {
+            tripleHead.cloneL.group.visible = false;
+            tripleHead.cloneR.group.visible = false;
+          }
+          if (!headOnlyMode) {
+            tripleMainRibbon.update(trailPts, trailCount, { halfW: 0.46, camera, time: clockTime, taperTail: 0.12, taperHead: 0.98 });
+            if (tripleSpread > 0.18) {
+              tripleLeftRibbon.update(trailPts, trailCount, { halfW: 0.30, camera, sideOffset: -tripleSpread * 0.65, time: clockTime, taperTail: 0.08, taperHead: 0.90 });
+              tripleRightRibbon.update(trailPts, trailCount, { halfW: 0.30, camera, sideOffset: tripleSpread * 0.65, time: clockTime, taperTail: 0.08, taperHead: 0.90 });
+            } else {
+              tripleLeftRibbon.clear();
+              tripleRightRibbon.clear();
+            }
           }
         }
       }

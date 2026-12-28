@@ -122,10 +122,12 @@
     const btnSimCatch = document.getElementById('btn-sim-catch');
     const btnSimCatchIcon = document.getElementById('btn-sim-catch-icon');
     const btnSimCatchLabel = document.getElementById('btn-sim-catch-label');
+    const simTeamBtns = document.querySelectorAll('#sim-team-seg .sim-seg-btn');
     const simDistBtns = document.querySelectorAll('#sim-dist-seg .sim-seg-btn');
     const simClashBtns = document.querySelectorAll('#sim-clash-seg .sim-seg-btn');
     const simShotBtns = document.querySelectorAll('#sim-panel .sim-shot-btn');
 
+    let simTeamMode = 'home';
     let simDistMode = 'mid';
     let simClashMode = 'none';
 
@@ -1268,6 +1270,12 @@
         engine.triggerSpecialCatchAttempt();
       });
     }
+    simTeamBtns.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        simTeamMode = btn.getAttribute('data-team') || 'home';
+        simTeamBtns.forEach((b) => b.classList.toggle('active', b === btn));
+      });
+    });
     simDistBtns.forEach((btn) => {
       btn.addEventListener('click', () => {
         simDistMode = btn.getAttribute('data-dist') || 'mid';
@@ -1284,7 +1292,7 @@
       btn.addEventListener('click', () => {
         SoccerGame.Sound.unlock();
         const shotId = btn.getAttribute('data-shot');
-        if (shotId) engine.runSpecialSim(shotId, simDistMode, simClashMode);
+        if (shotId) engine.runSpecialSim(shotId, simDistMode, simClashMode, simTeamMode);
       });
     });
 

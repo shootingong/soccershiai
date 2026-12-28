@@ -212,89 +212,163 @@
   };
 
   /**
-   * ひっさつシュート詳細定義（各技ごとの専用エフェクト・専用軌道・カットイン色）
-   * ホーム4種・アウェイ3種の計7バリエーション
+   * ひっさつシュート全14種マスターカタログ（各技ごとの専用エフェクト・専用軌道・カットイン色・キャッチ許容幅）
+   * 現時点では全14種をキミ・ライバルの両チームで使用可能（将来のトーナメント振り分け用に defaultTeam を保持）
    */
+  const SPECIAL_SHOT_CATALOG = [
+    // --- 既存7種 ---
+    {
+      id: 'dragon_fire',
+      name: 'ドラゴンファイヤーシュート!!',
+      defaultTeam: 'home',
+      dur: 1.24,
+      pGoalLine: 0.68,
+      catchWindow: 0.30,
+      shockColor: '#f97316',
+      cutinTheme: 'dragon'
+    },
+    {
+      id: 'thunder_bolt',
+      name: 'サンダーボルトシュート!!',
+      defaultTeam: 'home',
+      dur: 1.32,
+      pGoalLine: 0.70,
+      catchWindow: 0.28,
+      shockColor: '#fde047',
+      cutinTheme: 'thunder'
+    },
+    {
+      id: 'miracle_rainbow',
+      name: 'ミラクルレインボーほう!!',
+      defaultTeam: 'home',
+      dur: 1.38,
+      pGoalLine: 0.72,
+      catchWindow: 0.28,
+      shockColor: '#38bdf8',
+      cutinTheme: 'rainbow'
+    },
+    {
+      id: 'galaxy_meteor',
+      name: 'ギャラクシーメテオシュート!!',
+      defaultTeam: 'home',
+      dur: 1.56,
+      pGoalLine: 0.76,
+      catchWindow: 0.26,
+      shockColor: '#c084fc',
+      cutinTheme: 'meteor'
+    },
+    {
+      id: 'blaze_tiger',
+      name: 'ブレイズタイガーシュート!!',
+      defaultTeam: 'away',
+      dur: 1.26,
+      pGoalLine: 0.68,
+      catchWindow: 0.30,
+      shockColor: '#fb923c',
+      cutinTheme: 'tiger'
+    },
+    {
+      id: 'dark_hurricane',
+      name: 'ダークハリケーンほう!!',
+      defaultTeam: 'away',
+      dur: 1.62,
+      pGoalLine: 0.72,
+      catchWindow: 0.27,
+      shockColor: '#6366f1',
+      cutinTheme: 'hurricane'
+    },
+    {
+      id: 'crimson_fang',
+      name: 'クリムゾンファング!!',
+      defaultTeam: 'away',
+      dur: 1.32,
+      pGoalLine: 0.69,
+      catchWindow: 0.27,
+      shockColor: '#ef4444',
+      cutinTheme: 'crimson'
+    },
+    // --- 新規7種（キャッチの遊びを広げる多彩なタイミング＆ギミック） ---
+    {
+      id: 'ice_freeze',
+      name: 'アイスフリーズシュート!!',
+      defaultTeam: 'away',
+      dur: 1.68,
+      pGoalLine: 0.74,
+      catchWindow: 0.27,
+      shockColor: '#38bdf8',
+      cutinTheme: 'ice'
+    },
+    {
+      id: 'phantom_warp',
+      name: 'ファントムワープシュート!!',
+      defaultTeam: 'away',
+      dur: 1.54,
+      pGoalLine: 0.72,
+      catchWindow: 0.27,
+      shockColor: '#a855f7',
+      cutinTheme: 'warp'
+    },
+    {
+      id: 'jumping_bound',
+      name: 'ジャンピングバウンドほう!!',
+      defaultTeam: 'home',
+      dur: 1.58,
+      pGoalLine: 0.72,
+      catchWindow: 0.28,
+      shockColor: '#4ade80',
+      cutinTheme: 'bound'
+    },
+    {
+      id: 'phantom_bubble',
+      name: 'ゆらゆらファントムバブル!!',
+      defaultTeam: 'away',
+      dur: 2.16,
+      pGoalLine: 0.76,
+      catchWindow: 0.30,
+      shockColor: '#67e8f9',
+      cutinTheme: 'bubble'
+    },
+    {
+      id: 'mach_sonic',
+      name: 'マッハソニックシュート!!',
+      defaultTeam: 'home',
+      dur: 0.92,
+      pGoalLine: 0.66,
+      catchWindow: 0.25,
+      shockColor: '#22d3ee',
+      cutinTheme: 'sonic'
+    },
+    {
+      id: 'tornado_boomerang',
+      name: 'トルネードブーメラン!!',
+      defaultTeam: 'away',
+      dur: 1.60,
+      pGoalLine: 0.72,
+      catchWindow: 0.27,
+      shockColor: '#f59e0b',
+      cutinTheme: 'boomerang'
+    },
+    {
+      id: 'shadow_triple',
+      name: 'シャドウトリプルシュート!!',
+      defaultTeam: 'home',
+      dur: 1.48,
+      pGoalLine: 0.71,
+      catchWindow: 0.28,
+      shockColor: '#c084fc',
+      cutinTheme: 'triple'
+    }
+  ];
+
+  /** チーム別使用可能ひっさつ一覧（現仕様では両チームとも全14種を共通利用） */
   const SPECIAL_SHOTS = {
-    home: [
-      {
-        id: 'dragon_fire',
-        name: 'ドラゴンファイヤーシュート!!',
-        team: 'home',
-        dur: 1.08,
-        pGoalLine: 0.68,
-        catchWindow: 0.30,
-        shockColor: '#f97316',
-        cutinTheme: 'dragon'
-      },
-      {
-        id: 'thunder_bolt',
-        name: 'サンダーボルトシュート!!',
-        team: 'home',
-        dur: 1.18,
-        pGoalLine: 0.70,
-        catchWindow: 0.28,
-        shockColor: '#fde047',
-        cutinTheme: 'thunder'
-      },
-      {
-        id: 'miracle_rainbow',
-        name: 'ミラクルレインボーほう!!',
-        team: 'home',
-        dur: 1.26,
-        pGoalLine: 0.72,
-        catchWindow: 0.28,
-        shockColor: '#38bdf8',
-        cutinTheme: 'rainbow'
-      },
-      {
-        id: 'galaxy_meteor',
-        name: 'ギャラクシーメテオシュート!!',
-        team: 'home',
-        dur: 1.48,
-        pGoalLine: 0.76,
-        catchWindow: 0.26,
-        shockColor: '#c084fc',
-        cutinTheme: 'meteor'
-      }
-    ],
-    away: [
-      {
-        id: 'blaze_tiger',
-        name: 'ブレイズタイガーシュート!!',
-        team: 'away',
-        dur: 1.26,
-        pGoalLine: 0.68,
-        catchWindow: 0.30,
-        shockColor: '#fb923c',
-        cutinTheme: 'tiger'
-      },
-      {
-        id: 'dark_hurricane',
-        name: 'ダークハリケーンほう!!',
-        team: 'away',
-        dur: 1.62,
-        pGoalLine: 0.72,
-        catchWindow: 0.27,
-        shockColor: '#6366f1',
-        cutinTheme: 'hurricane'
-      },
-      {
-        id: 'crimson_fang',
-        name: 'クリムゾンファング!!',
-        team: 'away',
-        dur: 1.32,
-        pGoalLine: 0.69,
-        catchWindow: 0.27,
-        shockColor: '#ef4444',
-        cutinTheme: 'crimson'
-      }
-    ]
+    home: SPECIAL_SHOT_CATALOG,
+    away: SPECIAL_SHOT_CATALOG
   };
 
   /** IDからひっさつ定義を即時検索するマップ */
   const SPECIAL_SHOT_BY_ID = {};
-  SPECIAL_SHOTS.home.concat(SPECIAL_SHOTS.away).forEach((s) => {
+  SPECIAL_SHOT_CATALOG.forEach((s) => {
     SPECIAL_SHOT_BY_ID[s.id] = s;
   });
 

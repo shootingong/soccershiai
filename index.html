@@ -358,8 +358,15 @@
           <span class="sim-sub">わざをタップで すぐはつどう！</span>
         </div>
 
-        <!-- 距離＆キーパー勝負オプション -->
+        <!-- チーム＆距離＆キーパー勝負オプション -->
         <div class="sim-options-row">
+          <div class="sim-opt-group">
+            <span class="sim-opt-label">チーム</span>
+            <div class="sim-seg" id="sim-team-seg">
+              <button type="button" class="sim-seg-btn active" data-team="home">キミ</button>
+              <button type="button" class="sim-seg-btn" data-team="away">ライバル</button>
+            </div>
+          </div>
           <div class="sim-opt-group">
             <span class="sim-opt-label">きょり</span>
             <div class="sim-seg" id="sim-dist-seg">
@@ -379,21 +386,23 @@
           </div>
         </div>
 
-        <!-- キミ（4種） -->
-        <div class="sim-team-label team-home-tag">⚽ キミの ひっさつ（4しゅ）</div>
-        <div class="sim-shot-grid">
+        <!-- 全14種のひっさつ（キミ・ライバル両対応） -->
+        <div class="sim-team-label team-home-tag">🔥 ひっさつ ぜん14しゅ（キミ・ライバル りょうほうOK！）</div>
+        <div class="sim-shot-grid sim-shot-grid-14">
           <button type="button" class="sim-shot-btn shot-dragon" data-shot="dragon_fire">🐉 ドラゴンファイヤー</button>
+          <button type="button" class="sim-shot-btn shot-tiger" data-shot="blaze_tiger">🐯 ブレイズタイガー</button>
           <button type="button" class="sim-shot-btn shot-thunder" data-shot="thunder_bolt">⚡ サンダーボルト</button>
           <button type="button" class="sim-shot-btn shot-rainbow" data-shot="miracle_rainbow">🌈 ミラクルレインボー</button>
           <button type="button" class="sim-shot-btn shot-meteor" data-shot="galaxy_meteor">☄️ ギャラクシーメテオ</button>
-        </div>
-
-        <!-- ライバル（3種） -->
-        <div class="sim-team-label team-away-tag">🔥 ライバルの ひっさつ（3しゅ）</div>
-        <div class="sim-shot-grid sim-shot-grid-3">
-          <button type="button" class="sim-shot-btn shot-tiger" data-shot="blaze_tiger">🐯 ブレイズタイガー</button>
           <button type="button" class="sim-shot-btn shot-hurricane" data-shot="dark_hurricane">🌪️ ダークハリケーン</button>
           <button type="button" class="sim-shot-btn shot-crimson" data-shot="crimson_fang">⚔️ クリムゾンファング</button>
+          <button type="button" class="sim-shot-btn shot-ice" data-shot="ice_freeze">🧊 アイスフリーズ</button>
+          <button type="button" class="sim-shot-btn shot-warp" data-shot="phantom_warp">👻 ファントムワープ</button>
+          <button type="button" class="sim-shot-btn shot-bound" data-shot="jumping_bound">🐸 ジャンピングバウンド</button>
+          <button type="button" class="sim-shot-btn shot-bubble" data-shot="phantom_bubble">🫧 ゆらゆらバブル</button>
+          <button type="button" class="sim-shot-btn shot-sonic" data-shot="mach_sonic">🚀 マッハソニック</button>
+          <button type="button" class="sim-shot-btn shot-boomerang" data-shot="tornado_boomerang">🪃 トルネードブーメラン</button>
+          <button type="button" class="sim-shot-btn shot-triple" data-shot="shadow_triple">🌀 シャドウトリプル</button>
         </div>
       </div>
     </section>

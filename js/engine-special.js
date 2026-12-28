@@ -13,6 +13,8 @@
   if (!MatchEngine) return;
 
   const { clamp } = SoccerGame.MathUtil;
+  // _evalSpecialShotPos の pure 呼び出し（二分探索のGK到達時刻計算）用・GCゼロ共有返却オブジェクト
+  const _purePosOut = { x: 0, y: 0, z: 0 };
 
   Object.assign(MatchEngine.prototype, {
     /* =====================================================================
@@ -27,6 +29,7 @@
       this.scores.home = 0;
       this.scores.away = 0;
       this.replay.stop();
+      this.ball.group.visible = true;
       this.ball.clearSpecialAura();
       this.specialVfx.clear();
       this.netRip.reset();
@@ -75,6 +78,7 @@
     /** 1本のシミュレーション再生完了後に技選択状態へ復帰 */
     _returnToSimIdle() {
       this.replay.stop();
+      this.ball.group.visible = true;
       this.ball.clearSpecialAura();
       this.specialVfx.clear();
       this.netRip.reset();
@@ -90,11 +94,13 @@
       if (this.cb.onSimState) this.cb.onSimState(true, false);
     },
 
-    /** 指定したひっさつ技・距離・GK対決モードで即座にシミュレーション発射 */
-    runSpecialSim(shotId, distMode = 'mid', clashMode = 'none') {
+    /** 指定したひっさつ技・距離・GK対決モード・撃つチーム（キミ／ライバル両対応）でシミュレーション発射 */
+    runSpecialSim(shotId, distMode = 'mid', clashMode = 'none', teamOverride = null) {
       if (!this.simMode) this.simMode = true;
       const shotDef = this.cfg.SPECIAL_SHOT_BY_ID[shotId] || this.cfg.SPECIAL_SHOTS.home[0];
-      const team = shotDef.team;
+      const team = (teamOverride === 'home' || teamOverride === 'away')
+        ? teamOverride
+        : (shotDef.defaultTeam || 'home');
       const targetGoalZ = team === 'home' ? -this.PITCH.halfL : this.PITCH.halfL;
       const outSign = targetGoalZ < 0 ? -1 : 1; // 北:-1, 南:+1
 
@@ -103,6 +109,7 @@
       this.scores.away = 0;
       this.replay.stop();
       this.replay.clear();
+      this.ball.group.visible = true;
       this.ball.clearSpecialAura();
       this.specialVfx.clear();
       this.netRip.reset();
@@ -121,7 +128,7 @@
 
       const attackList = team === 'home' ? this.homePlayers : this.awayPlayers;
       const defendList = team === 'home' ? this.awayPlayers : this.homePlayers;
-      const shooter = attackList.find(p => p.role === 'ST') || attackList[1];
+      const shooter = attackList.find(p => p.num === '10') || attackList.find(p => p.role === 'ST') || attackList[1];
       const defendGK = defendList[0];
 
       // 軌道とエフェクトが見やすいよう、キッカーと守備GKを中央へ、他選手は左右サイドへすっきり配置
@@ -192,14 +199,16 @@
     },
 
     /* =====================================================================
-       7種のひっさつシュート専用軌道計算
+       全14種のひっさつシュート専用軌道計算（pure=true時は副作用なし・GCゼロ返却）
        ===================================================================== */
 
-    /** 7種のひっさつシュートそれぞれの専用軌道座標を算出（q: 0=発射 -> 1=ゴールライン通過点） */
-    _evalSpecialShotPos(bs, q) {
+    /** 全14種のひっさつシュートそれぞれの専用軌道座標を算出（q: 0=発射 -> 1=ゴールライン通過点） */
+    _evalSpecialShotPos(bs, q, pure = false) {
       const sid = bs.specialId;
       const sx = bs.startPos.x, sy = bs.startPos.y, sz = bs.startPos.z;
       const gx = bs.goalCrossPos.x, gy = bs.goalCrossPos.y, gz = bs.goalCrossPos.z;
+      const halfW = this.PITCH.halfW;
+      const out = pure ? _purePosOut : { x: 0, y: 0, z: 0 };
 
       // 1. 稲妻ジグザグ軌道（サンダーボルト）
       if (sid === 'thunder_bolt' && bs.zigzagPts.length >= 2) {
@@ -209,27 +218,24 @@
         const localT = scaled - idx;
         const pA = bs.zigzagPts[idx];
         const pB = bs.zigzagPts[idx + 1];
-        // 角を曲がるたびにビリビリ放電スパーク＆衝撃波を発生
-        if (idx > bs.zigzagCornerPassed && idx < segCount) {
+        if (!pure && idx > bs.zigzagCornerPassed && idx < segCount) {
           bs.zigzagCornerPassed = idx;
           this.particles.spawnBurst(pA.x, pA.y, pA.z, 14);
           this._tmpVec.subVectors(pB, pA).normalize();
           this.shockwaves.spawn(pA, this._tmpVec, '#fde047');
         }
-        return {
-          x: pA.x + (pB.x - pA.x) * localT,
-          y: pA.y + (pB.y - pA.y) * localT,
-          z: pA.z + (pB.z - pA.z) * localT
-        };
+        out.x = pA.x + (pB.x - pA.x) * localT;
+        out.y = pA.y + (pB.y - pA.y) * localT;
+        out.z = pA.z + (pB.z - pA.z) * localT;
+        return out;
       }
 
       // 2. 虹アーチ軌道（ミラクルレインボー砲）
       if (sid === 'miracle_rainbow') {
-        return {
-          x: sx + (gx - sx) * q,
-          y: sy + (gy - sy) * q + Math.sin(q * Math.PI) * bs.arcH,
-          z: sz + (gz - sz) * q
-        };
+        out.x = sx + (gx - sx) * q;
+        out.y = sy + (gy - sy) * q + Math.sin(q * Math.PI) * bs.arcH;
+        out.z = sz + (gz - sz) * q;
+        return out;
       }
 
       // 3. 上空へ上昇→頂点からゴールへななめ急降下（ギャラクシーメテオ）
@@ -239,13 +245,12 @@
         if (q <= qSplit) {
           const u = q / qSplit;
           const e = 1 - (1 - u) * (1 - u);
-          return {
-            x: sx + (ax - sx) * e,
-            y: sy + (ay - sy) * e,
-            z: sz + (az - sz) * e
-          };
+          out.x = sx + (ax - sx) * e;
+          out.y = sy + (ay - sy) * e;
+          out.z = sz + (az - sz) * e;
+          return out;
         }
-        if (!bs.meteorApexTriggered) {
+        if (!pure && !bs.meteorApexTriggered) {
           bs.meteorApexTriggered = true;
           this.specialVfx.triggerMeteorApex(ax, ay, az, this.camera);
           this.particles.spawnBurst(ax, ay, az, 26);
@@ -254,11 +259,10 @@
         }
         const u = (q - qSplit) / (1 - qSplit);
         const e = u * u * 0.55 + u * 0.45;
-        return {
-          x: ax + (gx - ax) * e,
-          y: ay + (gy - ay) * e,
-          z: az + (gz - az) * e
-        };
+        out.x = ax + (gx - ax) * e;
+        out.y = ay + (gy - ay) * e;
+        out.z = az + (gz - az) * e;
+        return out;
       }
 
       // 4. 黒い風の3D螺旋軌道（ダークハリケーン砲）
@@ -280,29 +284,208 @@
         if (q < 0.97) {
           nz = bs.outSign < 0 ? Math.max(gz + 0.25, nz) : Math.min(gz - 0.25, nz);
         }
-        return {
-          x: baseX + rx * ox,
-          y: Math.max(this.ball.radius + 0.15, baseY + oy),
-          z: nz
-        };
+        out.x = baseX + rx * ox;
+        out.y = Math.max(this.ball.radius + 0.15, baseY + oy);
+        out.z = nz;
+        return out;
       }
 
       // 5. 紅蓮の爪フェイント＋直後に急加速して伸びてくる軌道（クリムゾンファング）
       if (sid === 'crimson_fang') {
         const qEff = q < 0.56 ? (q * 0.88) : (0.4928 + ((q - 0.56) / 0.44) * 0.5072);
-        return {
-          x: sx + (gx - sx) * qEff,
-          y: sy + (gy - sy) * qEff + Math.sin(qEff * Math.PI) * 0.22,
-          z: sz + (gz - sz) * qEff
-        };
+        out.x = sx + (gx - sx) * qEff;
+        out.y = sy + (gy - sy) * qEff + Math.sin(qEff * Math.PI) * 0.22;
+        out.z = sz + (gz - sz) * qEff;
+        return out;
       }
 
-      // 6. まっすぐ剛速球軌道（ドラゴンファイヤー／ブレイズタイガー）
-      return {
-        x: sx + (gx - sx) * q,
-        y: sy + (gy - sy) * q + Math.sin(q * Math.PI) * 0.18,
-        z: sz + (gz - sz) * q
-      };
+      // 6. 氷結ストップフェイント（アイスフリーズ）：中盤でピタッと0.37秒凍って停止→氷砕け急発進！
+      if (sid === 'ice_freeze') {
+        let zFrac;
+        if (q < 0.45) {
+          zFrac = (q / 0.45) * 0.58;
+        } else if (q <= 0.70) {
+          zFrac = 0.58;
+        } else {
+          const u = (q - 0.70) / 0.30;
+          zFrac = 0.58 + (u * 0.65 + u * u * 0.35) * 0.42;
+        }
+        const px = sx + (gx - sx) * zFrac;
+        const py = sy + (gy - sy) * zFrac + Math.sin(zFrac * Math.PI) * 0.92;
+        const pz = sz + (gz - sz) * zFrac;
+        if (!pure) {
+          if (q >= 0.45 && q <= 0.70 && !bs.iceFreezeTriggered) {
+            bs.iceFreezeTriggered = true;
+            this.specialVfx.setIceFrozen(true);
+            this.particles.spawnBurst(px, py, pz, 18);
+            this.sound.sfx('freeze');
+            this._spawnComicPop('カチーン!!', px, py + 1.1, pz, 'steal');
+          } else if (q > 0.70 && !bs.iceShatterTriggered) {
+            bs.iceShatterTriggered = true;
+            this.specialVfx.triggerIceShatter(px, py, pz);
+            this.particles.spawnBurst(px, py, pz, 28);
+            this.sound.sfx('shatter');
+            this._spawnComicPop('パリンッ!!', px, py + 1.15, pz, 'special');
+          }
+        }
+        out.x = px; out.y = py; out.z = pz;
+        return out;
+      }
+
+      // 7. 瞬間移動ワープ（ファントムワープ）：2回シュンッと消失＆瞬間移動してGK手前から飛び出し！
+      if (sid === 'phantom_warp') {
+        let zFrac;
+        let lat = 0;
+        const side = bs.warpSide || 1;
+        if (q < 0.24) {
+          zFrac = (q / 0.24) * 0.30;
+        } else if (q < 0.44) {
+          zFrac = 0.30 + ((q - 0.24) / 0.20) * 0.24;
+        } else if (q < 0.56) {
+          zFrac = 0.54 + ((q - 0.44) / 0.12) * 0.08;
+          lat = side * 2.4;
+        } else if (q < 0.73) {
+          zFrac = 0.62 + ((q - 0.56) / 0.17) * 0.14;
+        } else {
+          zFrac = 0.76 + ((q - 0.73) / 0.27) * 0.24;
+        }
+        const px = clamp(sx + (gx - sx) * zFrac + lat, -halfW + 2.2, halfW - 2.2);
+        const py = sy + (gy - sy) * zFrac + Math.sin(zFrac * Math.PI) * 0.65;
+        const pz = sz + (gz - sz) * zFrac;
+        if (!pure) {
+          if (q >= 0.24 && bs.warpPhase === 0) {
+            bs.warpPhase = 1;
+            this.specialVfx.triggerWarpPortal(px, py, pz, this.camera);
+            this.specialVfx.setWarpHidden(true);
+            this.ball.group.visible = false;
+            this.sound.sfx('warp');
+          } else if (q >= 0.44 && bs.warpPhase === 1) {
+            bs.warpPhase = 2;
+            this.ball.group.visible = true;
+            this.specialVfx.setWarpHidden(false);
+            this.specialVfx.resetTrail({ x: px, y: py, z: pz });
+            this.specialVfx.triggerWarpPortal(px, py, pz, this.camera);
+            this.sound.sfx('warp');
+            this._spawnComicPop('シュンッ!!', px, py + 1.0, pz, 'steal');
+          } else if (q >= 0.56 && bs.warpPhase === 2) {
+            bs.warpPhase = 3;
+            this.specialVfx.triggerWarpPortal(px, py, pz, this.camera);
+            this.specialVfx.setWarpHidden(true);
+            this.ball.group.visible = false;
+            this.sound.sfx('warp');
+          } else if (q >= 0.73 && bs.warpPhase === 3) {
+            bs.warpPhase = 4;
+            this.ball.group.visible = true;
+            this.specialVfx.setWarpHidden(false);
+            this.specialVfx.resetTrail({ x: px, y: py, z: pz });
+            this.specialVfx.triggerWarpPortal(px, py, pz, this.camera);
+            this.sound.sfx('warp');
+            this._spawnComicPop('ここだっ!!', px, py + 1.15, pz, 'special');
+          }
+        }
+        out.x = px; out.y = py; out.z = pz;
+        return out;
+      }
+
+      // 8. 3段ホップバウンド（ジャンピングバウンドほう）：ポン・ポーン・ドーーーン！と弾んで急上昇突入！
+      if (sid === 'jumping_bound') {
+        const px = sx + (gx - sx) * q;
+        const pz = sz + (gz - sz) * q;
+        let py;
+        if (q < 0.28) {
+          py = this.ball.radius + Math.sin((q / 0.28) * Math.PI) * 2.6;
+        } else if (q < 0.56) {
+          py = this.ball.radius + Math.sin(((q - 0.28) / 0.28) * Math.PI) * 3.8;
+        } else if (q < 0.80) {
+          py = this.ball.radius + Math.sin(((q - 0.56) / 0.24) * Math.PI) * 4.5;
+        } else {
+          const u = (q - 0.80) / 0.20;
+          py = this.ball.radius + (gy - this.ball.radius) * Math.sin(u * Math.PI * 0.5);
+        }
+        if (!pure) {
+          if (q >= 0.28 && bs.bounceCount < 1) {
+            bs.bounceCount = 1;
+            this.specialVfx.triggerBounceRing(px, pz);
+            this.dustPool.spawn(px, 0, pz, 5);
+            this.sound.sfx('bounce');
+            this._spawnComicPop('ポンッ!', px, 1.45, pz, 'steal');
+          } else if (q >= 0.56 && bs.bounceCount < 2) {
+            bs.bounceCount = 2;
+            this.specialVfx.triggerBounceRing(px, pz);
+            this.dustPool.spawn(px, 0, pz, 6);
+            this.sound.sfx('bounce');
+            this._spawnComicPop('ポーン!!', px, 1.6, pz, 'steal');
+          } else if (q >= 0.80 && bs.bounceCount < 3) {
+            bs.bounceCount = 3;
+            this.specialVfx.triggerBounceRing(px, pz);
+            this.dustPool.spawn(px, 0, pz, 8);
+            this.sound.sfx('bounce');
+            this._spawnComicPop('ドーーーン!!', px, 1.8, pz, 'special');
+          }
+        }
+        out.x = px; out.y = py; out.z = pz;
+        return out;
+      }
+
+      // 9. 超スロー蛇行変化球（ゆらゆらファントムバブル）：じらすような超遅球＆ふわふわ蛇行！
+      if (sid === 'phantom_bubble') {
+        const env = Math.sin(q * Math.PI);
+        const ox = Math.sin(q * Math.PI * 5.0) * 2.2 * env;
+        const oy = Math.sin(q * Math.PI * 3.5) * 1.15 * env + 1.55 * env;
+        out.x = clamp(sx + (gx - sx) * q + ox, -halfW + 2.0, halfW - 2.0);
+        out.y = Math.max(this.ball.radius + 0.2, sy + (gy - sy) * q + oy);
+        out.z = sz + (gz - sz) * q;
+        return out;
+      }
+
+      // 10. 超高速レーザー（マッハソニック）：他より圧倒的に速い音速加速弾道！
+      if (sid === 'mach_sonic') {
+        const qEff = q * 0.72 + q * q * 0.28;
+        out.x = sx + (gx - sx) * qEff;
+        out.y = sy + (gy - sy) * qEff + Math.sin(qEff * Math.PI) * 0.12;
+        out.z = sz + (gz - sz) * qEff;
+        return out;
+      }
+
+      // 11. 大バナナカーブ（トルネードブーメラン）：枠外へ大きく膨らんでからギュイーンと内側へ切れ込む！
+      if (sid === 'tornado_boomerang') {
+        const dir = bs.boomerangDir || 1;
+        const amp = bs.boomerangAmp || 8.0;
+        const curveEnv = Math.sin(Math.pow(clamp(q, 0, 1), 0.82) * Math.PI);
+        out.x = clamp(sx + (gx - sx) * q + dir * amp * curveEnv, -halfW + 1.8, halfW - 1.8);
+        out.y = sy + (gy - sy) * q + Math.sin(q * Math.PI) * 1.35;
+        out.z = sz + (gz - sz) * q;
+        return out;
+      }
+
+      // 12. 3球分身＆合体突入（シャドウトリプル）：左右2体の分身がゴール手前で1球に合体フラッシュ！
+      if (sid === 'shadow_triple') {
+        const px = sx + (gx - sx) * q;
+        const py = sy + (gy - sy) * q + Math.sin(q * Math.PI) * 0.65;
+        const pz = sz + (gz - sz) * q;
+        if (!pure) {
+          if (q < 0.76) {
+            this.specialVfx.setTripleSpread(Math.sin((q / 0.76) * Math.PI) * 4.8);
+          } else {
+            this.specialVfx.setTripleSpread(0);
+            if (!bs.tripleMerged) {
+              bs.tripleMerged = true;
+              this.specialVfx.triggerTripleMerge(px, py, pz, this.camera);
+              this.particles.spawnBurst(px, py, pz, 28);
+              this.sound.sfx('tripleMerge');
+              this._spawnComicPop('がったい!!', px, py + 1.2, pz, 'special');
+            }
+          }
+        }
+        out.x = px; out.y = py; out.z = pz;
+        return out;
+      }
+
+      // 13. まっすぐ剛速球軌道（ドラゴンファイヤー／ブレイズタイガー）
+      out.x = sx + (gx - sx) * q;
+      out.y = sy + (gy - sy) * q + Math.sin(q * Math.PI) * 0.18;
+      out.z = sz + (gz - sz) * q;
+      return out;
     },
 
     /* =====================================================================
@@ -354,8 +537,11 @@
         netRipped: false
       };
 
+      this.ball.group.visible = true;
       this.ball.clearSpecialAura();
       this._tmpVec.set(0, 0, outSign);
+      this.specialVfx.setWarpHidden(false);
+      this.specialVfx.setIceFrozen(false);
       this.specialVfx.setHeadOnly(true, this._tmpVec);
       this.ball.setPosition(baseX, baseY, baseZ - outSign * 0.62);
       this.particles.spawnBurst(baseX, baseY, baseZ - outSign * 0.62, 28);
