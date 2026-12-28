@@ -801,23 +801,34 @@
     });
     root.add(balloons);
 
-    // ゴールお祝い3D花火（2基）
-    const fireworks = [];
+    // ゴールお祝い3D花火（2基×14火花＝28粒を 1 InstancedMesh で1ドローコール描画）
+    const FW_COUNT = 2;
+    const FW_SPARKS = 14;
     const fwGeo = new THREE.OctahedronGeometry(0.55, 0);
+    const fwMat = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 1 });
+    const fwInst = new THREE.InstancedMesh(fwGeo, fwMat, FW_COUNT * FW_SPARKS);
+    fwInst.frustumCulled = false;
+    fwInst.visible = false;
     const fwCols = ['#fde047', '#fb7185', '#38bdf8', '#4ade80', '#f97316', '#e879f9'];
-    for (let f = 0; f < 2; f++) {
-      const fg = new THREE.Group();
-      fg.visible = false;
+    const fireworks = [];
+    for (let f = 0; f < FW_COUNT; f++) {
       const sparks = [];
-      for (let i = 0; i < 14; i++) {
-        const ang = (i / 14) * Math.PI * 2;
-        const m = new THREE.Mesh(fwGeo, new THREE.MeshBasicMaterial({ color: fwCols[i % fwCols.length], transparent: true, opacity: 1 }));
-        fg.add(m);
-        sparks.push({ mesh: m, dx: Math.cos(ang), dy: Math.sin(ang), dz: ((i % 3) - 1) * 0.35 });
+      for (let i = 0; i < FW_SPARKS; i++) {
+        const idx = f * FW_SPARKS + i;
+        const ang = (i / FW_SPARKS) * Math.PI * 2;
+        fwInst.setColorAt(idx, col.set(fwCols[i % fwCols.length]));
+        dummy.position.set(0, -100, 0);
+        dummy.rotation.set(0, 0, 0);
+        dummy.scale.setScalar(0);
+        dummy.updateMatrix();
+        fwInst.setMatrixAt(idx, dummy.matrix);
+        sparks.push({ idx, dx: Math.cos(ang), dy: Math.sin(ang), dz: ((i % 3) - 1) * 0.35, rotZ: 0 });
       }
-      root.add(fg);
-      fireworks.push({ group: fg, sparks, timer: 0, dur: 1.5 });
+      fireworks.push({ ox: 0, oy: 14, oz: 0, sparks, timer: 0, dur: 1.5 });
     }
+    fwInst.instanceMatrix.needsUpdate = true;
+    if (fwInst.instanceColor) fwInst.instanceColor.needsUpdate = true;
+    root.add(fwInst);
 
     let cheerTimer = 0;
     let lastBoardSig = '';
@@ -914,6 +925,19 @@
           }
         }
       },
+      /** 指定テーマ以外のキャッシュ済み芝CanvasTextureをVRAMから解放（keepId=nullで全解放） */
+      disposeUnusedThemes(keepId = 'day') {
+        const keys = Object.keys(pitchTexCache);
+        for (let i = 0; i < keys.length; i++) {
+          const k = keys[i];
+          if (keepId !== null && k === keepId) continue;
+          const tex = pitchTexCache[k];
+          if (tex && typeof tex.dispose === 'function') {
+            tex.dispose();
+          }
+          delete pitchTexCache[k];
+        }
+      },
       updateScoreboard(homeScore, awayScore, clockText, bannerText = null) {
         const sig = `${homeScore}|${awayScore}|${clockText}|${bannerText || ''}`;
         if (sig === lastBoardSig) return;
@@ -923,11 +947,18 @@
       },
       triggerGoalCelebration(goalZ) {
         cheerTimer = 4.0;
-        fireworks.forEach((fw, idx) => {
-          fw.group.position.set(idx === 0 ? -12 : 12, 13 + idx * 2.5, goalZ + (goalZ < 0 ? -8 : 8));
-          fw.group.visible = true;
+        for (let idx = 0; idx < fireworks.length; idx++) {
+          const fw = fireworks[idx];
+          fw.ox = idx === 0 ? -12 : 12;
+          fw.oy = 13 + idx * 2.5;
+          fw.oz = goalZ + (goalZ < 0 ? -8 : 8);
           fw.timer = fw.dur;
-        });
+          for (let i = 0; i < fw.sparks.length; i++) {
+            fw.sparks[i].rotZ = 0;
+          }
+        }
+        fwMat.opacity = 1;
+        fwInst.visible = true;
       },
       triggerCrowdCheer(duration = 2.4) {
         cheerTimer = Math.max(cheerTimer, duration);
@@ -948,8 +979,8 @@
         }
         for (let f = 0; f < fireworks.length; f++) {
           fireworks[f].timer = 0;
-          fireworks[f].group.visible = false;
         }
+        fwInst.visible = false;
       },
       update(dt, clockTime) {
         northGoal.update(dt);
@@ -981,21 +1012,42 @@
           fansInst.instanceMatrix.needsUpdate = true;
         }
 
-        // 3D花火
-        for (let f = 0; f < fireworks.length; f++) {
-          const fw = fireworks[f];
-          if (fw.timer > 0) {
-            fw.timer = Math.max(0, fw.timer - dt);
-            const p = 1 - fw.timer / fw.dur;
-            const r = 0.6 + Math.sin(Math.min(1, p * 1.3) * Math.PI * 0.5) * 6.2;
-            const fade = p < 0.7 ? 1 : Math.max(0, 1 - (p - 0.7) / 0.3);
-            for (let i = 0; i < fw.sparks.length; i++) {
-              const s = fw.sparks[i];
-              s.mesh.position.set(s.dx * r, s.dy * r - p * p * 2.8, s.dz * r);
-              s.mesh.material.opacity = fade;
-              s.mesh.rotation.z += dt * 6;
+        // 3D花火（1 InstancedMesh 更新）
+        if (fwInst.visible) {
+          let anyActive = false;
+          let maxFade = 0;
+          for (let f = 0; f < fireworks.length; f++) {
+            const fw = fireworks[f];
+            if (fw.timer > 0) {
+              anyActive = true;
+              fw.timer = Math.max(0, fw.timer - dt);
+              const p = 1 - fw.timer / fw.dur;
+              const r = 0.6 + Math.sin(Math.min(1, p * 1.3) * Math.PI * 0.5) * 6.2;
+              const fade = p < 0.7 ? 1 : Math.max(0, 1 - (p - 0.7) / 0.3);
+              if (fade > maxFade) maxFade = fade;
+              const sc = fw.timer > 0 ? Math.max(0.01, fade) : 0;
+              for (let i = 0; i < fw.sparks.length; i++) {
+                const s = fw.sparks[i];
+                s.rotZ += dt * 6;
+                dummy.position.set(fw.ox + s.dx * r, fw.oy + s.dy * r - p * p * 2.8, fw.oz + s.dz * r);
+                dummy.rotation.set(0, 0, s.rotZ);
+                dummy.scale.setScalar(sc);
+                dummy.updateMatrix();
+                fwInst.setMatrixAt(s.idx, dummy.matrix);
+              }
+            } else {
+              for (let i = 0; i < fw.sparks.length; i++) {
+                dummy.position.set(0, -100, 0);
+                dummy.scale.setScalar(0);
+                dummy.updateMatrix();
+                fwInst.setMatrixAt(fw.sparks[i].idx, dummy.matrix);
+              }
             }
-            if (fw.timer <= 0) fw.group.visible = false;
+          }
+          fwMat.opacity = maxFade;
+          fwInst.instanceMatrix.needsUpdate = true;
+          if (!anyActive || maxFade <= 0.001) {
+            fwInst.visible = false;
           }
         }
       }

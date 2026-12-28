@@ -37,6 +37,7 @@
       this.pendingSpecialShot = null;
       this.pendingOut = null;
       this.pk.isMatchPK = false;
+      this.spSimPlay = { started: false, elapsed: 0, promptShown: false };
       this.sound.stopVoice();
       this.sound.setBgm('firstHalf');
 
@@ -45,6 +46,7 @@
       if (this.cb.onCutinHide) this.cb.onCutinHide();
       if (this.cb.onReplayState) this.cb.onReplayState(false, 0);
       if (this.cb.onPKUpdate) this.cb.onPKUpdate(false, this.pk, '');
+      if (this.cb.onSetPieceSimPrompt) this.cb.onSetPieceSimPrompt(false, '');
       if (this.cb.onSetPieceSimState) this.cb.onSetPieceSimState(true, false);
       this._emitHUD(true);
     },
@@ -52,10 +54,12 @@
     /** セットプレーシミュレーターを終了してタイトル画面へ戻す */
     exitSetPieceSimMode() {
       this.setPieceSimMode = false;
+      this.spSimPlay = { started: false, elapsed: 0, promptShown: false };
       this.returnToTitle();
       if (this.cb.onBannerHide) this.cb.onBannerHide();
       if (this.cb.onCutinHide) this.cb.onCutinHide();
       if (this.cb.onReplayState) this.cb.onReplayState(false, 0);
+      if (this.cb.onSetPieceSimPrompt) this.cb.onSetPieceSimPrompt(false, '');
       if (this.cb.onSetPieceSimState) this.cb.onSetPieceSimState(false, false);
     },
 
@@ -80,11 +84,13 @@
       this.pendingSpecialShot = null;
       this.pendingOut = null;
       this.pk.isMatchPK = false;
+      this.spSimPlay = { started: false, elapsed: 0, promptShown: false };
       this._resetAllPlayerCards();
       if (this.cb.onBannerHide) this.cb.onBannerHide();
       if (this.cb.onCutinHide) this.cb.onCutinHide();
       if (this.cb.onReplayState) this.cb.onReplayState(false, 0);
       if (this.cb.onPKUpdate) this.cb.onPKUpdate(false, this.pk, '');
+      if (this.cb.onSetPieceSimPrompt) this.cb.onSetPieceSimPrompt(false, '');
       this._setupSetPieceSimIdleScene();
       if (this.cb.onSetPieceSimState) this.cb.onSetPieceSimState(true, false);
       this._emitHUD(true);
@@ -99,7 +105,7 @@
 
     /** セットプレーシミュレーター待機時のスタジアム俯瞰表示 */
     _setupSetPieceSimIdleScene() {
-      this.phase = 'simIdle';
+      this.enterPhase('simIdle');
       this._resetPositionsForKickoff('home');
       this.stadium.updateScoreboard(0, 0, 'れんしゅう', 'セットプレー');
       this.camera.position.set(0, 22, 26);
@@ -137,11 +143,13 @@
       this.pendingSpecialShot = null;
       this.pendingOut = null;
       this.pk.isMatchPK = false;
+      this.spSimPlay = { started: false, elapsed: 0, promptShown: false };
       this.sound.stopVoice();
       if (this.cb.onBannerHide) this.cb.onBannerHide();
       if (this.cb.onCutinHide) this.cb.onCutinHide();
       if (this.cb.onReplayState) this.cb.onReplayState(false, 0);
       if (this.cb.onPKUpdate) this.cb.onPKUpdate(false, this.pk, '');
+      if (this.cb.onSetPieceSimPrompt) this.cb.onSetPieceSimPrompt(false, '');
 
       // 全選手のカード・退場・スタミナ・表情を初期化して本番と同じ状態で練習開始
       this.players.forEach(p => {
@@ -156,9 +164,10 @@
       });
       this._resetPositionsForKickoff(safeTeam);
 
-      const side = safePos === 'left' ? -1 : (safePos === 'right' ? 1 : 1);
+      const gkSide = safePos === 'left' ? -1 : (safePos === 'right' ? 1 : 0);
+      const side = safePos === 'left' ? -1 : 1;
       const teamList = safeTeam === 'home' ? this.homePlayers : this.awayPlayers;
-      const kicker = teamList.find(p => p.role === 'ST') || teamList.find(p => !p.isGK) || teamList[0];
+      const kicker = teamList.find(p => p.num === '10') || teamList.find(p => p.role === 'ST') || teamList.find(p => !p.isGK) || teamList[0];
 
       if (type === 'freeKick') {
         const fkX = safePos === 'left' ? -11.5 : (safePos === 'right' ? 11.5 : 0);
@@ -171,10 +180,10 @@
         this._camCurLook.set(fkX * 0.80, 1.2, fkZ + (safeTeam === 'home' ? -8.5 : 4.0));
         this.camera.lookAt(this._camCurLook);
       } else if (type === 'goalKick') {
-        this._setupGoalKick(safeTeam, side);
+        this._setupGoalKick(safeTeam, gkSide);
         const isHomeGK = safeTeam === 'home';
-        this.camera.position.set(side * 2.4, 27.0, isHomeGK ? 61.5 : -14.0);
-        this._camCurLook.set(side * 1.6, 1.1, isHomeGK ? 25.0 : -34.0);
+        this.camera.position.set(gkSide * 2.4, 27.0, isHomeGK ? 61.5 : -14.0);
+        this._camCurLook.set(gkSide * 1.6, 1.1, isHomeGK ? 25.0 : -34.0);
         this.camera.lookAt(this._camCurLook);
       } else if (type === 'pk') {
         this._setupMatchPK(kicker);

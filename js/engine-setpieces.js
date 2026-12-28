@@ -23,6 +23,14 @@
       this.players.forEach(p => this._resetPlayerTransientState(p));
 
       const team = kicker.team;
+      // フィールド選手10人全員退場という極端ケースではGKを敵陣へワープさせず自陣ゴールキック再開へ安全フォールバック
+      if (kicker.isGK) {
+        const ownHalf = (team === 'home' && kicker.z > 0) || (team === 'away' && kicker.z < 0);
+        if (!ownHalf) {
+          this._setupGoalKick(team, kicker.x >= 0 ? 1 : -1);
+          return;
+        }
+      }
       const targetGoalZ = team === 'home' ? -this.PITCH.halfL : this.PITCH.halfL;
       const spotX = clamp(kicker.x, -this.PITCH.halfW + 2.8, this.PITCH.halfW - 2.8);
       const spotZ = clamp(kicker.z, -this.PITCH.halfL + 4.5, this.PITCH.halfL - 4.5);
@@ -184,7 +192,7 @@
         aiTimer: team === 'away' ? 2.15 : 0
       };
 
-      this.phase = 'freeKick';
+      this.enterPhase('freeKick');
       this.moveMarker.show(spotX, spotZ);
       this.tapPulse.trigger(spotX, spotZ, team === 'home' ? '#fde047' : '#ef4444');
       this.goalTapGuide.group.visible = (team === 'home');
@@ -272,33 +280,35 @@
         reason,
         spotZ: clamp(spotZ || 0, -this.PITCH.halfL + 4.5, this.PITCH.halfL - 4.5)
       };
-      this.phase = 'outPause';
-      this.phaseTimer = reason === 'shotMiss' ? 1.25 : 1.05;
-      this.phaseMaxWait = 10.5;
-      this.voiceDoneDelay = 0.22;
+      this.enterPhase('outPause', {
+        timer: reason === 'shotMiss' ? 1.25 : 1.05,
+        maxWait: 10.5,
+        voiceDoneDelay: 0.22
+      });
 
       this.sound.sfx('whistle');
       if (this.cb.onBanner) {
+        // outPause 完了時の onBannerHide() で実況音声と同時終了させる（duration=null で無表示待ちを防止）
         if (type === 'cornerKick') {
           this.cb.onBanner(
             '🚩 コーナーキック！',
             team === 'home' ? 'キミの コーナーキック！ チャンス！' : 'ライバルの コーナーキック！ ゴールまえを まもろう！',
             team === 'home' ? 'home' : 'away',
-            1.6
+            null
           );
         } else if (type === 'throwIn') {
           this.cb.onBanner(
             '🙌 スローイン！',
             team === 'home' ? 'キミの スローインから スタート！' : 'ライバルの スローイン！ ボールを みよう！',
             team === 'home' ? 'home' : 'away',
-            1.6
+            null
           );
         } else {
           this.cb.onBanner(
             '🥅 ゴールキック！',
             team === 'home' ? 'キミの ゴールキックから スタート！' : 'ライバルの ゴールキックで スタート！',
             'info',
-            1.6
+            null
           );
         }
       }
@@ -325,13 +335,17 @@
       const attackTeam = (team === 'home' ? this.homePlayers : this.awayPlayers).filter(p => !p.sentOff);
       const defendTeam = (team === 'home' ? this.awayPlayers : this.homePlayers).filter(p => !p.sentOff);
       const attackField = attackTeam.filter(p => !p.isGK);
+      // フィールド選手10人全員退場時はGKを敵陣コーナーへワープさせず自陣ゴールキックへ安全フォールバック
+      if (!attackField.length) {
+        this._setupGoalKick(team, cSide);
+        return;
+      }
 
       // コーナーキッカー選出（右コーナーはRW、左コーナーはLWを優先）
       const preferRole = cSide >= 0 ? 'RW' : 'LW';
       const kicker = attackField.find(p => p.role === preferRole)
         || attackField.find(p => p.role === 'CM' || p.role === 'RCM' || p.role === 'LCM')
-        || attackField[0]
-        || attackTeam[0];
+        || attackField[0];
 
       // キッカーをコーナーボールの斜め後ろへ構えさせる
       kicker.x = clamp(spotX + cSide * 0.55, -this.PITCH.halfW + 0.35, this.PITCH.halfW - 0.35);
@@ -432,7 +446,7 @@
         side: cSide,
         aiTimer: team === 'away' ? 1.35 : 0
       };
-      this.phase = 'cornerKick';
+      this.enterPhase('cornerKick');
       this.moveMarker.show(spotX, spotZ);
       this.tapPulse.trigger(spotX, spotZ, team === 'home' ? '#fde047' : '#ef4444');
       this._spawnComicPop('コーナーキック!!', spotX, 2.2, spotZ, team === 'home' ? 'special' : 'danger');
@@ -451,7 +465,7 @@
       this.catchRing.group.visible = false;
       this.goalTapGuide.group.visible = false;
 
-      const gSide = side >= 0 ? 1 : -1;
+      const gSide = side === 0 ? 0 : (side > 0 ? 1 : -1);
       const ownGoalZ = team === 'home' ? this.PITCH.halfL : -this.PITCH.halfL;
       const fwdSign = team === 'home' ? -1 : 1; // 蹴り出す前方方向
       const spotX = gSide * 3.2;
@@ -544,7 +558,7 @@
         side: gSide,
         aiTimer: team === 'away' ? 1.35 : 0
       };
-      this.phase = 'goalKick';
+      this.enterPhase('goalKick');
       this.moveMarker.show(spotX, spotZ);
       this.tapPulse.trigger(spotX, spotZ, team === 'home' ? '#38bdf8' : '#ef4444');
       this._spawnComicPop('ゴールキック!!', spotX, 2.2, spotZ, team === 'home' ? 'steal' : 'normal');
@@ -556,8 +570,7 @@
     _executeHomeCornerKickAuto() {
       const sp = this.setPiece;
       if (!sp.kicker) return;
-      this.phase = 'playing';
-      this.moveMarker.hide();
+      this.enterPhase('playing');
       const boxMates = this.homePlayers.filter(
         p => !p.sentOff && !p.isGK && p !== sp.kicker && p.z < -this.PITCH.halfL + 16 && Math.abs(p.x) < 13
       );
@@ -573,8 +586,7 @@
     _executeHomeGoalKickAuto() {
       const sp = this.setPiece;
       if (!sp.kicker) return;
-      this.phase = 'playing';
-      this.moveMarker.hide();
+      this.enterPhase('playing');
       const mates = this.homePlayers.filter(p => !p.sentOff && !p.isGK && p !== sp.kicker);
       let best = null;
       let bestScore = -Infinity;
@@ -614,9 +626,14 @@
       const throwTeam = (team === 'home' ? this.homePlayers : this.awayPlayers).filter(p => !p.sentOff);
       const oppTeam = (team === 'home' ? this.awayPlayers : this.homePlayers).filter(p => !p.sentOff);
       const throwField = throwTeam.filter(p => !p.isGK);
+      // フィールド選手10人全員退場時はGKをタッチラインへワープさせず自陣ゴールキックへ安全フォールバック
+      if (!throwField.length) {
+        this._setupGoalKick(team, tSide);
+        return;
+      }
 
       // タッチラインに最も近いフィールド選手（または同サイドのSB/WG）をスロワーに選出
-      let thrower = throwField[0] || throwTeam[0];
+      let thrower = throwField[0];
       let bestDist = Infinity;
       for (const p of throwField) {
         const d = dist2D(p.x, p.z, spotX, spotZ);
@@ -734,7 +751,7 @@
         side: tSide,
         aiTimer: team === 'away' ? 1.35 : 0
       };
-      this.phase = 'throwIn';
+      this.enterPhase('throwIn');
       this.moveMarker.show(tSide * (this.PITCH.halfW - 0.6), spotZ);
       this.tapPulse.trigger(tSide * (this.PITCH.halfW - 0.6), spotZ, team === 'home' ? '#fde047' : '#ef4444');
       this._spawnComicPop('スローイン!!', thrower.x + inward * 1.4, 2.4, thrower.z, team === 'home' ? 'special' : 'danger');
@@ -800,8 +817,7 @@
     _executeHomeThrowInAuto() {
       const sp = this.setPiece;
       if (!sp.kicker) return;
-      this.phase = 'playing';
-      this.moveMarker.hide();
+      this.enterPhase('playing');
       const mates = this.homePlayers.filter(p => !p.sentOff && !p.isGK && p !== sp.kicker);
       let best = null;
       let bestScore = -Infinity;

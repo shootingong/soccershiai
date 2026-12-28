@@ -62,7 +62,7 @@
 
     /** シミュレーター待機時のピッチ配置とカメラを初期化 */
     _setupSimIdleScene() {
-      this.phase = 'simIdle';
+      this.enterPhase('simIdle');
       this._resetPositionsForKickoff('home');
       this.stadium.updateScoreboard(0, 0, 'れんしゅう', 'ひっさつ');
       this.camera.position.set(0, 18, 22);
@@ -179,7 +179,7 @@
       this.forceSpecialShotId = shotDef.id;
       this.forceSpecialClashMode = clashMode === 'break' ? 'break' : (clashMode === 'save' ? 'save' : 'none');
 
-      this.phase = 'playing';
+      this.enterPhase('playing');
       if (this.cb.onSimState) this.cb.onSimState(true, true);
       this._initiateShot(shooter);
     },
@@ -350,11 +350,12 @@
       }
       this._spawnComicPop('ガシッ!!', baseX, baseY + 0.9, baseZ, 'catch');
 
-      this.phase = 'specialClash';
-      this.phaseTimer = 2.8;     // 最低焦らし時間
-      this.phaseMaxWait = 12.5;  // 7.4秒の焦らし実況を絶対に途中で切らない安全上限
-      this.voiceDoneDelay = 0.45;// 焦らし実況が終わってからのドキドキ静寂タメ
-      this._emitHUD(true);
+      this.enterPhase('specialClash', {
+        timer: 2.8,           // 最低焦らし時間
+        maxWait: 12.5,        // 7.4秒の焦らし実況を絶対に途中で切らない安全上限
+        voiceDoneDelay: 0.45, // 焦らし実況が終わってからのドキドキ静寂タメ
+        emitHUD: true
+      });
     },
 
     /** ひっさつ対決中（ブルブル焦らし演出）の毎フレーム更新 */
@@ -454,7 +455,7 @@
           this.particles.spawnBurst(bx, by, bz, 36);
           this._tmpVec.set(0, 0, outSign);
           this.specialVfx.enableTrail(this.ball.group.position, this._tmpVec);
-          this.phase = 'specialClashBreak';
+          this.enterPhase('specialClashBreak');
         } else {
           // 50%：めでたく完全キャッチ（ミラクルセーブ）
           this.stats.saves[gk.team]++;
@@ -485,11 +486,12 @@
             this.cb.onBanner('🧤 ミラクル キャッチ!!', 'ひっさつシュートを とめたーっ!!', 'saveTop', null);
           }
 
-          this.phase = 'specialClashSave';
-          this.phaseTimer = 1.9;
-          this.phaseMaxWait = 12.5; // 7.3秒のミラクルセーブ実況を最後まで確実に鳴らし切る安全上限
-          this.voiceDoneDelay = 0.28;
-          this._emitHUD(true);
+          this.enterPhase('specialClashSave', {
+            timer: 1.9,
+            maxWait: 12.5, // 7.3秒のミラクルセーブ実況を最後まで確実に鳴らし切る安全上限
+            voiceDoneDelay: 0.28,
+            emitHUD: true
+          });
         }
       }
     },
@@ -603,8 +605,7 @@
         bs.carrier = gk;
         bs.lastTeam = gk.team;
         bs.gkHoldTimer = 0.45;
-        this.phase = 'playing';
-        this._emitHUD(true);
+        this.enterPhase('playing', { emitHUD: true });
       }
     }
   });

@@ -2165,21 +2165,32 @@
     holeMesh.visible = false;
     root.add(holeMesh);
 
-    // 飛び散るネット破片（18枚の白い網目切れ端）
+    // 飛び散るネット破片（18枚を 1 InstancedMesh で軽量描画）
+    const SHRED_COUNT = 18;
     const shredGeo = new THREE.PlaneGeometry(0.45, 0.24);
+    const shredMat = new THREE.MeshBasicMaterial({
+      color: '#ffffff',
+      side: THREE.DoubleSide,
+      transparent: true,
+      opacity: 0.96
+    });
+    const shredInst = new THREE.InstancedMesh(shredGeo, shredMat, SHRED_COUNT);
+    shredInst.frustumCulled = false;
+    shredInst.visible = false;
+    const shredDummy = new THREE.Object3D();
+    const shredCol = new THREE.Color();
     const shreds = [];
-    for (let i = 0; i < 18; i++) {
-      const mat = new THREE.MeshBasicMaterial({
-        color: i % 4 === 0 ? '#fde047' : '#ffffff',
-        side: THREE.DoubleSide,
-        transparent: true,
-        opacity: 1
-      });
-      const m = new THREE.Mesh(shredGeo, mat);
-      m.visible = false;
-      root.add(m);
-      shreds.push({ mesh: m, vx: 0, vy: 0, vz: 0, rx: 0, ry: 0, life: 0, maxLife: 1.4 });
+    for (let i = 0; i < SHRED_COUNT; i++) {
+      shredInst.setColorAt(i, shredCol.set(i % 4 === 0 ? '#fde047' : '#ffffff'));
+      shredDummy.position.set(0, -100, 0);
+      shredDummy.scale.setScalar(0);
+      shredDummy.updateMatrix();
+      shredInst.setMatrixAt(i, shredDummy.matrix);
+      shreds.push({ x: 0, y: 0, z: 0, rx: 0, ry: 0, rz: 0, vx: 0, vy: 0, vz: 0, drx: 0, dry: 0, life: 0, maxLife: 1.4 });
     }
+    shredInst.instanceMatrix.needsUpdate = true;
+    if (shredInst.instanceColor) shredInst.instanceColor.needsUpdate = true;
+    root.add(shredInst);
 
     // 突き破り衝撃リング
     const blastRing = new THREE.Mesh(
@@ -2211,18 +2222,27 @@
           const s = shreds[i];
           const ang = (i / shreds.length) * Math.PI * 2 + (Math.random() - 0.5) * 0.4;
           const radial = 2.6 + Math.random() * 4.5;
-          s.mesh.position.set(x + Math.cos(ang) * 0.35, Math.max(0.5, y + Math.sin(ang) * 0.35), z);
-          s.mesh.rotation.set(Math.random() * 3, Math.random() * 3, Math.random() * 3);
+          s.x = x + Math.cos(ang) * 0.35;
+          s.y = Math.max(0.5, y + Math.sin(ang) * 0.35);
+          s.z = z;
+          s.rx = Math.random() * 3;
+          s.ry = Math.random() * 3;
+          s.rz = Math.random() * 3;
           s.vx = Math.cos(ang) * radial;
           s.vy = Math.sin(ang) * radial * 0.7 + 2.5 + Math.random() * 2.5;
           s.vz = outDirZ * (6.5 + Math.random() * 8.0);
-          s.rx = (Math.random() - 0.5) * 18;
-          s.ry = (Math.random() - 0.5) * 18;
+          s.drx = (Math.random() - 0.5) * 18;
+          s.dry = (Math.random() - 0.5) * 18;
           s.maxLife = 1.1 + Math.random() * 0.5;
           s.life = s.maxLife;
-          s.mesh.material.opacity = 1;
-          s.mesh.visible = true;
+          shredDummy.position.set(s.x, s.y, s.z);
+          shredDummy.rotation.set(s.rx, s.ry, s.rz);
+          shredDummy.scale.setScalar(1);
+          shredDummy.updateMatrix();
+          shredInst.setMatrixAt(i, shredDummy.matrix);
         }
+        shredInst.instanceMatrix.needsUpdate = true;
+        shredInst.visible = true;
       },
       reset() {
         holeMesh.visible = false;
@@ -2231,8 +2251,8 @@
         holeOpenTimer = 0;
         for (let i = 0; i < shreds.length; i++) {
           shreds[i].life = 0;
-          shreds[i].mesh.visible = false;
         }
+        shredInst.visible = false;
       },
       update(dt) {
         if (holeOpenTimer > 0) {
@@ -2247,22 +2267,41 @@
           blastRing.material.opacity = (1 - p) * 0.95;
           if (blastTimer <= 0) blastRing.visible = false;
         }
-        for (let i = 0; i < shreds.length; i++) {
-          const s = shreds[i];
-          if (s.life > 0) {
-            s.life -= dt;
-            if (s.life <= 0) {
-              s.mesh.visible = false;
+        if (shredInst.visible) {
+          let anyAlive = false;
+          for (let i = 0; i < shreds.length; i++) {
+            const s = shreds[i];
+            if (s.life > 0) {
+              s.life -= dt;
+              if (s.life <= 0) {
+                shredDummy.position.set(0, -100, 0);
+                shredDummy.scale.setScalar(0);
+                shredDummy.updateMatrix();
+                shredInst.setMatrixAt(i, shredDummy.matrix);
+              } else {
+                anyAlive = true;
+                s.vy -= 10.5 * dt;
+                s.x += s.vx * dt;
+                s.y = Math.max(0.06, s.y + s.vy * dt);
+                s.z += s.vz * dt;
+                s.rx += s.drx * dt;
+                s.ry += s.dry * dt;
+                const sc = Math.min(1, (s.life / s.maxLife) * 1.45);
+                shredDummy.position.set(s.x, s.y, s.z);
+                shredDummy.rotation.set(s.rx, s.ry, s.rz);
+                shredDummy.scale.setScalar(sc);
+                shredDummy.updateMatrix();
+                shredInst.setMatrixAt(i, shredDummy.matrix);
+              }
             } else {
-              s.vy -= 10.5 * dt;
-              s.mesh.position.x += s.vx * dt;
-              s.mesh.position.y = Math.max(0.06, s.mesh.position.y + s.vy * dt);
-              s.mesh.position.z += s.vz * dt;
-              s.mesh.rotation.x += s.rx * dt;
-              s.mesh.rotation.y += s.ry * dt;
-              s.mesh.material.opacity = Math.min(1, (s.life / s.maxLife) * 1.4);
+              shredDummy.position.set(0, -100, 0);
+              shredDummy.scale.setScalar(0);
+              shredDummy.updateMatrix();
+              shredInst.setMatrixAt(i, shredDummy.matrix);
             }
           }
+          shredInst.instanceMatrix.needsUpdate = true;
+          if (!anyAlive) shredInst.visible = false;
         }
       }
     };

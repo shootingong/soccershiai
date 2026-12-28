@@ -30,10 +30,7 @@
         aimY: 1.5,
         tapSaved: false
       };
-      this.phase = 'pkIntro';
-      this.phaseTimer = 2.0;
-      this.phaseMaxWait = 7.5;
-      this.voiceDoneDelay = 0.2;
+      this.enterPhase('pkIntro', { timer: 2.0, maxWait: 7.5, voiceDoneDelay: 0.2 });
       this.sound.setBgm('pk');
       this.sound.sfx('whistle');
       this.sound.say('pkStart', { priority: 3, queueAfterCurrent: true });
@@ -124,8 +121,7 @@
       this.goalTapGuide.group.position.set(0, 0, -this.PITCH.halfL);
       this.goalTapGuide.group.visible = (turn === 'home');
 
-      this.phase = 'pkAim';
-      this.phaseTimer = turn === 'home' ? 0 : 1.25;
+      this.enterPhase('pkAim', { timer: turn === 'home' ? 0 : 1.25 });
       this._spawnComicPop('PK!!', 0, 2.3, spotZ, turn === 'home' ? 'special' : 'danger');
       this._emitHUD(true);
     },
@@ -195,12 +191,10 @@
       }
 
       if (turn === 'home') {
-        this.phase = 'pkAim';
-        this.phaseTimer = 0;
+        this.enterPhase('pkAim', { timer: 0 });
         if (this.cb.onPKUpdate) this.cb.onPKUpdate(true, this.pk, 'キミのキック！ ゴールの ねらうばしょを タップ！');
       } else {
-        this.phase = 'pkAim';
-        this.phaseTimer = 1.1; // 敵は1.1秒後に蹴ってくる
+        this.enterPhase('pkAim', { timer: 1.1 }); // 敵は1.1秒後に蹴ってくる
         if (this.cb.onPKUpdate) this.cb.onPKUpdate(true, this.pk, 'ライバルのキック！ とんでくるボールを タップでキャッチ！');
       }
       this._emitHUD(true);
@@ -274,7 +268,7 @@
         bs.willScore = Math.random() < 0.75;
         this.catchRing.group.visible = true;
       }
-      this.phase = 'pkShot';
+      this.enterPhase('pkShot');
     },
 
     /** 敵PK時のキャッチタップ判定（GKライン通過後はワープ取消しない） */
@@ -359,10 +353,7 @@
         }
         this.stats.saves[this.pk.keeper.team]++;
         applySaveVisual();
-        this.phase = 'pkResultWait';
-        this.phaseTimer = 1.1;
-        this.phaseMaxWait = 7.5;
-        this.voiceDoneDelay = 0.22;
+        this.enterPhase('pkResultWait', { timer: 1.1, maxWait: 7.5, voiceDoneDelay: 0.22 });
         return;
       }
 
@@ -389,10 +380,7 @@
       if (this.cb.onPKUpdate) {
         this.cb.onPKUpdate(true, this.pk, scored ? '⚽ ゴール!!' : '🧤 ナイスセーブ!!');
       }
-      this.phase = 'pkResultWait';
-      this.phaseTimer = 1.45;
-      this.phaseMaxWait = 7.5;
-      this.voiceDoneDelay = 0.22;
+      this.enterPhase('pkResultWait', { timer: 1.45, maxWait: 7.5, voiceDoneDelay: 0.22 });
     },
 
     /** PK戦の勝敗決着判定（5本勝負＋サドンデス） */
@@ -596,8 +584,7 @@
             bs.lastTeam = gk.team;
             bs.gkHoldTimer = 0.42;
             this.ball.setPosition(gk.x + Math.sin(gk.rotY) * 0.54, 1.09, gk.z + Math.cos(gk.rotY) * 0.54);
-            this.phase = 'playing';
-            this._emitHUD(true);
+            this.enterPhase('playing', { emitHUD: true });
             return;
           }
 

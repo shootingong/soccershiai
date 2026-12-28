@@ -395,15 +395,34 @@
         <button id="btn-sp-sim-exit" class="sim-top-btn sim-exit-btn" type="button">🏠 タイトルへ</button>
       </div>
 
-      <!-- 下部コントロールパネル（5種のセットプレーをすぐに体験！） -->
+      <!-- 1プレー区切り後のワンタップ誘導バー（上部バー直下に表示してキャラに被せない） -->
+      <div id="sp-sim-prompt" class="sp-sim-prompt hidden">
+        <span id="sp-sim-prompt-text" class="sp-prompt-text">✨ 1プレー おわり！</span>
+        <div class="sp-prompt-actions">
+          <button id="btn-sp-sim-prompt-retry" class="sp-prompt-btn" type="button">🔄 もういっかい</button>
+          <button id="btn-sp-sim-prompt-pick" class="sp-prompt-btn sp-prompt-pick" type="button">⚙️ えらぶ</button>
+        </div>
+      </div>
+
+      <!-- 下部コントロールパネル（5種のセットプレーを位置オプション付きで体験！） -->
       <div id="sp-sim-panel" class="sim-panel">
         <div class="sim-header">
           <span class="sim-title sp-sim-title">⚽ セットプレー れんしゅう</span>
-          <span class="sim-sub">えらんで すぐ チャレンジ！</span>
+          <span class="sim-sub">プレーを えらんで スタート！</span>
         </div>
 
-        <!-- チーム＆いちオプション -->
-        <div class="sim-options-row">
+        <!-- 5種のセットプレー選択ボタン -->
+        <div class="sim-team-label team-home-tag">🎯 れんしゅうする プレー（5しゅ）</div>
+        <div class="sp-sim-grid">
+          <button type="button" class="sim-shot-btn sp-btn-fk sp-selected" data-sp="freeKick">🎯 フリーキック</button>
+          <button type="button" class="sim-shot-btn sp-btn-gk" data-sp="goalKick">🥅 ゴールキック</button>
+          <button type="button" class="sim-shot-btn sp-btn-pk" data-sp="pk">⚡ PK</button>
+          <button type="button" class="sim-shot-btn sp-btn-ck" data-sp="cornerKick">🚩 コーナーキック</button>
+          <button type="button" class="sim-shot-btn sp-btn-ti" data-sp="throwIn">🙌 スローイン</button>
+        </div>
+
+        <!-- チーム＆いちオプション（プレー種別に応じて不要な位置を自動非表示） -->
+        <div class="sim-options-row sp-options-row">
           <div class="sim-opt-group">
             <span class="sim-opt-label">チーム</span>
             <div class="sim-seg" id="sp-sim-team-seg">
@@ -411,25 +430,19 @@
               <button type="button" class="sim-seg-btn" data-team="away">ライバル</button>
             </div>
           </div>
-          <div class="sim-opt-group">
+          <div class="sim-opt-group" id="sp-sim-pos-group">
             <span class="sim-opt-label">いち</span>
             <div class="sim-seg" id="sp-sim-pos-seg">
               <button type="button" class="sim-seg-btn" data-pos="left">ひだり</button>
-              <button type="button" class="sim-seg-btn active" data-pos="center">まんなか</button>
+              <button type="button" class="sim-seg-btn active" id="sp-sim-pos-center" data-pos="center">まんなか</button>
               <button type="button" class="sim-seg-btn" data-pos="right">みぎ</button>
             </div>
           </div>
         </div>
 
-        <!-- 5種のセットプレーボタン -->
-        <div class="sim-team-label team-home-tag">🎯 れんしゅうする プレーを えらぼう（5しゅ）</div>
-        <div class="sp-sim-grid">
-          <button type="button" class="sim-shot-btn sp-btn-fk" data-sp="freeKick">🎯 フリーキック</button>
-          <button type="button" class="sim-shot-btn sp-btn-gk" data-sp="goalKick">🥅 ゴールキック</button>
-          <button type="button" class="sim-shot-btn sp-btn-pk" data-sp="pk">⚡ PK</button>
-          <button type="button" class="sim-shot-btn sp-btn-ck" data-sp="cornerKick">🚩 コーナーキック</button>
-          <button type="button" class="sim-shot-btn sp-btn-ti" data-sp="throwIn">🙌 スローイン</button>
-        </div>
+        <button id="btn-sp-sim-start" class="primary-cta sp-sim-start-btn" type="button">
+          ▶ れんしゅう スタート！
+        </button>
       </div>
     </section>
 

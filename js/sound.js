@@ -767,28 +767,77 @@
       }
     }
 
+    /** AudioContext と BGM／実況用ゲインノードを1度だけ初期化 */
+    _ensureAudioContext() {
+      if (this.ctx) return true;
+      try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return false;
+        this.ctx = new AudioCtx();
+        this._createNoiseBuffer();
+        this.bgmMasterGain = this.ctx.createGain();
+        this.bgmMasterGain.gain.value = this.bgmEnabled ? 0.16 : 0.0001;
+        this.bgmMasterGain.connect(this.ctx.destination);
+
+        // 実況ボイス専用 GainNode（BGMよりクリアに際立たせる音量バランス）
+        this.voiceGain = this.ctx.createGain();
+        this.voiceGain.gain.value = 1.08;
+        this.voiceGain.connect(this.ctx.destination);
+
+        // ブラウザの音声許可・resume 完了タイミングで即座に BGM スケジューラを起動
+        this.ctx.onstatechange = () => {
+          if (this.ctx && this.ctx.state === 'running') {
+            this.bgmNextTime = this.ctx.currentTime + 0.04;
+            this._syncBgmScheduler();
+          } else {
+            this._syncBgmScheduler();
+          }
+        };
+        return true;
+      } catch (e) {
+        return false;
+      }
+    }
+
+    /** アプリ起動直後にタイトルBGMの自動再生を試みる（自動再生許可環境では無操作で即再生） */
+    tryAutoStartBgm() {
+      if (!this._ensureAudioContext() || !this.ctx) return;
+      if (this.ctx.state === 'running') {
+        this.bgmNextTime = this.ctx.currentTime + 0.04;
+        this._syncBgmScheduler();
+        return;
+      }
+      if (this.ctx.state === 'suspended') {
+        this.ctx.resume().then(() => {
+          if (this.ctx && this.ctx.state === 'running') {
+            this.bgmNextTime = this.ctx.currentTime + 0.04;
+            this._syncBgmScheduler();
+          }
+        }).catch(() => {
+          // 自動再生がブラウザ仕様でブロックされた場合は初回ユーザー操作時の unlock() で即開始
+        });
+      }
+    }
+
+    /** Web Audio が実行中（音を出せる状態）かどうかを返す */
+    isAudioRunning() {
+      return Boolean(this.ctx && this.ctx.state === 'running');
+    }
+
     /** ユーザー操作時に Web Audio・SpeechSynthesis・音声プリロードを有効化 */
     unlock() {
       try {
-        if (!this.ctx) {
-          const AudioCtx = window.AudioContext || window.webkitAudioContext;
-          if (AudioCtx) {
-            this.ctx = new AudioCtx();
-            this._createNoiseBuffer();
-            this.bgmMasterGain = this.ctx.createGain();
-            this.bgmMasterGain.gain.value = this.bgmEnabled ? 0.16 : 0.0001;
-            this.bgmMasterGain.connect(this.ctx.destination);
-
-            // 実況ボイス専用 GainNode（BGMよりクリアに際立たせる音量バランス）
-            this.voiceGain = this.ctx.createGain();
-            this.voiceGain.gain.value = 1.08;
-            this.voiceGain.connect(this.ctx.destination);
-          }
-        }
+        this._ensureAudioContext();
         if (this.ctx && this.ctx.state === 'suspended') {
-          this.ctx.resume().catch(() => {});
+          this.ctx.resume().then(() => {
+            if (this.ctx && this.ctx.state === 'running') {
+              this.bgmNextTime = this.ctx.currentTime + 0.04;
+              this._syncBgmScheduler();
+            }
+          }).catch(() => {});
+        } else if (this.ctx && this.ctx.state === 'running') {
+          this._syncBgmScheduler();
         }
-        this._syncBgmScheduler();
       } catch (e) {
         // 無視
       }
@@ -903,6 +952,7 @@
     _syncBgmScheduler() {
       const shouldRun = Boolean(
         this.ctx &&
+        this.ctx.state === 'running' &&
         this.bgmEnabled &&
         !this.bgmPaused &&
         !this.tabMuted &&

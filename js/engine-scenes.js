@@ -121,10 +121,7 @@
       }
 
       // ゴールパフォーマンス開始（6種バリエーションをランダム選出・最低2.5秒＆実況音声完走後にリプレイへ！）
-      this.phase = 'goalPerf';
-      this.phaseTimer = 2.55;
-      this.phaseMaxWait = 12.5;
-      this.voiceDoneDelay = 0.25;
+      this.enterPhase('goalPerf', { timer: 2.55, maxWait: 12.5, voiceDoneDelay: 0.25 });
 
       const perfInfo = this._setupGoalPerformance(team, scorer, goalX, goalZ, isSpecial);
 
@@ -574,11 +571,12 @@
         this.cb.onBanner(bannerMain, bannerSub, cardKind, null);
       }
 
-      this.phase = 'foulPause';
-      this.phaseTimer = refCardMode === 'secondYellow' ? 2.75 : (refCardMode ? 2.35 : 1.9);
-      this.phaseMaxWait = 9.5; // 約4秒のファウル／カード実況を確実に鳴らし切る上限
-      this.voiceDoneDelay = 0.25;
-      this._emitHUD(true);
+      this.enterPhase('foulPause', {
+        timer: refCardMode === 'secondYellow' ? 2.75 : (refCardMode ? 2.35 : 1.9),
+        maxWait: 9.5, // 約4秒のファウル／カード実況を確実に鳴らし切る上限
+        voiceDoneDelay: 0.25,
+        emitHUD: true
+      });
     },
 
     /** イエロー／レッドカード時に3D審判キャラをファウル選手前へ登場させる初期化 */
@@ -705,10 +703,9 @@
     },
 
     _finishMatch(winnerTeam, byPK) {
-      this.phase = 'finished';
+      this.enterPhase('finished');
       this.lastCountdownSec = 0;
       this.sound.setBgmTempo(1.0);
-      this._hideAllVisualGuides();
       this.sound.setBgm(winnerTeam === 'home' ? 'title' : null);
       this.sound.sfx('whistleLong');
       this.sound.say(winnerTeam === 'home' ? 'win' : 'lose', { priority: 3 });

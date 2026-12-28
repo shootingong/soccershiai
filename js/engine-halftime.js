@@ -302,7 +302,7 @@
           this.cb.onHalftime(true, this._buildBreakInfo(false));
         }
         if (this.phaseTimer <= 0) {
-          this.phase = 'halftimeReady';
+          this.enterPhase('halftimeReady');
           this.sound.sfx('cheer');
           this.stadium.triggerCrowdCheer(2.5);
           if (this.cb.onHalftime) {
@@ -315,8 +315,7 @@
     /** 各ピリオド間（後半前・延長前半前・延長後半前・PK戦前）の小休止アニメーションをセットアップ */
     _startHalftimeBreak(nextStage = 'secondHalf', forcedSetIdx = null) {
       this.pendingBreakNext = nextStage;
-      this.phase = 'halftimeAnim';
-      this.phaseTimer = this.halftimeTotalSec;
+      this.enterPhase('halftimeAnim', { timer: this.halftimeTotalSec });
       this.ball.clearSpecialAura();
       this.specialVfx.clear();
       this.netRip.reset();

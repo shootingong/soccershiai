@@ -55,7 +55,7 @@
       this.sound.setBgm('title');
 
       cs.demo = null;
-      this.phase = 'customSim';
+      this.enterPhase('customSim');
       this._setupCustomSimStage();
       this._applyAllCustomSimVisuals();
 
@@ -90,6 +90,7 @@
       if (this.weather) this.weather.setWeather('sunny');
       this.stadium.setWindFactor(1.0);
       this.stadium.applyTheme('day', this.scene, this.setup.lights, 'sunny');
+      if (this.stadium.disposeUnusedThemes) this.stadium.disposeUnusedThemes('day');
       if (this.stadium.resetEffects) this.stadium.resetEffects();
       this._visualsDirty = false;
     },

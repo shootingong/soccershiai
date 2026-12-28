@@ -28,6 +28,13 @@
     '#a855f7'  // 紫
   ];
 
+  // InstancedMesh 更新用の共通再利用オブジェクト（GCゼロ）
+  const _instDummy = new THREE.Object3D();
+  const _instCol = new THREE.Color();
+  const _instQuat = new THREE.Quaternion();
+  const _instSpineOff = new THREE.Vector3();
+  const _instSpineTilt = new THREE.Quaternion().setFromEuler(new THREE.Euler(-0.45, 0, 0));
+
   /**
    * 動的3Dリボンメッシュ（WebGLの1px線制限を回避し、どの端末でも極太＆鮮やかな軌跡を描画）
    * すべて事前確保バッファでGCゼロ更新
@@ -417,14 +424,23 @@
   }
 
   /**
-   * 龍／虎の炎ボディ（うねる連続セグメント＋背びれ炎）
+   * 龍／虎の炎ボディ（うねる連続セグメント＋背びれ炎を 2 InstancedMesh で一括描画）
    */
   function buildBeastBody(segCount, isTiger) {
     const group = new THREE.Group();
     const sphereGeo = new THREE.SphereGeometry(0.56, 8, 6);
     const spineGeo = new THREE.ConeGeometry(0.18, 0.68, 4);
-    const segs = [];
 
+    const bodyMat = new THREE.MeshBasicMaterial({
+      color: '#ffffff',
+      transparent: true,
+      opacity: 0.90
+    });
+    const bodyInst = new THREE.InstancedMesh(sphereGeo, bodyMat, segCount);
+    bodyInst.frustumCulled = false;
+
+    const spineIndices = [];
+    const segs = [];
     for (let i = 0; i < segCount; i++) {
       const frac = i / Math.max(1, segCount - 1);
       let col;
@@ -435,35 +451,40 @@
         // 龍は金→橙→鮮やかな紅蓮炎グラデーション（芝の上でもくすまず明るく発色！）
         col = frac < 0.35 ? '#fde047' : (frac < 0.70 ? '#fb923c' : '#ff3b00');
       }
-      const mat = new THREE.MeshBasicMaterial({
-        color: col,
-        transparent: true,
-        opacity: Math.max(0.55, 0.95 - frac * 0.36)
-      });
-      const segGroup = new THREE.Group();
-      const body = new THREE.Mesh(sphereGeo, mat);
-      body.scale.set(1.0, 0.92, 1.32);
-      segGroup.add(body);
+      bodyInst.setColorAt(i, _instCol.set(col));
+      _instDummy.position.set(0, -100, 0);
+      _instDummy.scale.setScalar(0);
+      _instDummy.updateMatrix();
+      bodyInst.setMatrixAt(i, _instDummy.matrix);
 
-      // 龍は鋭い炎の背びれ、虎は炎のたてがみトゲ
+      let spineIdx = -1;
       if (!isTiger || i % 2 === 0) {
-        const spMat = new THREE.MeshBasicMaterial({
-          color: isTiger ? '#fde047' : '#fef08a',
-          transparent: true,
-          opacity: Math.max(0.28, 0.85 - frac * 0.55)
-        });
-        const spine = new THREE.Mesh(spineGeo, spMat);
-        spine.position.set(0, 0.54, 0);
-        spine.rotation.x = -0.45;
-        segGroup.add(spine);
+        spineIdx = spineIndices.length;
+        spineIndices.push(i);
       }
-
-      segGroup.visible = false;
-      group.add(segGroup);
-      segs.push({ group: segGroup, baseScale: Math.max(0.26, 1.15 - frac * 0.82) });
+      segs.push({ baseScale: Math.max(0.26, 1.15 - frac * 0.82), spineIdx });
     }
+    bodyInst.instanceMatrix.needsUpdate = true;
+    if (bodyInst.instanceColor) bodyInst.instanceColor.needsUpdate = true;
+
+    const spineMat = new THREE.MeshBasicMaterial({
+      color: isTiger ? '#fde047' : '#fef08a',
+      transparent: true,
+      opacity: 0.78
+    });
+    const spineInst = new THREE.InstancedMesh(spineGeo, spineMat, Math.max(1, spineIndices.length));
+    spineInst.frustumCulled = false;
+    for (let s = 0; s < spineIndices.length; s++) {
+      _instDummy.position.set(0, -100, 0);
+      _instDummy.scale.setScalar(0);
+      _instDummy.updateMatrix();
+      spineInst.setMatrixAt(s, _instDummy.matrix);
+    }
+    spineInst.instanceMatrix.needsUpdate = true;
+
+    group.add(bodyInst, spineInst);
     group.visible = false;
-    return { group, segs };
+    return { group, bodyInst, spineInst, segs };
   }
 
   /**
@@ -779,15 +800,25 @@
     const flashDisc = new THREE.Mesh(new THREE.CircleGeometry(2.8, 20), flashMat);
     root.add(flashDisc);
 
-    const sparks = [];
+    // 紅蓮スパーク（16個を 1 InstancedMesh で軽量描画）
+    const SPARK_COUNT = 16;
     const sparkGeo = new THREE.ConeGeometry(0.12, 0.85, 4);
-    for (let i = 0; i < 16; i++) {
-      const sm = new THREE.MeshBasicMaterial({ color: i % 2 === 0 ? '#ef4444' : '#fecdd3', transparent: true, opacity: 0 });
-      const sp = new THREE.Mesh(sparkGeo, sm);
-      sp.visible = false;
-      root.add(sp);
-      sparks.push({ mesh: sp, mat: sm, vx: 0, vy: 0, vz: 0 });
+    const sparkMat = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0 });
+    const sparkInst = new THREE.InstancedMesh(sparkGeo, sparkMat, SPARK_COUNT);
+    sparkInst.frustumCulled = false;
+    sparkInst.visible = false;
+    const sparks = [];
+    for (let i = 0; i < SPARK_COUNT; i++) {
+      sparkInst.setColorAt(i, _instCol.set(i % 2 === 0 ? '#ef4444' : '#fecdd3'));
+      _instDummy.position.set(0, -100, 0);
+      _instDummy.scale.setScalar(0);
+      _instDummy.updateMatrix();
+      sparkInst.setMatrixAt(i, _instDummy.matrix);
+      sparks.push({ x: 0, y: 0, z: 0, rotZ: 0, vx: 0, vy: 0, vz: 0 });
     }
+    sparkInst.instanceMatrix.needsUpdate = true;
+    if (sparkInst.instanceColor) sparkInst.instanceColor.needsUpdate = true;
+    root.add(sparkInst);
 
     let active = false;
     let elapsed = 0;
@@ -802,6 +833,8 @@
         active = true;
         elapsed = 0;
 
+        sparkMat.opacity = 1;
+        sparkInst.visible = true;
         for (let i = 0; i < sparks.length; i++) {
           const sp = sparks[i];
           const ang = (i / sparks.length) * Math.PI * 2 + (Math.random() - 0.5) * 0.3;
@@ -809,15 +842,22 @@
           sp.vx = Math.cos(ang) * spd;
           sp.vy = Math.sin(ang) * spd;
           sp.vz = (Math.random() - 0.5) * 3.0;
-          sp.mesh.position.set((Math.random() - 0.5) * 2.2, (Math.random() - 0.5) * 2.2, 0);
-          sp.mesh.rotation.set(0, 0, ang - Math.PI / 2);
-          sp.mesh.visible = true;
-          sp.mat.opacity = 1;
+          sp.x = (Math.random() - 0.5) * 2.2;
+          sp.y = (Math.random() - 0.5) * 2.2;
+          sp.z = 0;
+          sp.rotZ = ang - Math.PI / 2;
+          _instDummy.position.set(sp.x, sp.y, sp.z);
+          _instDummy.rotation.set(0, 0, sp.rotZ);
+          _instDummy.scale.setScalar(1);
+          _instDummy.updateMatrix();
+          sparkInst.setMatrixAt(i, _instDummy.matrix);
         }
+        sparkInst.instanceMatrix.needsUpdate = true;
       },
       reset() {
         active = false;
         elapsed = 0;
+        sparkInst.visible = false;
         root.visible = false;
       },
       update(dt) {
@@ -853,17 +893,26 @@
           c.innerMat.opacity = 0.95 * fadeOut;
         }
 
-        // 紅蓮スパーク飛散
+        // 紅蓮スパーク飛散（1 InstancedMesh 更新）
         const spFade = Math.max(0, 1 - elapsed / 0.65);
-        for (let i = 0; i < sparks.length; i++) {
-          const sp = sparks[i];
-          sp.mesh.position.x += sp.vx * dt;
-          sp.mesh.position.y += sp.vy * dt;
-          sp.mesh.position.z += sp.vz * dt;
-          sp.vx *= 0.94;
-          sp.vy *= 0.94;
-          sp.mat.opacity = spFade;
-          if (spFade <= 0.01) sp.mesh.visible = false;
+        if (spFade <= 0.01) {
+          sparkInst.visible = false;
+        } else {
+          sparkMat.opacity = spFade;
+          for (let i = 0; i < sparks.length; i++) {
+            const sp = sparks[i];
+            sp.x += sp.vx * dt;
+            sp.y += sp.vy * dt;
+            sp.z += sp.vz * dt;
+            sp.vx *= 0.94;
+            sp.vy *= 0.94;
+            _instDummy.position.set(sp.x, sp.y, sp.z);
+            _instDummy.rotation.set(0, 0, sp.rotZ);
+            _instDummy.scale.setScalar(1);
+            _instDummy.updateMatrix();
+            sparkInst.setMatrixAt(i, _instDummy.matrix);
+          }
+          sparkInst.instanceMatrix.needsUpdate = true;
         }
       }
     };
@@ -892,33 +941,51 @@
 
     const rainbowHead = buildRainbowHead();
     const rainbowBands = RAINBOW_COLORS.map((col) => createDynamicRibbon(MAX_TRAIL_PTS, col, 0.94, false));
-    // 虹アーチ沿いに残るキラキラ星（16個）
-    const rainbowTrailStars = [];
+    // 虹アーチ沿いに残るキラキラ星（16個を 1 InstancedMesh で描画）
+    const RAINBOW_STAR_COUNT = 16;
     const trailStarGeo = new THREE.OctahedronGeometry(0.26, 0);
-    for (let i = 0; i < 16; i++) {
-      const m = new THREE.Mesh(
-        trailStarGeo,
-        new THREE.MeshBasicMaterial({ color: RAINBOW_COLORS[i % RAINBOW_COLORS.length], transparent: true, opacity: 0.95 })
-      );
-      m.visible = false;
-      root.add(m);
-      rainbowTrailStars.push(m);
+    const rainbowStarInst = new THREE.InstancedMesh(
+      trailStarGeo,
+      new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.95 }),
+      RAINBOW_STAR_COUNT
+    );
+    rainbowStarInst.frustumCulled = false;
+    rainbowStarInst.visible = false;
+    for (let i = 0; i < RAINBOW_STAR_COUNT; i++) {
+      rainbowStarInst.setColorAt(i, _instCol.set(RAINBOW_COLORS[i % RAINBOW_COLORS.length]));
+      _instDummy.position.set(0, -100, 0);
+      _instDummy.scale.setScalar(0);
+      _instDummy.updateMatrix();
+      rainbowStarInst.setMatrixAt(i, _instDummy.matrix);
     }
+    rainbowStarInst.instanceMatrix.needsUpdate = true;
+    if (rainbowStarInst.instanceColor) rainbowStarInst.instanceColor.needsUpdate = true;
+    root.add(rainbowStarInst);
 
     const meteorHead = buildMeteorHead();
     const meteorOuter = createDynamicRibbon(MAX_TRAIL_PTS, '#ea580c', 0.88, false);
     const meteorInner = createDynamicRibbon(MAX_TRAIL_PTS, '#9333ea', 0.92, false);
-    const meteorEmbers = [];
+    // 隕石の火の粉（16個を 1 InstancedMesh で描画）
+    const METEOR_EMBER_COUNT = 16;
     const emberGeo = new THREE.DodecahedronGeometry(0.26, 0);
-    for (let i = 0; i < 16; i++) {
-      const m = new THREE.Mesh(
-        emberGeo,
-        new THREE.MeshBasicMaterial({ color: i % 2 === 0 ? '#facc15' : '#a855f7', transparent: true, opacity: 0.94 })
-      );
-      m.visible = false;
-      root.add(m);
-      meteorEmbers.push(m);
+    const meteorEmberInst = new THREE.InstancedMesh(
+      emberGeo,
+      new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.94 }),
+      METEOR_EMBER_COUNT
+    );
+    meteorEmberInst.frustumCulled = false;
+    meteorEmberInst.visible = false;
+    for (let i = 0; i < METEOR_EMBER_COUNT; i++) {
+      meteorEmberInst.setColorAt(i, _instCol.set(i % 2 === 0 ? '#facc15' : '#a855f7'));
+      _instDummy.position.set(0, -100, 0);
+      _instDummy.scale.setScalar(0);
+      _instDummy.updateMatrix();
+      meteorEmberInst.setMatrixAt(i, _instDummy.matrix);
     }
+    meteorEmberInst.instanceMatrix.needsUpdate = true;
+    if (meteorEmberInst.instanceColor) meteorEmberInst.instanceColor.needsUpdate = true;
+    root.add(meteorEmberInst);
+
     // 隕石が上空頂点へ達したときの銀河フラッシュリング（くっきり紫金リング）
     const apexRingMat = new THREE.MeshBasicMaterial({
       color: '#a855f7',
@@ -934,17 +1001,26 @@
     const hurricaneHead = buildHurricaneHead();
     const hurricaneBlack = createDynamicRibbon(MAX_TRAIL_PTS, '#090912', 0.86, false);
     const hurricaneViolet = createDynamicRibbon(MAX_TRAIL_PTS, '#6d28d9', 0.78, false);
-    const hurricaneRings = [];
+    // 黒い風リング（10個を 1 InstancedMesh で描画）
+    const HURRICANE_RING_COUNT = 10;
     const hRingGeo = new THREE.TorusGeometry(1.1, 0.11, 6, 18);
-    for (let i = 0; i < 10; i++) {
-      const m = new THREE.Mesh(
-        hRingGeo,
-        new THREE.MeshBasicMaterial({ color: i % 2 === 0 ? '#0b0b14' : '#4c1d95', transparent: true, opacity: 0.72, depthWrite: false })
-      );
-      m.visible = false;
-      root.add(m);
-      hurricaneRings.push(m);
+    const hurricaneRingInst = new THREE.InstancedMesh(
+      hRingGeo,
+      new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.72, depthWrite: false }),
+      HURRICANE_RING_COUNT
+    );
+    hurricaneRingInst.frustumCulled = false;
+    hurricaneRingInst.visible = false;
+    for (let i = 0; i < HURRICANE_RING_COUNT; i++) {
+      hurricaneRingInst.setColorAt(i, _instCol.set(i % 2 === 0 ? '#0b0b14' : '#4c1d95'));
+      _instDummy.position.set(0, -100, 0);
+      _instDummy.scale.setScalar(0);
+      _instDummy.updateMatrix();
+      hurricaneRingInst.setMatrixAt(i, _instDummy.matrix);
     }
+    hurricaneRingInst.instanceMatrix.needsUpdate = true;
+    if (hurricaneRingInst.instanceColor) hurricaneRingInst.instanceColor.needsUpdate = true;
+    root.add(hurricaneRingInst);
 
     const crimsonHead = buildCrimsonHead();
     const crimsonOuter = createDynamicRibbon(MAX_TRAIL_PTS, '#dc2626', 0.88, false);
@@ -991,18 +1067,18 @@
 
       rainbowHead.group.visible = false;
       rainbowBands.forEach((b) => b.clear());
-      rainbowTrailStars.forEach((s) => { s.visible = false; });
+      rainbowStarInst.visible = false;
 
       meteorHead.group.visible = false;
       meteorOuter.clear();
       meteorInner.clear();
-      meteorEmbers.forEach((e) => { e.visible = false; });
+      meteorEmberInst.visible = false;
       apexRing.visible = false;
 
       hurricaneHead.group.visible = false;
       hurricaneBlack.clear();
       hurricaneViolet.clear();
-      hurricaneRings.forEach((r) => { r.visible = false; });
+      hurricaneRingInst.visible = false;
 
       crimsonHead.group.visible = false;
       crimsonOuter.clear();
@@ -1037,7 +1113,7 @@
       }
     }
 
-    /** 龍・虎の体セグメントを軌跡に沿ってうねらせながら配置 */
+    /** 龍・虎の体セグメントを軌跡に沿ってうねらせながら InstancedMesh で一括配置 */
     function updateBeastBodySegments(bodyObj, isTiger, tNow) {
       if (headOnlyMode || trailCount < 2) {
         bodyObj.group.visible = false;
@@ -1045,13 +1121,19 @@
       }
       bodyObj.group.visible = true;
       const segs = bodyObj.segs;
+      const bodyInst = bodyObj.bodyInst;
+      const spineInst = bodyObj.spineInst;
       const maxSpan = Math.min(trailCount - 1, 28);
       for (let i = 0; i < segs.length; i++) {
         const seg = segs[i];
         const frac = (i + 1) / (segs.length + 1);
         const fIdx = (trailCount - 1) - frac * maxSpan;
         if (fIdx < 0) {
-          seg.group.visible = false;
+          _instDummy.position.set(0, -100, 0);
+          _instDummy.scale.setScalar(0);
+          _instDummy.updateMatrix();
+          bodyInst.setMatrixAt(i, _instDummy.matrix);
+          if (seg.spineIdx >= 0) spineInst.setMatrixAt(seg.spineIdx, _instDummy.matrix);
           continue;
         }
         const i0 = Math.max(0, Math.floor(fIdx));
@@ -1076,20 +1158,30 @@
         const wave = Math.sin(tNow * (isTiger ? 18 : 14) - i * 0.72) * slitherAmp;
         const waveY = Math.cos(tNow * 11 - i * 0.55) * (isTiger ? 0.08 : 0.16) * frac;
 
-        seg.group.position.set(
-          px + tmpRight.x * wave,
-          Math.max(0.32, py + waveY),
-          pz + tmpRight.z * wave
-        );
-        seg.group.lookAt(
-          seg.group.position.x + dirX,
-          seg.group.position.y + dirY,
-          seg.group.position.z + dirZ
-        );
+        const cx = px + tmpRight.x * wave;
+        const cy = Math.max(0.32, py + waveY);
+        const cz = pz + tmpRight.z * wave;
         const pulse = 1.0 + Math.sin(tNow * 22 - i * 0.8) * 0.12;
-        seg.group.scale.setScalar(seg.baseScale * pulse);
-        seg.group.visible = true;
+        const sc = seg.baseScale * pulse;
+
+        _instDummy.position.set(cx, cy, cz);
+        _instDummy.lookAt(cx + dirX, cy + dirY, cz + dirZ);
+        _instQuat.copy(_instDummy.quaternion);
+        _instDummy.scale.set(sc * 1.0, sc * 0.92, sc * 1.32);
+        _instDummy.updateMatrix();
+        bodyInst.setMatrixAt(i, _instDummy.matrix);
+
+        if (seg.spineIdx >= 0) {
+          _instSpineOff.set(0, 0.54 * sc, 0).applyQuaternion(_instQuat);
+          _instDummy.position.set(cx + _instSpineOff.x, cy + _instSpineOff.y, cz + _instSpineOff.z);
+          _instDummy.quaternion.copy(_instQuat).multiply(_instSpineTilt);
+          _instDummy.scale.setScalar(sc);
+          _instDummy.updateMatrix();
+          spineInst.setMatrixAt(seg.spineIdx, _instDummy.matrix);
+        }
       }
+      bodyInst.instanceMatrix.needsUpdate = true;
+      spineInst.instanceMatrix.needsUpdate = true;
     }
 
     return {
@@ -1134,13 +1226,13 @@
           thunderCore.clear();
           thunderSub.clear();
           rainbowBands.forEach((b) => b.clear());
-          rainbowTrailStars.forEach((s) => { s.visible = false; });
+          rainbowStarInst.visible = false;
           meteorOuter.clear();
           meteorInner.clear();
-          meteorEmbers.forEach((e) => { e.visible = false; });
+          meteorEmberInst.visible = false;
           hurricaneBlack.clear();
           hurricaneViolet.clear();
-          hurricaneRings.forEach((r) => { r.visible = false; });
+          hurricaneRingInst.visible = false;
           crimsonOuter.clear();
           crimsonCore.clear();
         }
@@ -1303,22 +1395,31 @@
                 taperHead: 1.0
               });
             }
-            // 虹に沿ってキラキラ星を散りばめる
-            for (let i = 0; i < rainbowTrailStars.length; i++) {
-              const st = rainbowTrailStars[i];
-              const idx = Math.floor((i / rainbowTrailStars.length) * (trailCount - 1));
-              if (trailCount < 3 || idx >= trailCount - 1) {
-                st.visible = false;
-                continue;
+            // 虹に沿ってキラキラ星を散りばめる（1 InstancedMesh 更新）
+            if (trailCount < 3) {
+              rainbowStarInst.visible = false;
+            } else {
+              for (let i = 0; i < RAINBOW_STAR_COUNT; i++) {
+                const idx = Math.floor((i / RAINBOW_STAR_COUNT) * (trailCount - 1));
+                if (idx >= trailCount - 1) {
+                  _instDummy.position.set(0, -100, 0);
+                  _instDummy.scale.setScalar(0);
+                  _instDummy.updateMatrix();
+                  rainbowStarInst.setMatrixAt(i, _instDummy.matrix);
+                  continue;
+                }
+                const pt = trailPts[idx];
+                const ox = Math.sin(i * 5.7 + clockTime * 4) * 0.55;
+                const oy = Math.cos(i * 4.3 + clockTime * 5) * 0.78;
+                _instDummy.position.set(pt.x + ox, Math.max(0.4, pt.y + oy), pt.z);
+                _instDummy.rotation.set(clockTime * 5 + i, clockTime * 7, 0);
+                const tw = 0.55 + Math.abs(Math.sin(clockTime * 12 + i * 1.7)) * 0.85;
+                _instDummy.scale.setScalar(tw);
+                _instDummy.updateMatrix();
+                rainbowStarInst.setMatrixAt(i, _instDummy.matrix);
               }
-              const pt = trailPts[idx];
-              const ox = Math.sin(i * 5.7 + clockTime * 4) * 0.55;
-              const oy = Math.cos(i * 4.3 + clockTime * 5) * 0.78;
-              st.position.set(pt.x + ox, Math.max(0.4, pt.y + oy), pt.z);
-              st.rotation.set(clockTime * 5 + i, clockTime * 7, 0);
-              const tw = 0.55 + Math.abs(Math.sin(clockTime * 12 + i * 1.7)) * 0.85;
-              st.scale.setScalar(tw);
-              st.visible = true;
+              rainbowStarInst.instanceMatrix.needsUpdate = true;
+              rainbowStarInst.visible = true;
             }
           }
           return;
@@ -1339,23 +1440,32 @@
           if (!headOnlyMode) {
             meteorOuter.update(trailPts, trailCount, { halfW: 0.78, camera, time: clockTime, taperTail: 0.12, taperHead: 1.05 });
             meteorInner.update(trailPts, trailCount, { halfW: 0.36, camera, time: clockTime, taperTail: 0.08, taperHead: 0.92 });
-            for (let i = 0; i < meteorEmbers.length; i++) {
-              const em = meteorEmbers[i];
-              const idx = Math.floor((i / meteorEmbers.length) * (trailCount - 1));
-              if (trailCount < 3 || idx >= trailCount - 1) {
-                em.visible = false;
-                continue;
+            if (trailCount < 3) {
+              meteorEmberInst.visible = false;
+            } else {
+              for (let i = 0; i < METEOR_EMBER_COUNT; i++) {
+                const idx = Math.floor((i / METEOR_EMBER_COUNT) * (trailCount - 1));
+                if (idx >= trailCount - 1) {
+                  _instDummy.position.set(0, -100, 0);
+                  _instDummy.scale.setScalar(0);
+                  _instDummy.updateMatrix();
+                  meteorEmberInst.setMatrixAt(i, _instDummy.matrix);
+                  continue;
+                }
+                const pt = trailPts[idx];
+                const spread = (1 - idx / Math.max(1, trailCount - 1)) * 1.35 + 0.25;
+                _instDummy.position.set(
+                  pt.x + Math.sin(i * 9.1 + clockTime * 6) * spread,
+                  Math.max(0.35, pt.y + Math.cos(i * 7.3 + clockTime * 5) * spread),
+                  pt.z + Math.sin(i * 5.3) * 0.4
+                );
+                _instDummy.rotation.set(clockTime * 8 + i, clockTime * 6, 0);
+                _instDummy.scale.setScalar(0.5 + (idx / Math.max(1, trailCount - 1)) * 0.85);
+                _instDummy.updateMatrix();
+                meteorEmberInst.setMatrixAt(i, _instDummy.matrix);
               }
-              const pt = trailPts[idx];
-              const spread = (1 - idx / Math.max(1, trailCount - 1)) * 1.35 + 0.25;
-              em.position.set(
-                pt.x + Math.sin(i * 9.1 + clockTime * 6) * spread,
-                Math.max(0.35, pt.y + Math.cos(i * 7.3 + clockTime * 5) * spread),
-                pt.z + Math.sin(i * 5.3) * 0.4
-              );
-              em.rotation.set(clockTime * 8 + i, clockTime * 6, 0);
-              em.scale.setScalar(0.5 + (idx / Math.max(1, trailCount - 1)) * 0.85);
-              em.visible = true;
+              meteorEmberInst.instanceMatrix.needsUpdate = true;
+              meteorEmberInst.visible = true;
             }
           }
           return;
@@ -1384,22 +1494,31 @@
             hurricaneViolet.update(trailPts, trailCount, {
               halfW: 0.26, camera, spiralOffset: 0.52, spiralPhase: Math.PI, time: clockTime, taperTail: 0.15, taperHead: 0.92
             });
-            // 螺旋の軌跡に沿って回転する黒い風リングを配置
-            for (let i = 0; i < hurricaneRings.length; i++) {
-              const hr = hurricaneRings[i];
-              const idx = Math.floor(((i + 1) / (hurricaneRings.length + 1)) * (trailCount - 1));
-              if (trailCount < 4 || idx >= trailCount - 1) {
-                hr.visible = false;
-                continue;
+            // 螺旋の軌跡に沿って回転する黒い風リングを配置（1 InstancedMesh 更新）
+            if (trailCount < 4) {
+              hurricaneRingInst.visible = false;
+            } else {
+              for (let i = 0; i < HURRICANE_RING_COUNT; i++) {
+                const idx = Math.floor(((i + 1) / (HURRICANE_RING_COUNT + 1)) * (trailCount - 1));
+                if (idx >= trailCount - 1) {
+                  _instDummy.position.set(0, -100, 0);
+                  _instDummy.scale.setScalar(0);
+                  _instDummy.updateMatrix();
+                  hurricaneRingInst.setMatrixAt(i, _instDummy.matrix);
+                  continue;
+                }
+                const pt = trailPts[idx];
+                const next = trailPts[Math.min(trailCount - 1, idx + 1)];
+                _instDummy.position.set(pt.x, pt.y, pt.z);
+                _instDummy.lookAt(next.x, next.y, next.z);
+                _instDummy.rotateZ(clockTime * 18 + i);
+                const frac = idx / Math.max(1, trailCount - 1);
+                _instDummy.scale.setScalar(0.55 + (1 - frac) * 0.85);
+                _instDummy.updateMatrix();
+                hurricaneRingInst.setMatrixAt(i, _instDummy.matrix);
               }
-              const pt = trailPts[idx];
-              const next = trailPts[Math.min(trailCount - 1, idx + 1)];
-              hr.position.set(pt.x, pt.y, pt.z);
-              hr.lookAt(next.x, next.y, next.z);
-              hr.rotateZ(clockTime * 18 + i);
-              const frac = idx / Math.max(1, trailCount - 1);
-              hr.scale.setScalar(0.55 + (1 - frac) * 0.85);
-              hr.visible = true;
+              hurricaneRingInst.instanceMatrix.needsUpdate = true;
+              hurricaneRingInst.visible = true;
             }
           }
           return;
