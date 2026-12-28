@@ -223,6 +223,7 @@
         team: 'home',
         dur: 1.08,
         pGoalLine: 0.68,
+        catchWindow: 0.30,
         shockColor: '#f97316',
         cutinTheme: 'dragon'
       },
@@ -232,6 +233,7 @@
         team: 'home',
         dur: 1.18,
         pGoalLine: 0.70,
+        catchWindow: 0.28,
         shockColor: '#fde047',
         cutinTheme: 'thunder'
       },
@@ -241,6 +243,7 @@
         team: 'home',
         dur: 1.26,
         pGoalLine: 0.72,
+        catchWindow: 0.28,
         shockColor: '#38bdf8',
         cutinTheme: 'rainbow'
       },
@@ -250,6 +253,7 @@
         team: 'home',
         dur: 1.48,
         pGoalLine: 0.76,
+        catchWindow: 0.26,
         shockColor: '#c084fc',
         cutinTheme: 'meteor'
       }

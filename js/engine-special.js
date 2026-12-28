@@ -41,6 +41,7 @@
       if (this.cb.onBannerHide) this.cb.onBannerHide();
       if (this.cb.onCutinHide) this.cb.onCutinHide();
       if (this.cb.onReplayState) this.cb.onReplayState(false, 0);
+      if (this.cb.onSimCatchState) this.cb.onSimCatchState('hidden');
       if (this.cb.onSimState) this.cb.onSimState(true, false);
     },
 
@@ -50,6 +51,7 @@
       this.returnToTitle();
       if (this.cb.onBannerHide) this.cb.onBannerHide();
       if (this.cb.onCutinHide) this.cb.onCutinHide();
+      if (this.cb.onSimCatchState) this.cb.onSimCatchState('hidden');
       if (this.cb.onSimState) this.cb.onSimState(false, false);
     },
 
@@ -83,6 +85,7 @@
       if (this.cb.onBannerHide) this.cb.onBannerHide();
       if (this.cb.onCutinHide) this.cb.onCutinHide();
       if (this.cb.onReplayState) this.cb.onReplayState(false, 0);
+      if (this.cb.onSimCatchState) this.cb.onSimCatchState('hidden');
       this._setupSimIdleScene();
       if (this.cb.onSimState) this.cb.onSimState(true, false);
     },
@@ -177,8 +180,12 @@
 
       this.tension[team] = this.cfg.TENSION.max;
       this.forceSpecialShotId = shotDef.id;
-      this.forceSpecialClashMode = clashMode === 'break' ? 'break' : (clashMode === 'save' ? 'save' : 'none');
+      this.forceSpecialClashMode =
+        clashMode === 'break' ? 'break'
+        : (clashMode === 'save' ? 'save'
+          : (clashMode === 'timing' ? 'timing' : 'none'));
 
+      if (this.cb.onSimCatchState) this.cb.onSimCatchState('hidden');
       this.enterPhase('playing');
       if (this.cb.onSimState) this.cb.onSimState(true, true);
       this._initiateShot(shooter);
@@ -355,6 +362,7 @@
       this.sound.sfx('catch');
       this.sound.say('specialClash', { priority: 3 });
 
+      if (this.cb.onSimCatchState) this.cb.onSimCatchState('hidden');
       if (this.cb.onBanner) {
         this.cb.onBanner('⚡ とめたが…!?', 'ボールが まだ ブルブルしてる!!', 'clashTop', null);
       }

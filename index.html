@@ -340,6 +340,17 @@
         <button id="btn-sim-skip" class="skip-replay-btn sim-skip-btn" type="button">⏭️ とばす</button>
       </div>
 
+      <!-- タイミングキャッチ練習中オーバーレイ（試合中と同じ右下配置で練習できる！） -->
+      <div id="sim-catch-bar" class="sim-catch-bar hidden">
+        <div id="sim-catch-guide" class="play-guide-pill guide-chance">🧤 めのまえに きたら キャッチ！をタップ!!</div>
+        <div class="sim-catch-btn-slot">
+          <button id="btn-sim-catch" class="pass-circle-btn special-catch-ready" type="button" aria-label="タイミングよく ひっさつシュートを キャッチ！">
+            <span id="btn-sim-catch-icon" class="pass-circle-icon">🧤</span>
+            <span id="btn-sim-catch-label" class="pass-circle-label">キャッチ！</span>
+          </button>
+        </div>
+      </div>
+
       <!-- 下部コントロールパネル（技をタップすると即座に発動し、演出中は自動で隠れて3Dを全面表示） -->
       <div id="sim-panel" class="sim-panel">
         <div class="sim-header">
@@ -358,11 +369,12 @@
             </div>
           </div>
           <div class="sim-opt-group">
-            <span class="sim-opt-label">キーパーしょうぶ</span>
-            <div class="sim-seg" id="sim-clash-seg">
+            <span class="sim-opt-label">しょうぶ</span>
+            <div class="sim-seg sim-seg-4" id="sim-clash-seg">
               <button type="button" class="sim-seg-btn active" data-clash="none">そのまま</button>
               <button type="button" class="sim-seg-btn" data-clash="break">ふっとばし</button>
               <button type="button" class="sim-seg-btn" data-clash="save">キャッチ</button>
+              <button type="button" class="sim-seg-btn sim-seg-timing" data-clash="timing">🧤 タイミング</button>
             </div>
           </div>
         </div>
@@ -516,43 +528,43 @@
           <div class="howto-step-card step-pass">
             <div class="howto-step-icon">👟</div>
             <div class="howto-step-body">
-              <div class="howto-step-head">パス ＆ コンボ</div>
-              <p><strong>まえにパス</strong> か みかたタップで パス！<br />3れんぞくで <strong>コンボ!!</strong> しば2タップで <strong>うきだま！</strong></p>
+              <div class="howto-step-head">パス・クロス・コンボ</div>
+              <p><strong>まえにパス</strong> か みかたタップで パス！ 3れんぞくで <strong>コンボ!!</strong><br />ゴールちかくは <strong>センタリング</strong>！ しば2タップで <strong>うきだま！</strong></p>
             </div>
           </div>
           <div class="howto-step-card step-dash">
             <div class="howto-step-icon">🏃</div>
             <div class="howto-step-body">
               <div class="howto-step-head">いどう ＆ ダッシュ</div>
-              <p>しばをタップで そこへいどう！<br /><strong>ながおし</strong>すると もっと はやく はしる！</p>
+              <p>しばをタップで そこへいどう！ <strong>ながおし</strong>で <strong>ダッシュ！</strong><br />まもりのときも みかた<strong>ながおし</strong>で ダッシュついげき！</p>
             </div>
           </div>
           <div class="howto-step-card step-shoot">
             <div class="howto-step-icon">⚽</div>
             <div class="howto-step-body">
               <div class="howto-step-head">シュート ＆ ひっさつ</div>
-              <p>ゴール か <strong>シュート</strong>ボタンで シュート！<br />リングまんたんで <strong>ひっさつシュート!!</strong></p>
+              <p>ゴール か <strong>シュート</strong>ボタン！（うきだま中は <strong>ダイレクト!</strong>）<br />ゲージまんたんで <strong>ひっさつ!!</strong> まけてると たまりやすい！</p>
             </div>
           </div>
           <div class="howto-step-card step-slide">
             <div class="howto-step-icon">💨</div>
             <div class="howto-step-body">
-              <div class="howto-step-head">ボールを うばう</div>
-              <p>きいろリングの みかたタップで <strong>うばう！</strong><br /><strong>ながおし</strong>すると ダッシュで おいかけるよ！</p>
+              <div class="howto-step-head">うばう ＆ ファウルちゅうい</div>
+              <p><strong>うばう</strong>ボタン か きいろリングのみかたタップで <strong>スライディング！</strong><br />うしろからだと <strong>ファウル</strong>（FK・PK・カード）になるよ！</p>
             </div>
           </div>
           <div class="howto-step-card step-catch">
             <div class="howto-step-icon">🧤</div>
             <div class="howto-step-body">
-              <div class="howto-step-head">キーパー キャッチ</div>
-              <p>ふつうのシュートは みどりボタン！<br />ひっさつは めのまえで <strong>キャッチ！</strong>で ブルブルしょうぶ！</p>
+              <div class="howto-step-head">キャッチ ＆ ひっさつキャッチ</div>
+              <p>ふつうのシュートは ボール か みどりボタンで <strong>キャッチ！</strong><br />ライバルの<strong>ひっさつ</strong>は めのまえで <strong>キャッチ！</strong>で <strong>ブルブルしょうぶ!!</strong></p>
             </div>
           </div>
           <div class="howto-step-card step-rule">
-            <div class="howto-step-icon">🏆</div>
+            <div class="howto-step-icon">📋</div>
             <div class="howto-step-body">
-              <div class="howto-step-head">しあいルール</div>
-              <p>ぜんはん・こうはん（1ふん半 か 3ふん）！<br />おなじ てんなら <strong>えんちょう → PKせん！</strong></p>
+              <div class="howto-step-head">さくせん ＆ しあいルール</div>
+              <p>みぎうえで <strong>3つのさくせん</strong>きりかえ！ セットプレーも ひだりボタンOK！<br />1ふん半／3ふんの ぜん・こうはん、どうてんは <strong>えんちょう→PK！</strong></p>
             </div>
           </div>
         </div>

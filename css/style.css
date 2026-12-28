@@ -2371,22 +2371,22 @@ body {
 
 /* あそびかた1ページモーダル（子供向けに明るくパッと読めるデザイン） */
 .howto-card {
-  width: min(94vw, 560px);
-  padding: 20px 16px 18px;
+  width: min(95vw, 600px);
+  padding: 18px 14px 16px;
   border-color: #0284c7;
 }
 
 .howto-title {
-  font-size: 28px;
+  font-size: 26px;
   color: #0284c7;
-  margin-bottom: 14px;
+  margin-bottom: 12px;
 }
 
 .howto-list-grid {
   display: grid;
   grid-template-columns: repeat(2, 1fr);
-  gap: 10px;
-  margin-bottom: 16px;
+  gap: 9px;
+  margin-bottom: 14px;
 }
 
 .howto-step-card {
@@ -2394,9 +2394,9 @@ body {
   flex-direction: column;
   align-items: center;
   text-align: center;
-  gap: 5px;
-  padding: 12px 10px;
-  border-radius: 18px;
+  gap: 4px;
+  padding: 10px 9px;
+  border-radius: 16px;
   border: 2.5px solid #0f172a;
   background: #f0f9ff;
 }
@@ -2409,22 +2409,22 @@ body {
 .howto-step-card.step-rule  { background: #ffe4e6; }
 
 .howto-step-icon {
-  font-size: 32px;
+  font-size: 28px;
   line-height: 1.05;
 }
 
 .howto-step-head {
-  font-size: 15px;
+  font-size: 14px;
   font-weight: 900;
   color: #0f172a;
-  margin-bottom: 2px;
+  margin-bottom: 1px;
 }
 
 .howto-step-body p {
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 800;
   color: #334155;
-  line-height: 1.44;
+  line-height: 1.4;
 }
 
 .howto-step-body strong {
@@ -2525,6 +2525,43 @@ body {
 
 .sim-skip-btn {
   position: static;
+}
+
+/* シミュレーター用タイミングキャッチバー（試合中の右下パスボタン位置に揃えて練習しやすく） */
+.sim-catch-bar {
+  --shoot-ring-size: clamp(104px, 15.5vw, 126px);
+  --action-btn-size: calc(var(--shoot-ring-size) * 0.78);
+  pointer-events: none;
+  margin-top: auto;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 0 4px 6px 2px;
+}
+
+.sim-catch-btn-slot {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  /* 試合中の右隣シュートボタン分だけ左へ寄せ、実戦と全く同じ親指位置に揃える */
+  padding-right: calc(var(--shoot-ring-size) + 14px);
+  pointer-events: none;
+}
+
+.sim-seg-4 {
+  gap: 4px;
+}
+
+.sim-seg-4 .sim-seg-btn {
+  padding: 8px 9px;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.sim-seg-btn.sim-seg-timing.active {
+  background: linear-gradient(180deg, #4ade80 0%, #16a34a 100%);
+  color: #ffffff;
 }
 
 .sim-panel {

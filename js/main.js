@@ -117,6 +117,11 @@
     const simReplayBar = document.getElementById('sim-replay-bar');
     const simReplayBadge = document.getElementById('sim-replay-badge');
     const btnSimSkip = document.getElementById('btn-sim-skip');
+    const simCatchBar = document.getElementById('sim-catch-bar');
+    const simCatchGuide = document.getElementById('sim-catch-guide');
+    const btnSimCatch = document.getElementById('btn-sim-catch');
+    const btnSimCatchIcon = document.getElementById('btn-sim-catch-icon');
+    const btnSimCatchLabel = document.getElementById('btn-sim-catch-label');
     const simDistBtns = document.querySelectorAll('#sim-dist-seg .sim-seg-btn');
     const simClashBtns = document.querySelectorAll('#sim-clash-seg .sim-seg-btn');
     const simShotBtns = document.querySelectorAll('#sim-panel .sim-shot-btn');
@@ -797,6 +802,45 @@
           replayBadge.textContent = labelText || `📺 リプレイ ${passNum} / 2`;
         }
       },
+      onSimCatchState(mode) {
+        if (!simCatchBar || !btnSimCatch) return;
+        const visible = mode && mode !== 'hidden';
+        simCatchBar.classList.toggle('hidden', !visible);
+        if (!visible) return;
+        btnSimCatch.classList.toggle('special-catch-ready', mode === 'ready');
+        btnSimCatch.classList.toggle('special-catch-mode', mode === 'active');
+        btnSimCatch.classList.toggle('special-catch-just', mode === 'just');
+        btnSimCatch.classList.toggle('standby', mode === 'miss');
+        if (mode === 'active') {
+          btnSimCatchIcon.textContent = '🧤';
+          btnSimCatchLabel.textContent = 'キャッチ！';
+          if (simCatchGuide) {
+            simCatchGuide.textContent = '🧤 キーパーの めのまえに きたら キャッチ！をタップ!!';
+            simCatchGuide.className = 'play-guide-pill guide-direct-ready';
+          }
+        } else if (mode === 'ready') {
+          btnSimCatchIcon.textContent = '🧤';
+          btnSimCatchLabel.textContent = 'キャッチ！';
+          if (simCatchGuide) {
+            simCatchGuide.textContent = '🧤 タイミングキャッチ じゅんび！ めのまえで タップ！';
+            simCatchGuide.className = 'play-guide-pill guide-chance';
+          }
+        } else if (mode === 'just') {
+          btnSimCatchIcon.textContent = '✨';
+          btnSimCatchLabel.textContent = 'ナイス!!';
+          if (simCatchGuide) {
+            simCatchGuide.textContent = '⚡ ジャスト!! ブルブル しょうぶ だ!!';
+            simCatchGuide.className = 'play-guide-pill guide-chance';
+          }
+        } else if (mode === 'miss') {
+          btnSimCatchIcon.textContent = '💦';
+          btnSimCatchLabel.textContent = 'はやい!';
+          if (simCatchGuide) {
+            simCatchGuide.textContent = '💦 タイミングが はやかった…!!';
+            simCatchGuide.className = 'play-guide-pill guide-defense';
+          }
+        }
+      },
       onSimState(inSim, isPlaying) {
         if (!simOverlay) return;
         simOverlay.classList.toggle('hidden', !inSim);
@@ -804,6 +848,7 @@
         if (btnSimPick) btnSimPick.classList.toggle('hidden', !inSim || !isPlaying);
         if (!inSim || !isPlaying) {
           if (simReplayBar) simReplayBar.classList.add('hidden');
+          if (simCatchBar) simCatchBar.classList.add('hidden');
         }
       },
       onSetPieceSimPrompt: setSetPieceSimPrompt,
@@ -1215,6 +1260,14 @@
         engine.skipReplay();
       });
     }
+    if (btnSimCatch) {
+      btnSimCatch.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        if (btnSimCatch.classList.contains('standby')) return;
+        SoccerGame.Sound.unlock();
+        engine.triggerSpecialCatchAttempt();
+      });
+    }
     simDistBtns.forEach((btn) => {
       btn.addEventListener('click', () => {
         simDistMode = btn.getAttribute('data-dist') || 'mid';
@@ -1567,6 +1620,7 @@
       if (howtoScreen) howtoScreen.classList.add('hidden');
       if (simOverlay) simOverlay.classList.add('hidden');
       if (simReplayBar) simReplayBar.classList.add('hidden');
+      if (simCatchBar) simCatchBar.classList.add('hidden');
       if (spSimOverlay) spSimOverlay.classList.add('hidden');
       setSetPieceSimPrompt(false, '');
       if (customSimOverlay) customSimOverlay.classList.add('hidden');
