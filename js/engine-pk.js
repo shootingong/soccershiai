@@ -46,6 +46,7 @@
       this.ball.clearSpecialAura();
       this.specialVfx.clear();
       this.catchRing.group.visible = false;
+      if (this.pkCourseTarget) this.pkCourseTarget.hide();
       this.replay.clear();
 
       const turn = kicker.team; // 'home'（北ゴールへ蹴る）または 'away'（南ゴールへ蹴る）
@@ -135,6 +136,7 @@
       this.ball.clearSpecialAura();
       this.specialVfx.clear();
       this.catchRing.group.visible = false;
+      if (this.pkCourseTarget) this.pkCourseTarget.hide();
 
       const goalZ = this.pk.goalZ;
       const spotZ = goalZ + this.PITCH.penaltySpotD;
@@ -195,7 +197,7 @@
         if (this.cb.onPKUpdate) this.cb.onPKUpdate(true, this.pk, 'キミのキック！ ゴールの ねらうばしょを タップ！');
       } else {
         this.enterPhase('pkAim', { timer: 1.1 }); // 敵は1.1秒後に蹴ってくる
-        if (this.cb.onPKUpdate) this.cb.onPKUpdate(true, this.pk, 'ライバルのキック！ とんでくるボールを タップでキャッチ！');
+        if (this.cb.onPKUpdate) this.cb.onPKUpdate(true, this.pk, 'ライバルのキック！ ゴールわくないの 〇を タップでキャッチ！');
       }
       this._emitHUD(true);
     },
@@ -233,10 +235,11 @@
       this.sound.sfx('kick');
       this.goalTapGuide.group.visible = false;
 
-      // GKが両手ダイブで確実にボールへ触れる枠内コースへ収める
-      const safeX = clamp(aimX, -(halfGW - 0.85), halfGW - 0.85);
-      const safeY = clamp(aimY, 0.72, this.PITCH.goalHeight - 0.75);
+      // GKが両手ダイブで確実に触れ、かつコース〇表示がゴール枠内へ綺麗に収まる範囲にクランプ
+      const safeX = clamp(aimX, -(halfGW - 1.05), halfGW - 1.05);
+      const safeY = clamp(aimY, 0.92, this.PITCH.goalHeight - 0.92);
       const saveZ = goalZ + inSign * 0.95; // GKの立ち位置と完全一致（ピッチ内側）
+      const netEndZ = goalZ + outSign * 1.55; // ゴール時の奥ネット着弾位置
 
       const bs = this.ballState;
       bs.mode = 'shot';
@@ -245,11 +248,13 @@
       bs.caughtByTap = false;
       bs.gkDove = false;
       const speedMult = this._rollNormalBallSpeedMult();
-      const baseDur = this.pk.turn === 'away' ? 1.12 : 0.78;
+      const baseDur = this.pk.turn === 'away' ? 1.22 : 0.78;
       bs.t = 0;
       bs.speedMult = speedMult;
       bs.dur = baseDur / speedMult; // PK通常シュートも0.5〜1.0倍のランダム速度
-      bs.pGkPlane = 0.82; // p=0.82 でちょうどGKの手元Z面（saveZ）を通過
+      bs.pGkPlane = 0.80; // p=0.80 でちょうどGKの手元Z面（saveZ）を通過
+      // ボールがゴールライン（goalZ）を越える正確な進行度（この手前まで〇タップでキャッチOK）
+      bs.pGoalLine = bs.pGkPlane + (1 - bs.pGkPlane) * (0.95 / (0.95 + 1.55));
       bs.pkAimX = safeX;
       bs.pkAimY = safeY;
       bs.pkSaveZ = saveZ;
@@ -257,40 +262,86 @@
       bs.pkOutSign = outSign;
       bs.startPos.set(0, this.ball.radius, spotZ);
       bs.goalCrossPos.set(safeX, safeY, saveZ);
-      bs.endPos.set(safeX, safeY * 0.92, goalZ + outSign * 1.55); // ゴール時の奥ネット着弾位置
+      bs.endPos.set(safeX, safeY * 0.92, netEndZ);
       bs.arcH = 0.55;
+
+      // フェーズ遷移でガイドを一括クリアした後に、敵PK時のみゴール枠内の「〇」ターゲットを表示
+      this.enterPhase('pkShot');
+      this.catchRing.group.visible = false;
 
       if (this.pk.turn === 'home') {
         // 敵GKの読み：30%でコースを読んでセーブ、70%でゴール
         bs.willScore = Math.random() < 0.70;
+        if (this.pkCourseTarget) this.pkCourseTarget.hide();
       } else {
-        // 敵PK：タップできなければ75%で決められる（タップできれば確実にGKがボールへ飛びついてセーブ）
-        bs.willScore = Math.random() < 0.75;
-        this.catchRing.group.visible = true;
+        // 敵PK：ゴール枠内のシュートコースへ「〇」を表示し、ボールがゴールに入る前までに〇をタップすればキャッチ！
+        bs.willScore = true;
+        if (this.pkCourseTarget) {
+          this.pkCourseTarget.show(safeX, safeY, goalZ + inSign * 1.12);
+        }
       }
-      this.enterPhase('pkShot');
+      this._emitHUD(true);
     },
 
-    /** 敵PK時のキャッチタップ判定（GKライン通過後はワープ取消しない） */
-    _tryPKCatchTap(clientX, clientY, fromButton) {
+    /** 敵PK時のゴール枠内「〇」タップによるキャッチ判定（ボールがゴールに入る前まで受付） */
+    _tryPKCatchTap(clientX, clientY) {
       if (this.pk.tapSaved) return;
       const bs = this.ballState;
       const p = bs.t / Math.max(0.05, bs.dur);
-      if (p >= bs.pGkPlane) return;
-      if (!fromButton) {
-        const hitBall = this._isTapNearWorld(clientX, clientY, this.ball.group.position.x, this.ball.group.position.y, this.ball.group.position.z, 105);
-        if (!hitBall) return;
+      const ballZ = this.ball.group.position.z;
+      const beforeGoalLine = ((ballZ - bs.pkGoalZ) * bs.pkOutSign < 0) && (p < bs.pGoalLine);
+      if (!beforeGoalLine) return;
+
+      // 1. ゴール枠内の〇中心との2D投影距離で判定
+      const targetZ = bs.pkGoalZ - bs.pkOutSign * 1.12;
+      let hitTarget = this._isTapNearWorld(clientX, clientY, bs.pkAimX, bs.pkAimY, targetZ, 82);
+
+      // 2. 3Dレイキャストでゴール面との交点距離もチェック（縦画面・距離差によらず見た目通りの〇当たり判定）
+      if (!hitTarget) {
+        const rect = this._getCanvasRect();
+        this._tapNdc.set(
+          ((clientX - rect.left) / rect.width) * 2 - 1,
+          -((clientY - rect.top) / rect.height) * 2 + 1
+        );
+        this._tapRay.setFromCamera(this._tapNdc, this.camera);
+        if (!this._pkTargetPlane) this._pkTargetPlane = new THREE.Plane();
+        if (!this._pkPlaneNormal) this._pkPlaneNormal = new THREE.Vector3(0, 0, 1);
+        this._pkTargetPlane.set(this._pkPlaneNormal, -targetZ);
+        if (this._tapRay.ray.intersectPlane(this._pkTargetPlane, this._tapHit)) {
+          const d3 = Math.hypot(this._tapHit.x - bs.pkAimX, this._tapHit.y - bs.pkAimY);
+          if (d3 <= 1.32) hitTarget = true;
+        }
       }
+      if (!hitTarget) return;
+
       this.pk.tapSaved = true;
       bs.caughtByTap = true;
       bs.willScore = false;
+      if (this.pkCourseTarget) this.pkCourseTarget.hide();
 
-      // 既にダイブ開始済み、またはGKライン到着直前（0.55秒以内）なら即座に正確な座標へダイブし直す
-      // 早めにタップされた場合は、到着0.44秒前の自然なタイミングでダイブが発動する
       const keeper = this.pk.keeper;
+      const keeperFaceSign = (bs.pkOutSign < 0) ? 1 : -1;
+      this.particles.spawnBurst(bs.pkAimX, bs.pkAimY, bs.pkSaveZ, 22);
+
+      // GK面をわずかに過ぎた直後〜ゴールライン直前のギリギリタップなら、その場で飛びついて即キャッチ確定！
+      if (p >= bs.pGkPlane) {
+        bs.gkDove = true;
+        keeper.rotY = bs.pkOutSign < 0 ? 0 : Math.PI;
+        keeper.char.root.rotation.y = keeper.rotY;
+        keeper.char.playAction('keeperDive', {
+          startX: keeper.char.bodyRoot.position.x,
+          hitX: bs.pkAimX * keeperFaceSign,
+          hitY: bs.pkAimY,
+          dur: 0.16,
+          loop: false
+        });
+        this._finishPKKick(false);
+        return;
+      }
+
+      // GKライン到達前：既にダイブ開始済み、または到着0.55秒以内なら即座に正確な〇座標へダイブ軌道修正
       const timeToSave = Math.max(0.14, bs.dur * bs.pGkPlane - bs.t);
       if (bs.gkDove || timeToSave <= 0.55) {
-        const keeperFaceSign = (bs.pkOutSign < 0) ? 1 : -1;
         bs.gkDove = true;
         keeper.rotY = bs.pkOutSign < 0 ? 0 : Math.PI;
         keeper.char.root.rotation.y = keeper.rotY;
@@ -304,12 +355,14 @@
       }
 
       this.sound.sfx('catch');
-      this._spawnComicPop('ナイスセーブ!!', this.ball.group.position.x, this.ball.group.position.y + 1.0, this.ball.group.position.z, 'catch');
+      this._spawnComicPop('ナイスセーブ!!', bs.pkAimX, bs.pkAimY + 0.9, bs.pkSaveZ, 'catch');
+      this._emitHUD(true);
     },
 
     /** PKキックの成否確定処理（試合中PK／PK戦の両方に対応） */
     _finishPKKick(scored) {
       this.catchRing.group.visible = false;
+      if (this.pkCourseTarget) this.pkCourseTarget.hide();
       const turn = this.pk.turn;
       const bs = this.ballState;
       const goalZ = this.pk.goalZ;
@@ -465,8 +518,8 @@
           this.phaseTimer -= dt;
           if (this.phaseTimer <= 0) {
             const side = Math.random() < 0.5 ? -1 : 1;
-            const aimX = side * (1.4 + Math.random() * (this.PITCH.goalWidth * 0.3));
-            const aimY = 0.8 + Math.random() * 2.0;
+            const aimX = side * (0.75 + Math.random() * 2.45);
+            const aimY = 0.95 + Math.random() * 1.70;
             this._launchPKShot(aimX, aimY);
           }
         }
@@ -499,12 +552,14 @@
           this.replay.record(dt, this.players, this.ball);
         }
 
-        if (this.pk.turn === 'away' && !this.pk.tapSaved && p < bs.pGkPlane) {
-          this.catchRing.group.visible = true;
-          this.catchRing.group.position.copy(this.ball.group.position);
-          this.catchRing.ring1.rotation.z += dt * 6;
-        } else {
-          this.catchRing.group.visible = false;
+        this.catchRing.group.visible = false;
+        const beforeGoalLine = ((bz - bs.pkGoalZ) * bs.pkOutSign < 0) && (p < bs.pGoalLine);
+        if (this.pk.turn === 'away' && !this.pk.tapSaved && beforeGoalLine) {
+          if (this.pkCourseTarget) {
+            this.pkCourseTarget.update(this.clockTime, clamp(p / Math.max(0.05, bs.pGoalLine), 0, 1));
+          }
+        } else if (this.pkCourseTarget) {
+          this.pkCourseTarget.hide();
         }
 
         // GKライン到達の約0.44秒前にGKがダイブ開始

@@ -86,6 +86,10 @@
       this.catchRing = SoccerGame.MatchAssets.createCatchTargetRing();
       this.scene.add(this.catchRing.group);
 
+      // PK守備時：ゴール枠内に相手シュートコースを表示する「〇」タップターゲット
+      this.pkCourseTarget = SoccerGame.MatchAssets.createPKCourseTarget();
+      this.scene.add(this.pkCourseTarget.group);
+
       // サッカーボール（soccer3d-kit の createBall を活用）
       this.ballPreset = 'b_normal';
       this.homeUniform = 'u_japan';
@@ -701,6 +705,7 @@
     /** 試合中の3Dガイド（足元リング・頭上マーカー・ダッシュゲージ・ゴールガイド・キャッチリング）を一括非表示 */
     _hideAllVisualGuides() {
       if (this.catchRing) this.catchRing.group.visible = false;
+      if (this.pkCourseTarget) this.pkCourseTarget.hide();
       if (this.goalTapGuide) this.goalTapGuide.group.visible = false;
       for (let i = 0; i < this.players.length; i++) {
         const p = this.players[i];
@@ -908,7 +913,7 @@
         return;
       }
       if (this.phase === 'pkShot' && this.pk.turn === 'away') {
-        this._tryPKCatchTap(clientX, clientY, false);
+        this._tryPKCatchTap(clientX, clientY);
         return;
       }
 
@@ -1517,13 +1522,9 @@
       return best;
     }
 
-    /** 「キャッチ！」ボタン（または飛来ボールタップ） */
+    /** 「キャッチ！」ボタン（または飛来ボールタップ：通常試合中の敵通常シュート専用） */
     triggerCatchButton() {
       if (this.paused) return;
-      if (this.phase === 'pkShot' && this.pk.turn === 'away') {
-        this._tryPKCatchTap(0, 0, true);
-        return;
-      }
       if (this.phase !== 'playing') return;
       if (this.ballState.mode !== 'shot' || this.ballState.shotTeam !== 'away' || this.ballState.isSpecial) return;
       if (this.ballState.caughtByTap || this.ballState.goalLineChecked) return;
@@ -4211,7 +4212,9 @@
         uiMode = 'pkEnemyAim';
       } else if (this.phase === 'pkShot' && this.pk.turn === 'away') {
         const pkProg = bs.t / Math.max(0.05, bs.dur);
-        uiMode = (!this.pk.tapSaved && pkProg < bs.pGkPlane) ? 'catch' : 'pkEnemyAim';
+        const beforeGoal = ((this.ball.group.position.z - bs.pkGoalZ) * bs.pkOutSign < 0) && (pkProg < (bs.pGoalLine || 0.89));
+        // PK守備時は右下「タップでキャッチ!!」ボタンを出さず、ゴール枠内の〇タップ専用にする
+        uiMode = (!this.pk.tapSaved && beforeGoal) ? 'pkEnemyShot' : 'pkEnemyAim';
       } else if (this.phase === 'cutin' && this.pendingSpecialShot && this.pendingSpecialShot.team === 'away' && !this.simMode) {
         uiMode = 'specialCatchReady';
       } else if (this.phase === 'specialClash') {

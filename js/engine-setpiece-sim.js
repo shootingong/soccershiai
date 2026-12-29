@@ -32,6 +32,7 @@
       this.netRip.reset();
       this._clearMoveTarget();
       this.catchRing.group.visible = false;
+      if (this.pkCourseTarget) this.pkCourseTarget.hide();
       this.goalTapGuide.group.visible = false;
       this.specialClash.active = false;
       this.pendingSpecialShot = null;
@@ -79,6 +80,7 @@
       this.netRip.reset();
       this._clearMoveTarget();
       this.catchRing.group.visible = false;
+      if (this.pkCourseTarget) this.pkCourseTarget.hide();
       this.goalTapGuide.group.visible = false;
       this.specialClash.active = false;
       this.pendingSpecialShot = null;
@@ -138,6 +140,7 @@
       this.netRip.reset();
       this._clearMoveTarget();
       this.catchRing.group.visible = false;
+      if (this.pkCourseTarget) this.pkCourseTarget.hide();
       this.goalTapGuide.group.visible = false;
       this.specialClash.active = false;
       this.pendingSpecialShot = null;

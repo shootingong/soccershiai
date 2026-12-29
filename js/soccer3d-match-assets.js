@@ -1744,6 +1744,95 @@
     return { group, ring1, ring2 };
   }
 
+  /** PK守備時にゴール枠内の相手シュートコースへ表示する「〇」タップターゲット */
+  function createPKCourseTarget() {
+    const group = new THREE.Group();
+    group.name = 'PKCourseTarget';
+
+    // うっすら光る内側の半透明円盤（ネットや芝生に埋もれず「〇」の位置が一目で分かる）
+    const fillMat = new THREE.MeshBasicMaterial({
+      color: '#4ade80',
+      transparent: true,
+      opacity: 0.28,
+      side: THREE.DoubleSide,
+      depthWrite: false
+    });
+    const fillDisc = new THREE.Mesh(new THREE.CircleGeometry(0.84, 32), fillMat);
+    fillDisc.renderOrder = 10;
+
+    // 外側のくっきりした鮮やかな〇リング
+    const outerMat = new THREE.MeshBasicMaterial({
+      color: '#4ade80',
+      transparent: true,
+      opacity: 0.96,
+      side: THREE.DoubleSide,
+      depthWrite: false
+    });
+    const outerRing = new THREE.Mesh(new THREE.RingGeometry(0.76, 0.96, 36), outerMat);
+    outerRing.position.z = 0.01;
+    outerRing.renderOrder = 11;
+
+    // 内側の明るいイエローリング（コントラスト強調）
+    const innerMat = new THREE.MeshBasicMaterial({
+      color: '#fde047',
+      transparent: true,
+      opacity: 0.95,
+      side: THREE.DoubleSide,
+      depthWrite: false
+    });
+    const innerRing = new THREE.Mesh(new THREE.RingGeometry(0.56, 0.66, 32), innerMat);
+    innerRing.position.z = 0.02;
+    innerRing.renderOrder = 12;
+
+    // 外からキュッと収縮して注目を引く誘導パルスリング
+    const pulseMat = new THREE.MeshBasicMaterial({
+      color: '#ffffff',
+      transparent: true,
+      opacity: 0.85,
+      side: THREE.DoubleSide,
+      depthWrite: false
+    });
+    const pulseRing = new THREE.Mesh(new THREE.RingGeometry(0.96, 1.07, 36), pulseMat);
+    pulseRing.position.z = 0.03;
+    pulseRing.renderOrder = 13;
+
+    group.add(fillDisc, outerRing, innerRing, pulseRing);
+    group.visible = false;
+
+    return {
+      group,
+      fillDisc,
+      outerRing,
+      innerRing,
+      pulseRing,
+      fillMat,
+      outerMat,
+      innerMat,
+      pulseMat,
+      show(x, y, z) {
+        group.position.set(x, y, z);
+        group.scale.setScalar(1.0);
+        pulseRing.scale.setScalar(1.35);
+        pulseMat.opacity = 0.85;
+        group.visible = true;
+      },
+      hide() {
+        group.visible = false;
+      },
+      update(clockTime, progress01) {
+        if (!group.visible) return;
+        const beat = 1.0 + Math.sin(clockTime * 14) * 0.06;
+        outerRing.scale.setScalar(beat);
+        innerRing.scale.setScalar(1.0 - Math.sin(clockTime * 14) * 0.04);
+        // 残り時間に合わせて外側の誘導リングが〇へ収縮する（押しどきが直感的に分かる）
+        const rem = Math.max(0, Math.min(1, 1 - (progress01 || 0)));
+        pulseRing.scale.setScalar(0.96 + rem * 0.65);
+        pulseMat.opacity = 0.35 + rem * 0.55;
+        fillMat.opacity = 0.24 + Math.sin(clockTime * 14) * 0.08;
+      }
+    };
+  }
+
   /** 地面タップ波紋リング（パス先・スライディング指令・タップ反応） */
   function createTapPulseRing() {
     const mesh = new THREE.Mesh(
@@ -2390,6 +2479,7 @@
     createRefereeCharacter,
     createGoalTapGuide,
     createCatchTargetRing,
+    createPKCourseTarget,
     createTapPulseRing,
     createMoveTargetMarker,
     createNetRipEffect,

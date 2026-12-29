@@ -686,8 +686,11 @@
           guideText = '🥅 キミの PK！ ゴール か PKボタンを タップ！';
           guideCls += ' guide-pk';
         } else if (state.isMatchPK && state.uiMode === 'pkEnemyAim') {
-          guideText = '🧤 ライバルの PK！ とんでくる ボールを キャッチ！';
+          guideText = '🧤 ライバルの PK！ でてくる 〇を タップで キャッチ！';
           guideCls += ' guide-pk';
+        } else if (state.isMatchPK && state.uiMode === 'pkEnemyShot') {
+          guideText = '⭕ ゴールわくないの 〇を タップで キャッチ!!';
+          guideCls += ' guide-direct-ready';
         } else if (isDirectReady) {
           guideText = '✅ よやく OK！ ボールに あわせて ジャンプシュート！';
           guideCls += ' guide-direct-ready';
@@ -1026,6 +1029,7 @@
             hideCircleBtn:
               isCatch ||
               state.uiMode === 'pkEnemyAim' ||
+              state.uiMode === 'pkEnemyShot' ||
               state.phase === 'pkIntro' ||
               state.phase === 'pkResultWait' ||
               state.uiMode === 'specialClash' ||
