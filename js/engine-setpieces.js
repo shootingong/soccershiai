@@ -191,6 +191,8 @@
         spotZ,
         aiTimer: team === 'away' ? 2.15 : 0
       };
+      this._resetPassCombo();
+      this._resetPossessionProgress(team, { grace: team === 'home' });
 
       this.enterPhase('freeKick');
       this.moveMarker.show(spotX, spotZ);
@@ -446,6 +448,8 @@
         side: cSide,
         aiTimer: team === 'away' ? 1.35 : 0
       };
+      this._resetPassCombo();
+      this._resetPossessionProgress(team, { grace: team === 'home' });
       this.enterPhase('cornerKick');
       this.moveMarker.show(spotX, spotZ);
       this.tapPulse.trigger(spotX, spotZ, team === 'home' ? '#fde047' : '#ef4444');
@@ -558,6 +562,8 @@
         side: gSide,
         aiTimer: team === 'away' ? 1.35 : 0
       };
+      this._resetPassCombo();
+      this._resetPossessionProgress(team, { grace: team === 'home' });
       this.enterPhase('goalKick');
       this.moveMarker.show(spotX, spotZ);
       this.tapPulse.trigger(spotX, spotZ, team === 'home' ? '#38bdf8' : '#ef4444');
@@ -751,6 +757,8 @@
         side: tSide,
         aiTimer: team === 'away' ? 1.35 : 0
       };
+      this._resetPassCombo();
+      this._resetPossessionProgress(team, { grace: team === 'home' });
       this.enterPhase('throwIn');
       this.moveMarker.show(tSide * (this.PITCH.halfW - 0.6), spotZ);
       this.tapPulse.trigger(tSide * (this.PITCH.halfW - 0.6), spotZ, team === 'home' ? '#fde047' : '#ef4444');

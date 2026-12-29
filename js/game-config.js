@@ -73,7 +73,26 @@
     enemyDirectShotChance: 0.45, // 敵のゴール前クロス時にヘディング／ボレーで直接合わせてくる確率（45%）
     enemySlideInterval: 3.3,// 敵がスライディングを仕掛ける目安間隔（秒）
     stunDurationSteal: 1.15,// ボールを奪われて転んだときの硬直（秒）
-    stunDurationMiss: 0.85  // スライディング空振り時の硬直（秒）
+    stunDurationMiss: 0.85, // スライディング空振り時の硬直（秒）
+    // 自陣滞留・鳥かご潰し用ハイプレス設定（標準バランス）
+    highPress: {
+      buildupGraceSec: 1.5,       // GKキャッチ・セットプレー・奪取直後のビルドアップ猶予（秒）
+      ownHalfTriggerZ: 0.0,       // 自陣判定ライン（Z > 0）
+      resetOppHalfZ: -2.0,        // 敵陣侵入でリセットするZライン（Z <= -2.0）
+      stage1Sec: 3.0,             // ハイプレス開始秒数（3秒〜）
+      stage2Sec: 6.0,             // 全力ゲーゲンプレス開始秒数（6秒〜）
+      normalChaseCount: 2,        // 通常プレス人数（1人寄せ＋1人パスコース牽制）
+      stage1ChaseCount: 3,        // ハイプレス人数（1人寄せ＋2人パスコース封鎖）
+      stage2ChaseCount: 4,        // 全力プレス人数（1人寄せ＋3人パスコース封鎖）
+      graceSpeedMult: 0.88,       // ビルドアップ猶予中の牽制速度倍率
+      farApproachSpeedMult: 1.42, // 12m以上離れているときの間合い詰めスプリント倍率（約4.4 m/s）
+      stage1SpeedMult: 1.48,      // ハイプレス速度倍率（約4.6 m/s：ドリブルを大きく上回る猛追）
+      stage2SpeedMult: 1.72,      // 全力プレス速度倍率（約5.3 m/s：鳥かごを確実に包囲奪取）
+      stage1SlideInterval: 2.2,   // ハイプレス時の敵スライディング間隔（秒）
+      stage2SlideInterval: 1.35,  // 全力プレス時の敵スライディング間隔（秒）
+      stage1InterceptBonus: 1.8,  // ハイプレス時のパス飛翔中インターセプト反応半径ボーナス（m）
+      stage2InterceptBonus: 3.4   // 全力プレス時のパス飛翔中インターセプト反応半径ボーナス（m）
+    }
   };
 
   /** 長押しダッシュ＆各選手スタミナゲージ設定 */
@@ -103,6 +122,12 @@
     onGoalConceded: 15,     // 失点時の闘志（「ぜったい取り返すぞ！」）
     onBallStolen: 5,        // ボールを奪われたときの悔しさ（控えめ）
     onPassIntercepted: 4,   // パスをカットされたときの悔しさ（控えめ）
+    // 反則ペナルティ＆自陣パス稼ぎ防止ルール
+    onFoulPenalty: 5,       // ファウルをした側のテンション減少（-5%）
+    ownHalfDeepZ: 18.0,     // 自陣深いエリア（ゴール前〜PA周辺）の境界Z
+    ownHalfMinForwardGain: 4.0, // 自陣内でテンション＆コンボ対象になる最低前進距離（m）
+    ownHalfDeepMinForwardGain: 6.0, // 自陣深いエリアから前進と認める最低前進距離（m）
+    maxOwnHalfPassGainsPerPossession: 2, // 1ポゼッション内で自陣パスからテンション獲得できる上限回数
     // 点差に応じた獲得倍率（時間経過以外のアクション上昇に適用）
     scoreDiffMult: {
       behind2Plus: 1.60,    // 2点以上負け：ぎゃくてんパワー大
@@ -122,6 +147,7 @@
   const PASS_COMBO = {
     triggerCount: 3,       // 3回連続パス成功で「🔥 コンボパス!!」発動
     maxBonusCount: 5,      // 1回の攻撃で追加ボーナスが入るコンボ上限（荒稼ぎ防止）
+    maxCyclesPerPossession: 1, // 1ポゼッション内でコンボ大型ボーナスを発動できる上限サイクル数
     timeoutSec: 7.5,       // ドリブル保持のままこの秒数パスしないとコンボ終了
     bonusAtTrigger: 8,     // 3コンボ達成時の追加テンション（通常パス+3と合わせて+11%）
     bonusPerExtra: 6,      // 4・5コンボ目の追加テンション（通常パス+3と合わせて+9%）

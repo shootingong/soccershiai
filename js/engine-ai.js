@@ -57,8 +57,13 @@
   }
   const _tmpTopDefs = [];
   const _tmpChasers = [];
+  const _tmpHomeMates = [];
   const _shadowSlotMap = new Map();
-  const _enemyChaseSet = new Set();
+  const _enemyPressTargetMap = new Map();
+  const _pressGoalSlots = [];
+  for (let _i = 0; _i < 6; _i++) {
+    _pressGoalSlots.push({ x: 0, z: 0, speedMult: 1.0 });
+  }
 
   // ソート用共有基準座標＆モジュール比較関数（フレーム内クロージャ生成を排除）
   let _sortRefX = 0;
@@ -98,6 +103,7 @@
     supportAnchor: null,
     hasShadowMap: false,
     hasEnemyChase: false,
+    highPressStage: 0,
     ballZRatio: 0,
     homeLineShift: 0,
     awayLineShift: 0
@@ -481,37 +487,54 @@
         this.enemySpecialHoldTimer = 0;
       }
 
-      // 敵AIのスライディング判断（自チームがボール保持時）
+      // 敵AIのスライディング判断（自チームがボール保持時・ハイプレス段階に応じて積極性アップ）
       if (carrier && carrier.team === 'home') {
-        this.enemySlideCooldown -= dt;
-        if (this.enemySlideCooldown <= 0) {
-          let nearestEnemy = null;
-          let minD = 5.2;
-          for (let i = 0; i < this.awayPlayers.length; i++) {
-            const e = this.awayPlayers[i];
-            if (e.sentOff || e.isGK || e.stunTimer > 0 || e.slideTimer > 0) continue;
-            const d = dist2D(e.x, e.z, carrier.x, carrier.z);
-            if (d < minD) {
-              minD = d;
-              nearestEnemy = e;
+        const hp = this.cfg.DEFENSE.highPress || {};
+        const stage = this.homeHighPressStage || 0;
+        const inGrace = (this.homePressGraceTimer || 0) > 0;
+        const baseSlideInterval = stage >= 2
+          ? (hp.stage2SlideInterval || 1.35)
+          : (stage === 1 ? (hp.stage1SlideInterval || 2.2) : this.cfg.DEFENSE.enemySlideInterval);
+        const jitterMax = stage >= 2 ? 0.45 : (stage === 1 ? 0.65 : 1.1);
+
+        // ハイプレス段階が上がった瞬間に長いクールダウンが残っていれば短縮クランプ
+        if (stage >= 1 && this.enemySlideCooldown > baseSlideInterval) {
+          this.enemySlideCooldown = baseSlideInterval * 0.65;
+        }
+
+        if (!inGrace) {
+          this.enemySlideCooldown -= dt;
+          if (this.enemySlideCooldown <= 0) {
+            let nearestEnemy = null;
+            let minD = stage >= 1 ? 5.8 : 5.2;
+            for (let i = 0; i < this.awayPlayers.length; i++) {
+              const e = this.awayPlayers[i];
+              if (e.sentOff || e.isGK || e.stunTimer > 0 || e.slideTimer > 0) continue;
+              const d = dist2D(e.x, e.z, carrier.x, carrier.z);
+              if (d < minD) {
+                minD = d;
+                nearestEnemy = e;
+              }
             }
-          }
-          if (nearestEnemy) {
-            this._startSlidingTackle(nearestEnemy, carrier);
-            this.enemySlideCooldown = this.cfg.DEFENSE.enemySlideInterval + Math.random() * 1.1;
-          } else {
-            this.enemySlideCooldown = 0.45;
+            if (nearestEnemy) {
+              this._startSlidingTackle(nearestEnemy, carrier);
+              this.enemySlideCooldown = baseSlideInterval + Math.random() * jitterMax;
+            } else {
+              this.enemySlideCooldown = stage >= 1 ? 0.25 : 0.45;
+            }
           }
         }
       }
     },
 
-    /** 並走守備スロット＆敵チェイス対象セットを再利用バッファで準備（GCゼロ） */
+    /** 並走守備スロット＆敵チェイス／パスコース遮断セットを再利用バッファで準備（GCゼロ） */
     _prepareDefenseMarkerSets(carrier, awayTactic) {
       _shadowSlotMap.clear();
-      _enemyChaseSet.clear();
+      _enemyPressTargetMap.clear();
       let hasShadowMap = false;
       let hasEnemyChase = false;
+      const halfW = this.PITCH.halfW;
+      const halfL = this.PITCH.halfL;
 
       if (carrier && carrier.team === 'away') {
         const shadowMax = this.getHomeTacticDef().defShadowCount || 3;
@@ -535,21 +558,84 @@
         hasShadowMap = _tmpTopDefs.length > 0;
       }
 
-      if (carrier && carrier.team === 'home') {
-        const chaseMax = awayTactic.chaseMax || 2;
+      // 自チーム攻撃中（保持中・パス飛翔中）：距離15m上限を撤廃し、ピッチ全域で段階的ハイプレス＆パスコース遮断
+      const bs = this.ballState;
+      const pressAnchor = (carrier && carrier.team === 'home')
+        ? carrier
+        : ((bs.mode === 'pass' || bs.mode === 'lobPass') && bs.lastTeam === 'home' && bs.toPlayer && !bs.toPlayer.sentOff ? bs.toPlayer : null);
+
+      if (pressAnchor) {
+        const hp = this.cfg.DEFENSE.highPress || {};
+        const stage = this.homeHighPressStage || 0;
+        const inGrace = (this.homePressGraceTimer || 0) > 0;
+        let chaseMax;
+        let speedMult;
+        if (stage >= 2) {
+          chaseMax = Math.max(awayTactic.chaseMax || 2, hp.stage2ChaseCount || 4);
+          speedMult = hp.stage2SpeedMult || 1.32;
+        } else if (stage === 1) {
+          chaseMax = Math.max(awayTactic.chaseMax || 2, hp.stage1ChaseCount || 3);
+          speedMult = hp.stage1SpeedMult || 1.18;
+        } else if (inGrace) {
+          chaseMax = 1;
+          speedMult = hp.graceSpeedMult || 0.88;
+        } else {
+          chaseMax = Math.max(awayTactic.chaseMax || 2, hp.normalChaseCount || 2);
+          speedMult = 1.00;
+        }
+
         _tmpChasers.length = 0;
         for (let i = 0; i < this.awayPlayers.length; i++) {
           const p = this.awayPlayers[i];
-          if (!p.sentOff && !p.isGK && p.stunTimer <= 0 && p.slideTimer <= 0 && dist2D(p.x, p.z, carrier.x, carrier.z) < 15) {
+          if (!p.sentOff && !p.isGK && p.stunTimer <= 0 && p.slideTimer <= 0) {
             _tmpChasers.push(p);
           }
         }
-        _sortRefX = carrier.x;
-        _sortRefZ = carrier.z;
+        _sortRefX = pressAnchor.x;
+        _sortRefZ = pressAnchor.z;
         _tmpChasers.sort(_compareByDistToRef);
-        const limit = Math.min(chaseMax, _tmpChasers.length);
+        const limit = Math.min(chaseMax, _tmpChasers.length, _pressGoalSlots.length);
+
+        // 2人目以降がパスコースを塞ぐための自チーム近場パス候補を距離順に収集
+        _tmpHomeMates.length = 0;
+        if (limit > 1) {
+          for (let i = 0; i < this.homePlayers.length; i++) {
+            const m = this.homePlayers[i];
+            if (m.sentOff || m.isGK || m === pressAnchor || m.stunTimer > 0) continue;
+            const dMate = dist2D(pressAnchor.x, pressAnchor.z, m.x, m.z);
+            if (dMate >= 3.0 && dMate <= 28.0) {
+              _tmpHomeMates.push(m);
+            }
+          }
+          _tmpHomeMates.sort(_compareByDistToRef);
+        }
+
         for (let k = 0; k < limit; k++) {
-          _enemyChaseSet.add(_tmpChasers[k]);
+          const chaser = _tmpChasers[k];
+          const slot = _pressGoalSlots[k];
+          slot.speedMult = speedMult;
+
+          if (k === 0) {
+            // 1人目（最寄り）：ボール保持者へ直接プレス
+            slot.x = clamp(pressAnchor.x, -halfW + 1.8, halfW - 1.8);
+            slot.z = clamp(pressAnchor.z - 0.95, -halfL + 2.4, halfL - 2.0);
+          } else {
+            const mateIdx = k - 1;
+            const guardMate = mateIdx < _tmpHomeMates.length ? _tmpHomeMates[mateIdx] : null;
+            if (guardMate) {
+              // 2人目以降：保持者→味方パス先のライン上（受け手の手前2.8m付近）に張り付いてパスコースを封鎖！
+              const dMate = Math.max(0.1, dist2D(pressAnchor.x, pressAnchor.z, guardMate.x, guardMate.z));
+              const frac = clamp(1 - 2.8 / dMate, 0.36, 0.78);
+              slot.x = clamp(pressAnchor.x + (guardMate.x - pressAnchor.x) * frac, -halfW + 1.8, halfW - 1.8);
+              slot.z = clamp(pressAnchor.z + (guardMate.z - pressAnchor.z) * frac, -halfL + 2.4, halfL - 2.2);
+            } else {
+              // 近場にパス先がいない場合は左右斜め前から保持者を挟み込み包囲
+              const flank = (k % 2 === 1 ? 1 : -1) * 2.8;
+              slot.x = clamp(pressAnchor.x + flank, -halfW + 1.8, halfW - 1.8);
+              slot.z = clamp(pressAnchor.z - 1.5, -halfL + 2.4, halfL - 2.0);
+            }
+          }
+          _enemyPressTargetMap.set(chaser, slot);
         }
         hasEnemyChase = limit > 0;
       }
@@ -678,6 +764,7 @@
 
             // クリーンなボール奪取成功！
             this._resetPassCombo();
+            this._resetPossessionProgress(p.team, { grace: p.team === 'home' });
             this._addTension(p.team, this.cfg.TENSION.onStealSuccess, { reason: 'steal' });
             this._addTension(victim.team, this.cfg.TENSION.onBallStolen, { reason: 'lost' });
             this.stats.steals[p.team]++;
@@ -839,16 +926,24 @@
         return;
       }
 
-      // 7. パス飛翔中：軌道近くの敵が少しだけインターセプトを狙って寄る
+      // 7. パス飛翔中：軌道近くの敵がインターセプトを狙って寄る（ハイプレス中は反応半径＆速度を強化！）
       if ((bs.mode === 'pass' || bs.mode === 'lobPass') && bs.lastTeam !== p.team) {
         const isLob = bs.mode === 'lobPass';
         const targetX = isLob ? bs.endPos.x : bx;
         const targetZ = isLob ? bs.endPos.z : bz;
         const dBall = dist2D(p.x, p.z, targetX, targetZ);
         const ratio01 = clamp(((bs.speedMult || 1) - 0.5) / 0.5, 0, 1);
-        const chaseRadius = isLob ? 6.8 : (4.8 + ratio01 * 2.0);
+        const hp = this.cfg.DEFENSE.highPress || {};
+        const isAwayHighPress = p.team === 'away' && ctx.highPressStage >= 1;
+        const pressRadiusBonus = isAwayHighPress
+          ? (ctx.highPressStage >= 2 ? (hp.stage2InterceptBonus || 3.4) : (hp.stage1InterceptBonus || 1.8))
+          : 0;
+        const chaseRadius = (isLob ? 6.8 : (4.8 + ratio01 * 2.0)) + pressRadiusBonus;
         if (dBall < chaseRadius) {
-          const chaseRate = isLob ? 0.85 : (0.48 + ratio01 * 0.37);
+          let chaseRate = isLob ? 0.85 : (0.48 + ratio01 * 0.37);
+          if (isAwayHighPress) {
+            chaseRate = Math.max(chaseRate, ctx.highPressStage >= 2 ? 1.24 : 1.08);
+          }
           this._movePlayerToward(p, targetX, targetZ, this.cfg.SPEED.supportRun * chaseRate, dt);
           SoccerGame.MatchAssets.updateMatchCharacter(p.char, dt, this.clockTime + idx * 0.3);
           return;
@@ -886,29 +981,57 @@
         return;
       }
 
-      // 10. 敵チームの守備チェイス（自チーム保持時、スコア作戦に応じた最大人数で寄せる）
-      if (ctx.hasEnemyChase && _enemyChaseSet.has(p) && carrier) {
-        this._movePlayerToward(p, carrier.x, carrier.z - 1.2, this.cfg.SPEED.supportRun * 0.98, dt);
-        SoccerGame.MatchAssets.updateMatchCharacter(p.char, dt, this.clockTime + idx * 0.3);
+      // 10. 敵チームの守備チェイス＆パスコース遮断（ピッチ全域・段階的ハイプレス連動）
+      if (ctx.hasEnemyChase && _enemyPressTargetMap.has(p)) {
+        const slot = _enemyPressTargetMap.get(p);
+        const hp = this.cfg.DEFENSE.highPress || {};
+        const dToSlot = dist2D(p.x, p.z, slot.x, slot.z);
+        let effMult = slot.speedMult;
+        // 12m以上遠くから自陣へ詰める間はスプリントで素早く間合いを縮める（猶予中を除く）
+        if (ctx.highPressStage === 0 && (this.homePressGraceTimer || 0) <= 0 && dToSlot > 12.0) {
+          effMult = Math.max(effMult, hp.farApproachSpeedMult || 1.42);
+        }
+        const isPressSprint = ctx.highPressStage >= 1 || effMult >= 1.35;
+        if (isPressSprint && dToSlot > 1.2) {
+          p.dustTimer -= dt;
+          if (p.dustTimer <= 0) {
+            p.dustTimer = 0.16;
+            this.dustPool.spawn(p.x, 0, p.z, 1);
+          }
+        }
+        this._movePlayerToward(p, slot.x, slot.z, this.cfg.SPEED.supportRun * effMult, dt);
+        SoccerGame.MatchAssets.updateMatchCharacter(p.char, dt, this.clockTime * (isPressSprint ? 1.38 : 1.0) + idx * 0.3);
         return;
       }
 
-      // 11. フォーメーション＆作戦（ホーム3種＋アウェイ点差連動）の陣形移動
-      const attackShift = p.team === 'home'
+      // 11. フォーメーション＆作戦（ホーム3種＋アウェイ点差＆ハイプレス連動押し上げ）の陣形移動
+      let attackShift = p.team === 'home'
         ? (bs.lastTeam === 'home' ? -13 : 6)
         : (bs.lastTeam === 'away' ? 13 : -6);
+      let ownHalfPressPush = 0;
+      let lateralFollow = 0.22;
+      if (p.team === 'away' && bs.lastTeam === 'home' && bz > 0) {
+        // 自チームが自陣でボールを持っているときは、敵ライン全体も連動して押し上げ間延びを防止
+        const ownDepth = clamp(bz / this.PITCH.halfL, 0, 1);
+        attackShift = 0;
+        ownHalfPressPush = ownDepth * (ctx.highPressStage >= 2 ? 23.0 : (ctx.highPressStage === 1 ? 18.0 : 13.0));
+        lateralFollow = ctx.highPressStage >= 1 ? 0.36 : 0.28;
+      }
       const lineShift = p.team === 'home' ? ctx.homeLineShift : ctx.awayLineShift;
       const dynamicZ = clamp(
-        p.homeZ + lineShift + ctx.ballZRatio * 18 + attackShift * 0.55,
+        p.homeZ + lineShift + ctx.ballZRatio * 18 + attackShift * 0.55 + ownHalfPressPush,
         -this.PITCH.halfL + 5.5,
         this.PITCH.halfL - 5.5
       );
       const dynamicX = clamp(
-        p.homeX + bx * 0.22 + Math.sin(this.clockTime * 0.9 + p.index) * 1.4,
+        p.homeX + bx * lateralFollow + Math.sin(this.clockTime * 0.9 + p.index) * 1.4,
         -this.PITCH.halfW + 2.5,
         this.PITCH.halfW - 2.5
       );
-      this._movePlayerToward(p, dynamicX, dynamicZ, this.cfg.SPEED.supportRun, dt);
+      const formSpeed = (p.team === 'away' && bs.lastTeam === 'home' && bz > 0)
+        ? this.cfg.SPEED.supportRun * (ctx.highPressStage >= 2 ? 1.45 : (ctx.highPressStage === 1 ? 1.32 : 1.15))
+        : this.cfg.SPEED.supportRun;
+      this._movePlayerToward(p, dynamicX, dynamicZ, formSpeed, dt);
       SoccerGame.MatchAssets.updateMatchCharacter(p.char, dt, this.clockTime + idx * 0.3);
     },
 
@@ -950,6 +1073,7 @@
       _offBallCtx.bz = bz;
       _offBallCtx.carrier = carrier;
       _offBallCtx.supportAnchor = supportAnchor;
+      _offBallCtx.highPressStage = this.homeHighPressStage || 0;
       _offBallCtx.ballZRatio = bz / this.PITCH.halfL;
       _offBallCtx.homeLineShift = this.getHomeTacticDef().lineShiftZ || 0;
       _offBallCtx.awayLineShift = awayTactic.lineShiftZ || 0;

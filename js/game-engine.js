@@ -157,6 +157,20 @@
       this._visualsDirty = false;
       this._hudEmitAccum = 0;
       this.passCombo = { team: null, count: 0, timer: 0 };
+      // 自陣滞留ハイプレス＆ポゼッション管理（鳥かご・自陣無限パス稼ぎ対策）
+      this.homeOwnHalfHoldSec = 0;
+      this.homeHighPressStage = 0;
+      this.homePressGraceTimer = 0;
+      this.homePressHintShown = false;
+      this.possessionState = {
+        team: null,
+        ownHalfPassGains: 0,
+        comboBonusCycles: 0,
+        comboCycleCounted: false,
+        lastPassFromId: null,
+        lastPassToId: null,
+        ownHalfBlockedCount: 0
+      };
       this.stats = {
         shots: { home: 0, away: 0 },
         specials: { home: 0, away: 0 },
@@ -498,6 +512,7 @@
       if (this.stadium.resetEffects) this.stadium.resetEffects();
       this.customSimMode = false;
       this._resetPassCombo();
+      this._resetPossessionProgress('home', { grace: true });
       this.setHomeTactic(this.homeTactic, { silent: true });
 
       // 全選手のカード・退場・スタミナを初期化
@@ -550,6 +565,8 @@
       this.customSimMode = false;
       this.pk.isMatchPK = false;
       this.pk.goalZ = -this.PITCH.halfL;
+      this._resetPassCombo();
+      this._resetPossessionProgress(null);
       this._resetAllPlayerCards();
       if (this.cb.onHalftime) this.cb.onHalftime(false);
       if (this.cb.onBannerHide) this.cb.onBannerHide();
@@ -816,6 +833,7 @@
       this._hideReferee();
       this._clearTransientBallFlags();
       this._resetPassCombo();
+      this._resetPossessionProgress(team, { grace: team === 'home' });
 
       const teamList = team === 'home' ? this.homePlayers : this.awayPlayers;
       const kickerCandidate =
@@ -1703,38 +1721,126 @@
       return this.setHomeTactic(nextId);
     }
 
-    /** パスコンボをリセット */
+    /** パスコンボをリセット（同一ポゼッション内のコンボサイクル上限は維持） */
     _resetPassCombo() {
       if (!this.passCombo) {
         this.passCombo = { team: null, count: 0, timer: 0 };
-        return;
+      } else {
+        this.passCombo.team = null;
+        this.passCombo.count = 0;
+        this.passCombo.timer = 0;
       }
-      this.passCombo.team = null;
-      this.passCombo.count = 0;
-      this.passCombo.timer = 0;
+      if (this.possessionState) {
+        this.possessionState.comboCycleCounted = false;
+      }
     }
 
-    /** パス／ロブパス成功時のパスコンボ更新＆テンションボーナス・演出・実況 */
-    _onPassCompleted(team, receiver, isGroundPass = true) {
+    /** ポゼッション＆自陣滞留ハイプレス状態をリセット（攻守交代・セットプレー・GKキャッチ・シュート時） */
+    _resetPossessionProgress(team = null, opts = {}) {
+      const hp = (this.cfg.DEFENSE && this.cfg.DEFENSE.highPress) || {};
+      this.homeOwnHalfHoldSec = 0;
+      this.homeHighPressStage = 0;
+      this.homePressHintShown = false;
+      this.homePressGraceTimer = (opts && opts.grace && team === 'home')
+        ? (hp.buildupGraceSec || 1.5)
+        : 0;
+      if (!this.possessionState) {
+        this.possessionState = {
+          team: null,
+          ownHalfPassGains: 0,
+          comboBonusCycles: 0,
+          comboCycleCounted: false,
+          lastPassFromId: null,
+          lastPassToId: null,
+          ownHalfBlockedCount: 0
+        };
+      }
+      this.possessionState.team = team;
+      this.possessionState.ownHalfPassGains = 0;
+      this.possessionState.comboBonusCycles = 0;
+      this.possessionState.comboCycleCounted = false;
+      this.possessionState.lastPassFromId = null;
+      this.possessionState.lastPassToId = null;
+      this.possessionState.ownHalfBlockedCount = 0;
+    }
+
+    /** パス／ロブパス成功時のパスコンボ更新＆テンションボーナス・演出・実況（攻撃前進＆自陣稼ぎ防止ルール込み） */
+    _onPassCompleted(team, receiver, isGroundPass = true, fromPlayer = null, startZ = null) {
       if (!team || !receiver) return;
+      if (!this.possessionState || this.possessionState.team !== team) {
+        this._resetPossessionProgress(team, { grace: team === 'home' });
+      }
+      const ps = this.possessionState;
+      const tCfg = this.cfg.TENSION || {};
       const pcCfg = this.cfg.PASS_COMBO || {
-        triggerCount: 3, maxBonusCount: 5, timeoutSec: 7.5, bonusAtTrigger: 8, bonusPerExtra: 6
+        triggerCount: 3, maxBonusCount: 5, maxCyclesPerPossession: 1, timeoutSec: 7.5, bonusAtTrigger: 8, bonusPerExtra: 6
       };
+
+      // 前進距離・受け手エリア・同一ペア往復パスを判定（敵味方共通の公平ルール）
+      const fwdSign = team === 'home' ? -1 : 1; // ホーム:-Z、アウェイ:+Z が前進
+      const originZ = typeof startZ === 'number' ? startZ : (fromPlayer ? fromPlayer.z : receiver.z);
+      const fwdGain = (receiver.z - originZ) * fwdSign;
+      const receiverInOppHalf = team === 'home' ? (receiver.z <= 0) : (receiver.z >= 0);
+      const deepZ = tCfg.ownHalfDeepZ || 18.0;
+      const receiverInOwnDeep = team === 'home' ? (receiver.z > deepZ) : (receiver.z < -deepZ);
+      const minFwd = receiverInOwnDeep
+        ? (tCfg.ownHalfDeepMinForwardGain || 6.0)
+        : (tCfg.ownHalfMinForwardGain || 4.0);
+      const maxOwnGains = tCfg.maxOwnHalfPassGainsPerPossession !== undefined ? tCfg.maxOwnHalfPassGainsPerPossession : 2;
+      const isPingPong = Boolean(
+        fromPlayer &&
+        ps.lastPassFromId === receiver.id &&
+        ps.lastPassToId === fromPlayer.id
+      );
+
+      // 直前のパス元・受け手ペアを記録
+      ps.lastPassFromId = fromPlayer ? fromPlayer.id : null;
+      ps.lastPassToId = receiver.id;
+
+      // 敵陣でのパスは従来どおり全面許可。自陣でのパスは「往復NG・しっかり前進・1ポゼッション上限内」のみ許可
+      const allowTensionAndCombo = receiverInOppHalf || (
+        !isPingPong &&
+        fwdGain >= minFwd &&
+        ps.ownHalfPassGains < maxOwnGains
+      );
+
+      if (!allowTensionAndCombo) {
+        if (team === 'home') {
+          ps.ownHalfBlockedCount += 1;
+          if (ps.ownHalfBlockedCount === 2 && !this.homePressHintShown) {
+            this.homePressHintShown = true;
+            this._spawnComicPop('まえへ せめよう!', receiver.x, 2.25, receiver.z, 'normal');
+          }
+        }
+        this._emitHUD(true);
+        return;
+      }
+
+      if (!receiverInOppHalf) {
+        ps.ownHalfPassGains += 1;
+      }
+
       if (this.passCombo.team === team) {
         this.passCombo.count += 1;
       } else {
         this.passCombo.team = team;
         this.passCombo.count = 1;
+        ps.comboCycleCounted = false;
       }
       this.passCombo.timer = pcCfg.timeoutSec;
 
       const count = this.passCombo.count;
-      let gain = this.cfg.TENSION.onPassComplete || 3;
+      const maxCycles = pcCfg.maxCyclesPerPossession !== undefined ? pcCfg.maxCyclesPerPossession : 1;
+      let gain = tCfg.onPassComplete || 3;
       let isComboTrigger = false;
       if (count === pcCfg.triggerCount) {
-        gain += pcCfg.bonusAtTrigger;
-        isComboTrigger = true;
-      } else if (count > pcCfg.triggerCount && count <= pcCfg.maxBonusCount) {
+        if (ps.comboBonusCycles < maxCycles) {
+          ps.comboBonusCycles += 1;
+          ps.comboCycleCounted = true;
+          gain += pcCfg.bonusAtTrigger;
+          isComboTrigger = true;
+        }
+      } else if (count > pcCfg.triggerCount && count <= pcCfg.maxBonusCount && ps.comboCycleCounted) {
         gain += pcCfg.bonusPerExtra;
         isComboTrigger = true;
       }
@@ -1745,13 +1851,13 @@
         if (count === 2) {
           this.sound.sfx('combo', 2);
           if (isGroundPass) this.sound.say('pass', { priority: 1 });
-        } else if (count === pcCfg.triggerCount) {
+        } else if (count === pcCfg.triggerCount && isComboTrigger) {
           this.sound.sfx('combo', 3);
           this.particles.spawnBurst(receiver.x, 1.5, receiver.z, 22);
           this._spawnComicPop(`🔥 ${count}コンボパス!!`, receiver.x, 2.25, receiver.z, 'special');
           this._triggerCrowdCheer(true, ['ナイスパス!!', 'スゴイッ!!', 'ワァァァーッ!!']);
           this.sound.say('passCombo', { priority: 2 });
-        } else if (count > pcCfg.triggerCount) {
+        } else if (count > pcCfg.triggerCount && isComboTrigger) {
           this.sound.sfx('combo', count);
           this.particles.spawnBurst(receiver.x, 1.5, receiver.z, 26);
           this._spawnComicPop(`🔥 ${count}コンボパス!!`, receiver.x, 2.25, receiver.z, 'special');
@@ -1818,6 +1924,28 @@
         this._triggerCrowdCheer(true, ['キターッ!!', 'ワァァァーッ!!']);
       }
       return gained;
+    }
+
+    /** テンションを減算（ファウルペナルティ等：0未満にはならず、MAX未満へ落ちたら再通知フラグも解除） */
+    _subtractTension(team, amount, opts = {}) {
+      if (this.period === 'pk' || !amount || amount <= 0) return 0;
+      const reason = (opts && opts.reason) || 'foul';
+      const prev = this.tension[team];
+      this.tension[team] = clamp(prev - amount, 0, this.cfg.TENSION.max);
+      const lost = prev - this.tension[team];
+      if (team === 'home' && this.tension.home < this.cfg.TENSION.max) {
+        this.tensionNotifiedFull = false;
+      }
+      if (lost > 0 && this.cb.onTensionGain) {
+        this.cb.onTensionGain({
+          team,
+          amount: -Math.max(1, Math.round(lost)),
+          reason,
+          boosted: false,
+          total: this.tension[team]
+        });
+      }
+      return lost;
     }
 
     /** 始点→終点のパスコース上で最も近い有効な相手フィールド選手までの距離（m）を算出 */
@@ -2092,6 +2220,7 @@
         this.passCombo.count >= ((this.cfg.PASS_COMBO && this.cfg.PASS_COMBO.triggerCount) || 3)
       );
       this._resetPassCombo();
+      this._resetPossessionProgress(team);
 
       if (isSpecial) {
         // ひっさつシュート発動！技ごとの専用カットイン＆ヘッドオーラ展開（空中ならジャンプ姿勢のまま展開！）
@@ -2527,6 +2656,7 @@
       bs.lastTeam = gk.team;
       bs.gkHoldTimer = 0.62; // キャッチ後すぐに投げてパスを出す
       this._resetPassCombo();
+      this._resetPossessionProgress(gk.team, { grace: gk.team === 'home' });
       this._emitHUD(true);
       this._addTension(gk.team, this.cfg.TENSION.onKeeperCatch, { reason: 'catch' });
 
@@ -2572,6 +2702,8 @@
       bs.carrier = gk;
       bs.lastTeam = gk.team;
       bs.gkHoldTimer = 0.55;
+      this._resetPassCombo();
+      this._resetPossessionProgress(gk.team, { grace: gk.team === 'home' });
 
       const handX = gk.x + Math.sin(gk.rotY) * 0.62;
       const handZ = gk.z + Math.cos(gk.rotY) * 0.62;
@@ -3115,7 +3247,84 @@
         }
       }
 
-      this._addTension('home', this.cfg.TENSION.perSecond * dt, { reason: 'tick' });
+      // 自陣滞留ハイプレス＆ビルドアップ猶予タイマー更新（鳥かご・自ゴール前稼ぎを段階的プレスで封鎖）
+      if (this.homePressGraceTimer > 0) {
+        this.homePressGraceTimer = Math.max(0, this.homePressGraceTimer - dt);
+      }
+      const bsNow = this.ballState;
+      const isHomeLivePossession = (
+        (bsNow.mode === 'carried' && bsNow.carrier && bsNow.carrier.team === 'home') ||
+        ((bsNow.mode === 'pass' || bsNow.mode === 'lobPass' || bsNow.mode === 'gkThrow') && bsNow.lastTeam === 'home')
+      );
+      const isAwayLivePossession = (
+        (bsNow.mode === 'carried' && bsNow.carrier && bsNow.carrier.team === 'away') ||
+        ((bsNow.mode === 'pass' || bsNow.mode === 'lobPass' || bsNow.mode === 'gkThrow') && bsNow.lastTeam === 'away')
+      );
+
+      if (isHomeLivePossession) {
+        if (!this.possessionState || this.possessionState.team !== 'home') {
+          this._resetPossessionProgress('home', { grace: true });
+        }
+        const hp = (this.cfg.DEFENSE && this.cfg.DEFENSE.highPress) || {};
+        const bzNow = this.ball.group.position.z;
+        if (bzNow <= (hp.resetOppHalfZ !== undefined ? hp.resetOppHalfZ : -2.0)) {
+          // 敵陣へ攻め込んだら自陣滞留とハイプレスを即時解除！
+          this.homeOwnHalfHoldSec = 0;
+          this.homeHighPressStage = 0;
+          this.homePressHintShown = false;
+          if (this.possessionState) {
+            this.possessionState.ownHalfPassGains = 0;
+            this.possessionState.ownHalfBlockedCount = 0;
+          }
+        } else if (
+          bzNow > (hp.ownHalfTriggerZ || 0) &&
+          !this.setPieceSimMode &&
+          !this.simMode &&
+          this.homePressGraceTimer <= 0
+        ) {
+          this.homeOwnHalfHoldSec += dt;
+          const prevStage = this.homeHighPressStage;
+          const nextStage = this.homeOwnHalfHoldSec >= (hp.stage2Sec || 6.0)
+            ? 2
+            : (this.homeOwnHalfHoldSec >= (hp.stage1Sec || 3.0) ? 1 : 0);
+          if (nextStage !== prevStage) {
+            this.homeHighPressStage = nextStage;
+            // 最寄りの敵選手の頭上にハイプレス発動ポップを表示
+            let nearestPressEnemy = null;
+            let bestPressD = Infinity;
+            const bxNow = this.ball.group.position.x;
+            for (let i = 0; i < this.awayPlayers.length; i++) {
+              const e = this.awayPlayers[i];
+              if (e.sentOff || e.isGK || e.stunTimer > 0) continue;
+              const d = dist2D(e.x, e.z, bxNow, bzNow);
+              if (d < bestPressD) {
+                bestPressD = d;
+                nearestPressEnemy = e;
+              }
+            }
+            if (nearestPressEnemy) {
+              this._spawnComicPop(
+                nextStage >= 2 ? 'おいつめろ!!' : 'プレスだ!!',
+                nearestPressEnemy.x, 2.2, nearestPressEnemy.z,
+                'danger'
+              );
+            }
+            if (nextStage >= 2 && !this.homePressHintShown && bsNow.carrier && bsNow.carrier.team === 'home') {
+              this.homePressHintShown = true;
+              this._spawnComicPop('まえへ せめよう!', bsNow.carrier.x, 2.3, bsNow.carrier.z, 'normal');
+            }
+          }
+        }
+      } else if (isAwayLivePossession) {
+        if (!this.possessionState || this.possessionState.team !== 'away') {
+          this._resetPossessionProgress('away');
+        }
+      }
+
+      // ハイプレス発動中（自陣に3秒以上滞留）はホームの時間経過テンションを一時停止
+      if (this.homeHighPressStage < 1) {
+        this._addTension('home', this.cfg.TENSION.perSecond * dt, { reason: 'tick' });
+      }
       this._addTension('away', this.cfg.TENSION.perSecond * dt, { reason: 'tick' });
 
       if (this.passCombo.count > 0 && this.ballState.mode === 'carried') {
@@ -3266,6 +3475,7 @@
               return;
             }
             this._resetPassCombo();
+            this._resetPossessionProgress(e.team, { grace: e.team === 'home' });
             this._addTension(e.team, this.cfg.TENSION.onInterceptSuccess, { reason: 'intercept' });
             this._addTension(victimTeam, this.cfg.TENSION.onPassIntercepted, { reason: 'lost' });
             this.stats.steals[e.team]++;
@@ -3331,9 +3541,10 @@
           bs.lastTouchTeam = trapper.team;
           this.enemyActionCooldown = 1.1;
           if (lobPassSuccess) {
-            this._onPassCompleted(trapper.team, trapper, false);
+            this._onPassCompleted(trapper.team, trapper, false, bs.fromPlayer, bs.startPos.z);
           } else {
             this._resetPassCombo();
+            this._resetPossessionProgress(trapper.team, { grace: trapper.team === 'home' });
           }
         } else {
           this._clearTransientBallFlags();
@@ -3367,9 +3578,10 @@
         bs.lastTouchTeam = receiver.team;
         this.enemyActionCooldown = 1.1;
         if (normalPassSuccess) {
-          this._onPassCompleted(receiver.team, receiver, true);
+          this._onPassCompleted(receiver.team, receiver, true, bs.fromPlayer, bs.startPos.z);
         } else if (wasPass) {
           this._resetPassCombo();
+          this._resetPossessionProgress(receiver.team, { grace: receiver.team === 'home' });
         }
       } else {
         this._assignNearestCarrier(bx, bz);
@@ -3722,10 +3934,15 @@
             if (p.isGK) {
               this._restartByKeeper(p);
             } else {
+              const prevTeam = this.possessionState ? this.possessionState.team : null;
               bs.mode = 'carried';
               bs.carrier = p;
               bs.lastTeam = p.team;
               bs.lastTouchTeam = p.team;
+              if (prevTeam !== p.team) {
+                this._resetPassCombo();
+                this._resetPossessionProgress(p.team, { grace: p.team === 'home' });
+              }
               this.enemyActionCooldown = 1.0;
               this._clearMoveTarget();
             }

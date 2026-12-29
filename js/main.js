@@ -395,9 +395,30 @@
     let awayGainPulseTimer = null;
     let tensionPopSeq = 0;
 
-    // テンション上昇時のリング発光＆「+12%」ミニポップ演出
+    // テンション増減時のリング発光＆「+12% / -5%」ミニポップ演出
     function showTensionGainFeedback(info) {
-      if (!info || !info.amount || info.amount <= 0) return;
+      if (!info || !info.amount) return;
+
+      // ファウル等によるテンション減少（-5%）の視覚フィードバック（上部スコアバーに確実に表示）
+      if (info.amount < 0) {
+        const lossVal = Math.abs(info.amount);
+        const barWrap = info.team === 'home' ? homeTensionTopWrap : awayTensionWrap;
+        if (barWrap) {
+          barWrap.classList.remove('loss-pulse');
+          void barWrap.offsetWidth;
+          barWrap.classList.add('loss-pulse');
+          const pop = document.createElement('div');
+          pop.className = 'tension-bar-loss-pop';
+          pop.textContent = `⚠️ -${lossVal}%`;
+          barWrap.appendChild(pop);
+          setTimeout(() => {
+            barWrap.classList.remove('loss-pulse');
+            if (pop.parentNode) pop.parentNode.removeChild(pop);
+          }, 1150);
+        }
+        return;
+      }
+
       if (info.team === 'home') {
         if (shootGaugeWrap) {
           shootGaugeWrap.classList.remove('gain-flash');

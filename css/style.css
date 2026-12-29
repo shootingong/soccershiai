@@ -742,6 +742,7 @@ body {
 
 /* 自チームテンションゲージ（スコアボード内「キミ」の得点表示の真下に配置・ライバルと左右対称） */
 .home-tension-wrap {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 5px;
@@ -779,6 +780,39 @@ body {
 .home-tension-wrap.gain-pulse {
   border-color: #ffffff;
   box-shadow: 0 0 10px rgba(56, 189, 248, 0.95);
+}
+
+.home-tension-wrap.loss-pulse,
+.away-tension-wrap.loss-pulse {
+  border-color: #ef4444;
+  background: rgba(220, 38, 38, 0.45);
+  box-shadow: 0 0 12px rgba(239, 68, 68, 0.95);
+}
+
+.tension-bar-loss-pop {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(153, 27, 27, 0.96);
+  border: 2px solid #fca5a5;
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 900;
+  line-height: 1.15;
+  white-space: nowrap;
+  pointer-events: none;
+  z-index: 30;
+  box-shadow: 0 3px 8px rgba(15, 23, 42, 0.55);
+  animation: tensionLossDrop 1.1s ease-out forwards;
+}
+
+@keyframes tensionLossDrop {
+  0% { opacity: 0; transform: translateY(-4px) scale(0.85); }
+  16% { opacity: 1; transform: translateY(0) scale(1.08); }
+  75% { opacity: 1; transform: translateY(3px) scale(1); }
+  100% { opacity: 0; transform: translateY(10px) scale(0.95); }
 }
 
 .home-tension-wrap.comeback-boost {
@@ -823,6 +857,7 @@ body {
 
 /* 敵チームテンションゲージ（スコアボード内「ライバル」の得点表示の真下に配置） */
 .away-tension-wrap {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 5px;

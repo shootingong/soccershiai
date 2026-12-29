@@ -484,6 +484,11 @@
       this._clearMoveTarget();
       this._hideAllVisualGuides();
 
+      // ファウルをした側のテンションを5%減算（反則ペナルティ）＆ポゼッションを被害側へ切替
+      this._subtractTension(tackler.team, (this.cfg.TENSION && this.cfg.TENSION.onFoulPenalty) || 5, { reason: 'foul' });
+      this._resetPassCombo();
+      this._resetPossessionProgress(victim.team, { grace: victim.team === 'home' });
+
       // ボールは被害チーム側へ戻す（ファウルで奪取無効）＆表情変化
       victim.char.playAction('tumble', { loop: false, dur: 0.9 });
       this._setPlayerMood(victim, 'shock', 5.0);
