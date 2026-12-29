@@ -355,7 +355,14 @@
       if (next === 'secondHalf') {
         this.period = 'secondHalf';
         this.periodTimeLeft = this.cfg.MATCH.halfDurationSec;
+        // 後半コートチェンジ：攻める向きは上のまま、ベンチ・応援席・看板・芝目・太陽を180°反転！
+        if (this.stadium && this.stadium.setCourtSideFlipped) {
+          this.stadium.setCourtSideFlipped(true);
+        }
         this._startKickoff('away', false);
+        if (this.cb.onBanner) {
+          this.cb.onBanner('🔄 コートチェンジ！', 'こうはん スタート!!（せめるむきは うえのまま！）', 'info', 1.7);
+        }
         this.sound.setBgm('secondHalf');
         this.sound.sfx('whistle');
         this.sound.say('secondHalf', { priority: 3 });
@@ -363,6 +370,9 @@
       } else if (next === 'extra1') {
         this.period = 'extra1';
         this.periodTimeLeft = this.cfg.MATCH.extraHalfDurationSec;
+        if (this.stadium && this.stadium.setCourtSideFlipped) {
+          this.stadium.setCourtSideFlipped(false);
+        }
         this._startKickoff('home', false);
         this.sound.setBgm('extra');
         this.sound.sfx('whistle');
@@ -370,7 +380,14 @@
       } else if (next === 'extra2') {
         this.period = 'extra2';
         this.periodTimeLeft = this.cfg.MATCH.extraHalfDurationSec;
+        // 延長後半コートチェンジ：攻める向きは上のまま、コート風景のみ180°反転！
+        if (this.stadium && this.stadium.setCourtSideFlipped) {
+          this.stadium.setCourtSideFlipped(true);
+        }
         this._startKickoff('away', false);
+        if (this.cb.onBanner) {
+          this.cb.onBanner('🔄 コートチェンジ！', 'えんちょう こうはん スタート!!', 'info', 1.6);
+        }
         this.sound.setBgm('extra');
         this.sound.sfx('whistle');
         this._triggerCrowdCheer(false, null, { force: true, duration: 2.8 });

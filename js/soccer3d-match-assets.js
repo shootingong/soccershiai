@@ -389,6 +389,54 @@
       return;
     }
 
+    if (type === 'feintStep') {
+      // シザース（またぎステップ）：左右の足を高速で交互にまたぎ、上体を振って鋭く切り返す！
+      a.t += dt;
+      const p = Math.min(1, a.t / Math.max(0.1, a.dur || 0.54));
+      const side = a.dir || 1;
+      const stepWave = Math.sin(p * Math.PI * 4.0);
+      const hop = Math.abs(Math.sin(p * Math.PI * 2.0));
+      ch.bodyRoot.position.set(Math.sin(p * Math.PI) * side * 0.22, hop * 0.26, 0);
+      ch.bodyRoot.rotation.set(0.18, stepWave * 0.36, -stepWave * 0.24);
+      ch.headGroup.rotation.set(-0.08, -stepWave * 0.22, 0);
+      ch.leftLeg.pivot.rotation.set(-Math.max(0, stepWave) * 0.95 - 0.15, 0, Math.max(0, stepWave) * 0.38);
+      ch.rightLeg.pivot.rotation.set(-Math.max(0, -stepWave) * 0.95 - 0.15, 0, -Math.max(0, -stepWave) * 0.38);
+      ch.leftArm.rotation.set(0.25, 0, -0.85 - Math.abs(stepWave) * 0.35);
+      ch.rightArm.rotation.set(0.25, 0, 0.85 + Math.abs(stepWave) * 0.35);
+      if (p >= 1 && !a.loop) {
+        a.type = 'run';
+        a.t = 0;
+        a.loop = true;
+        ch.resetPose();
+      }
+      Soccer3D.updateCharacterShadow(ch);
+      return;
+    }
+
+    if (type === 'feintSpin') {
+      // マルセイユ・ルーレット（くるりんターン）：華麗に360°スピンして敵スライディングをかわす！
+      a.t += dt;
+      const p = Math.min(1, a.t / Math.max(0.1, a.dur || 0.54));
+      const side = a.dir || 1;
+      const spinEase = p < 0.5 ? (2 * p * p) : (1 - Math.pow(-2 * p + 2, 2) * 0.5);
+      const jump = Math.sin(p * Math.PI) * 0.34;
+      ch.bodyRoot.position.set(0, jump, 0);
+      ch.bodyRoot.rotation.set(0.14 * Math.sin(p * Math.PI), spinEase * Math.PI * 2 * side, side * 0.18 * Math.sin(p * Math.PI));
+      ch.headGroup.rotation.set(-0.06, 0, 0);
+      ch.leftLeg.pivot.rotation.set(Math.sin(p * Math.PI * 2) * 0.65, 0, 0);
+      ch.rightLeg.pivot.rotation.set(-Math.sin(p * Math.PI * 2) * 0.65, 0, 0);
+      ch.leftArm.rotation.set(-0.2, 0, -1.15);
+      ch.rightArm.rotation.set(-0.2, 0, 1.15);
+      if (p >= 1 && !a.loop) {
+        a.type = 'run';
+        a.t = 0;
+        a.loop = true;
+        ch.resetPose();
+      }
+      Soccer3D.updateCharacterShadow(ch);
+      return;
+    }
+
     if (type === 'tumble') {
       // 奪われた・必殺シュートで吹っ飛んだときのコミカル転倒バウンド
       a.t += dt;

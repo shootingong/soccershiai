@@ -561,38 +561,48 @@
     addStandSide(98, fenceX, 'x',  1); // 東スタンド
     root.add(standsGroup);
 
-    // 観客ドット約228人（1ドローコール InstancedMesh・ゴール時に跳ねる）
+    // 観客ドット約228人（1ドローコール InstancedMesh・ホーム／アウェイ応援エリア色分け＋ゴール時に跳ねる）
     const fanPositions = [];
-    // 北・南スタンドの観客
+    // 北・南スタンドの観客（north=奥側、south=手前側）
     for (let i = 0; i < 48; i++) {
       const row = i % 3;
       const fx = -31 + (i / 47) * 62;
-      fanPositions.push({ x: fx, y: 2.25 + row * 1.4, z: -(fenceZ + 2.0 + row * 2.5), phase: i * 0.45 });
-      fanPositions.push({ x: fx, y: 2.25 + row * 1.4, z:  (fenceZ + 2.0 + row * 2.5), phase: i * 0.45 + 1.2 });
+      fanPositions.push({ x: fx, y: 2.25 + row * 1.4, z: -(fenceZ + 2.0 + row * 2.5), phase: i * 0.45, zone: 'north' });
+      fanPositions.push({ x: fx, y: 2.25 + row * 1.4, z:  (fenceZ + 2.0 + row * 2.5), phase: i * 0.45 + 1.2, zone: 'south' });
     }
-    // 西・東スタンドの観客
+    // 西・東スタンドの観客（z<0 が奥側、z>=0 が手前側）
     for (let i = 0; i < 66; i++) {
       const row = i % 3;
       const fz = -45 + (i / 65) * 90;
-      fanPositions.push({ x: -(fenceX + 2.0 + row * 2.5), y: 2.25 + row * 1.4, z: fz, phase: i * 0.35 });
-      fanPositions.push({ x:  (fenceX + 2.0 + row * 2.5), y: 2.25 + row * 1.4, z: fz, phase: i * 0.35 + 1.7 });
+      const zSide = fz < 0 ? 'north' : 'south';
+      fanPositions.push({ x: -(fenceX + 2.0 + row * 2.5), y: 2.25 + row * 1.4, z: fz, phase: i * 0.35, zone: zSide });
+      fanPositions.push({ x:  (fenceX + 2.0 + row * 2.5), y: 2.25 + row * 1.4, z: fz, phase: i * 0.35 + 1.7, zone: zSide });
     }
-    const fanColors = ['#facc15', '#fb7185', '#38bdf8', '#ffffff', '#4ade80', '#fb923c'];
+    const homeFanColors = ['#38bdf8', '#2563eb', '#ffffff', '#fde047', '#60a5fa', '#38bdf8'];
+    const awayFanColors = ['#ef4444', '#fb7185', '#ffffff', '#fb923c', '#f87171', '#facc15'];
     const fansInst = new THREE.InstancedMesh(
       new THREE.SphereGeometry(0.45, 6, 5),
       new THREE.MeshBasicMaterial({ color: '#ffffff' }),
       fanPositions.length
     );
+    const applyFanSectionColors = (flipped) => {
+      for (let i = 0; i < fanPositions.length; i++) {
+        const fp = fanPositions[i];
+        const isHomeSection = flipped ? (fp.zone === 'north') : (fp.zone === 'south');
+        const pal = isHomeSection ? homeFanColors : awayFanColors;
+        fansInst.setColorAt(i, col.set(pal[i % pal.length]));
+      }
+      if (fansInst.instanceColor) fansInst.instanceColor.needsUpdate = true;
+    };
     fanPositions.forEach((fp, i) => {
       dummy.position.set(fp.x, fp.y, fp.z);
       dummy.rotation.set(0, 0, 0);
       dummy.scale.set(1, 1, 1);
       dummy.updateMatrix();
       fansInst.setMatrixAt(i, dummy.matrix);
-      fansInst.setColorAt(i, col.set(fanColors[i % fanColors.length]));
     });
     fansInst.instanceMatrix.needsUpdate = true;
-    if (fansInst.instanceColor) fansInst.instanceColor.needsUpdate = true;
+    applyFanSectionColors(false);
     root.add(fansInst);
 
     // 四隅の大型照明タワー4基
@@ -667,7 +677,8 @@
       root.add(fg);
     });
 
-    // サイドライン外の3Dチームベンチ2基（西サイド）
+    // サイドライン外の3Dチームベンチ2基（グループ化し、後半コートチェンジ時に東サイドへ180°反転可能！）
+    const benchesGroup = new THREE.Group();
     const benchBodyMat = Soccer3D.makeToonMaterial('#e2e8f0');
     const benchGlassMat = new THREE.MeshBasicMaterial({ color: '#bae6fd', transparent: true, opacity: 0.45 });
     [
@@ -685,8 +696,9 @@
       const seat = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.55, 7.6), Soccer3D.makeToonMaterial(bDef.seatCol));
       seat.position.set(-0.25, 0.45, 0);
       bg.add(seat);
-      root.add(bg);
+      benchesGroup.add(bg);
     });
+    root.add(benchesGroup);
 
     // 北スタンド上の大型3D電光スコアボード（試合スコアをリアルタイム反映）
     const sbCanvas = document.createElement('canvas');
@@ -834,6 +846,8 @@
     let lastBoardSig = '';
     let windFactor = 1.0;
     let currentThemeId = 'day';
+    let courtFlipped = false;
+    let baseSunX = 34;
     const tmpSky = new THREE.Color();
     const tmpFog = new THREE.Color();
 
@@ -843,6 +857,20 @@
       southGoal,
       getThemeId() {
         return currentThemeId;
+      },
+      isCourtFlipped() {
+        return courtFlipped;
+      },
+      /** 後半・延長後半コートチェンジ：攻める方向（上＝-Z）は変えずにコート側（ベンチ・応援席・看板・芝目・太陽・気球）を180°反転！ */
+      setCourtSideFlipped(flipped) {
+        const next = Boolean(flipped);
+        courtFlipped = next;
+        pitchMesh.rotation.z = next ? Math.PI : 0;
+        benchesGroup.rotation.y = next ? Math.PI : 0;
+        boardsMesh.rotation.y = next ? Math.PI : 0;
+        balloons.scale.x = next ? -1 : 1;
+        sun.position.x = next ? -baseSunX : baseSunX;
+        applyFanSectionColors(next);
       },
       setWindFactor(mult = 1.0) {
         windFactor = Math.max(0.5, mult);
@@ -873,7 +901,8 @@
         if (boardsMesh.instanceColor) boardsMesh.instanceColor.needsUpdate = true;
 
         sunMat.color.set(th.sunColor);
-        sun.position.set(th.sunPos[0], th.sunPos[1], th.sunPos[2]);
+        baseSunX = th.sunPos[0];
+        sun.position.set(courtFlipped ? -baseSunX : baseSunX, th.sunPos[1], th.sunPos[2]);
         sun.scale.setScalar(th.sunScale);
         planetRing.visible = Boolean(th.planetRing);
         starsInst.visible = Boolean(th.stars);

@@ -382,6 +382,7 @@
     let lastAwayTension = -1;
     let lastUiMode = '';
     let lastHotChance = false;
+    let lastSuperHotChance = false;
     let lastFarFromGoal = false;
     let lastCanCentering = false;
     let lastHasForwardPass = false;
@@ -440,6 +441,7 @@
             catch: '🧤',
             direct: '⚡',
             combo: '🔥',
+            feint: '✨',
             steal: '💨',
             intercept: '💨',
             shot: '⚽',
@@ -524,7 +526,7 @@
         full, isPKMode, isPKAim, isNormalAttack, isShootAttack,
         isCornerHome, isGoalKickHome, isThrowInHome, isDirectChance, isDirectReady,
         isDefense, isSpecialCatchReady, isSpecialCatch, isSpecialCatchJust, isSpecialCatchMiss,
-        isHotChance, canCentering, hasForwardPass, comebackLv, hideCircleBtn
+        isHotChance, isSuperHotChance, canCentering, hasForwardPass, comebackLv, hideCircleBtn
       } = flags;
 
       if (homeTensionRing) {
@@ -626,7 +628,8 @@
       }
 
       btnShoot.classList.toggle('direct-ready', isDirectReady);
-      btnShoot.classList.toggle('chance-hot', ((isNormalAttack && isHotChance) || isDirectChance) && !full);
+      btnShoot.classList.toggle('chance-super', isNormalAttack && isSuperHotChance && !full);
+      btnShoot.classList.toggle('chance-hot', ((isNormalAttack && isHotChance && !isSuperHotChance) || isDirectChance) && !full);
       btnShoot.classList.toggle('standby', shootStandby);
 
       if (isPKAim) {
@@ -645,6 +648,10 @@
         btnShootIcon.textContent = '🔥';
         btnShootLabel.textContent = 'ひっさつ';
         btnShoot.setAttribute('aria-label', 'ひっさつシュート');
+      } else if (isNormalAttack && isSuperHotChance) {
+        btnShootIcon.textContent = '🌟';
+        btnShootLabel.textContent = 'だいチャンス!';
+        btnShoot.setAttribute('aria-label', 'だいチャンス！シュート');
       } else if (isNormalAttack && isHotChance) {
         btnShootIcon.textContent = '✨';
         btnShootLabel.textContent = 'チャンス!';
@@ -664,7 +671,7 @@
         isCornerHome, isGoalKickHome, isThrowInHome,
         isDirectChance, isDirectReady, isDefense, isCatch,
         isSpecialCatchReady, isSpecialCatch, isSpecialCatchJust, isSpecialCatchMiss,
-        isHotChance, carrierFar, canCentering, hasForwardPass
+        isHotChance, isSuperHotChance, carrierFar, canCentering, hasForwardPass
       } = flags;
 
       let guideText = '';
@@ -727,6 +734,9 @@
           if (full) {
             guideText = '🔥 ひっさつ まんたん！ ひっさつボタンを タップ！';
             guideCls += ' guide-chance';
+          } else if (isSuperHotChance) {
+            guideText = '🌟 だいチャンス!! いま シュートで ゴールだ!!';
+            guideCls += ' guide-super-chance';
           } else if (canCentering && isHotChance) {
             guideText = '✨ チャンス！ センタリング か シュートボタン！';
             guideCls += ' guide-chance';
@@ -978,6 +988,7 @@
         const isFreeKickHome = state.uiMode === 'freeKickHome';
         const isCatch = state.uiMode === 'catch';
         const isHotChance = Boolean(state.isHotChance);
+        const isSuperHotChance = Boolean(state.isSuperHotChance);
         const carrierFar = Boolean(state.carrierFarFromGoal);
         const canCentering = Boolean(state.canCentering);
         const hasForwardPass = Boolean(state.hasForwardPassTarget);
@@ -987,6 +998,7 @@
           ht !== lastHomeTension ||
           state.uiMode !== lastUiMode ||
           isHotChance !== lastHotChance ||
+          isSuperHotChance !== lastSuperHotChance ||
           carrierFar !== lastFarFromGoal ||
           canCentering !== lastCanCentering ||
           hasForwardPass !== lastHasForwardPass ||
@@ -997,6 +1009,7 @@
         if (visualChanged) {
           lastHomeTension = ht;
           lastHotChance = isHotChance;
+          lastSuperHotChance = isSuperHotChance;
           lastFarFromGoal = carrierFar;
           lastCanCentering = canCentering;
           lastHasForwardPass = hasForwardPass;
@@ -1022,6 +1035,7 @@
             isSpecialCatchMiss: state.uiMode === 'specialCatchMiss',
             isCatch,
             isHotChance,
+            isSuperHotChance,
             carrierFar,
             canCentering,
             hasForwardPass,

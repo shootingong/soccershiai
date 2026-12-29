@@ -51,7 +51,7 @@
     passSpeed: 21.0,        // 通常パスボールの基準初速（1.0倍時）
     normalShotMinDur: 0.78, // 通常シュートの基準最短飛行時間（1.0倍時）
     normalShotMaxDur: 1.38, // 超ロングシュートの基準最長飛行時間（1.0倍時）
-    randomSpeedMin: 0.5,    // 通常パス・通常シュートのランダム速度倍率（下限：半速）
+    randomSpeedMin: 0.68,   // 通常パス・通常シュートのランダム速度倍率（下限：緩急を残しつつモッサリ防止）
     randomSpeedMax: 1.0,    // 通常パス・通常シュートのランダム速度倍率（上限：標準速）
     specialShotDur: 1.05,   // ひっさつシュートの飛行時間（そのまま維持）
     gkThrowSpeed: 19.5      // GKキャッチ後のスロー速度
@@ -101,6 +101,15 @@
     drainSec: 5.0,          // ダッシュ5秒で空になる
     recoverSec: 10.0,       // 非ダッシュ時10秒で満タンに回復
     holdThresholdSec: 0.16  // タップしたままこの秒数以上長押しでダッシュ発動
+  };
+
+  /** ドリブルフェイント技（またぎステップ／くるりんターン）設定 */
+  const FEINT = {
+    duration: 0.54,         // フェイント動作＆スライディング回避有効時間（秒）
+    cooldown: 2.2,          // 連打防止クールダウン（秒）
+    speedMultiplier: 1.48,  // 切り返し加速倍率
+    dodgeTensionBonus: 5,   // 敵スライディング／プレスを華麗にかわした時のテンションボーナス
+    dodgeDetectRadius: 4.8  // 近接プレスをかわした判定半径（m）
   };
 
   /**
@@ -420,7 +429,7 @@
     const distZ = Math.abs(targetGoalZ - z);
     const absX = Math.abs(x);
 
-    // ゴールエリア内（約75%）
+    // ゴールエリア内（約75%：だいチャンス!!）
     if (distZ <= PITCH.goalAreaD && absX <= PITCH.goalAreaW / 2) {
       const centerBonus = (1 - Math.min(1, absX / (PITCH.goalAreaW / 2))) * 0.06;
       const prob = Math.min(0.82, 0.72 + centerBonus);
@@ -428,11 +437,12 @@
         prob,
         zone: 'goalArea',
         label: `ゴールエリア内！（大チャンス 約${Math.round(prob * 100)}%）`,
-        isHot: true
+        isHot: true,
+        isSuperHot: true
       };
     }
 
-    // ペナルティエリア内（約25%）
+    // ペナルティエリア内（約25%：チャンス！）
     if (distZ <= PITCH.penaltyD && absX <= PITCH.penaltyW / 2) {
       const t = Math.max(0, Math.min(1, (distZ - PITCH.goalAreaD) / (PITCH.penaltyD - PITCH.goalAreaD)));
       const angleFactor = 1 - Math.min(1, absX / (PITCH.penaltyW / 2)) * 0.22;
@@ -442,7 +452,8 @@
         prob,
         zone: 'penaltyArea',
         label: `ペナルティエリア内（チャンス 約${Math.round(prob * 100)}%）`,
-        isHot: true
+        isHot: true,
+        isSuperHot: false
       };
     }
 
@@ -454,7 +465,8 @@
         prob,
         zone: 'attackHalf',
         label: `ミドルシュート圏（約${Math.round(prob * 100)}%）`,
-        isHot: false
+        isHot: false,
+        isSuperHot: false
       };
     }
 
@@ -463,7 +475,8 @@
       prob: 0.02,
       zone: 'longRange',
       label: '超ロングシュート！（約2%）',
-      isHot: false
+      isHot: false,
+      isSuperHot: false
     };
   }
 
@@ -492,6 +505,7 @@
     SPEED,
     DEFENSE,
     DASH,
+    FEINT,
     TENSION,
     PASS_COMBO,
     FORMATION_433,

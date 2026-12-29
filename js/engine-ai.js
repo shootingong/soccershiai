@@ -740,11 +740,31 @@
         this.dustPool.spawn(p.x, 0, p.z, 2);
       }
 
-      // ボール保持者への接触＆50%奪取判定（後方からのスライディング奪取時は50%でファウル＆カード！）
+      // ボール保持者への接触＆50%奪取判定（フェイント中は華麗に回避！後方奪取時は50%でファウル＆カード！）
       if (!p.slideChecked && carrier && carrier.team !== p.team) {
         const d = dist2D(p.x, p.z, carrier.x, carrier.z);
         if (d <= 2.35) {
           p.slideChecked = true;
+          if (carrier.feintTimer > 0) {
+            // フェイント技でスライディングを鮮やかにかわした！
+            p.stunTimer = this.cfg.DEFENSE.stunDurationMiss;
+            this._setPlayerMood(p, 'shock', 1.4);
+            this._setPlayerMood(carrier, 'steal', 1.5);
+            this.sound.sfx('feint');
+            this.particles.spawnBurst(carrier.x, 1.15, carrier.z, 18);
+            this._spawnComicPop('スカッ!', p.x, 1.7, p.z, 'normal');
+            if (!carrier.feintDodgeAwarded) {
+              carrier.feintDodgeAwarded = true;
+              const fCfg = this.cfg.FEINT || { dodgeTensionBonus: 5 };
+              this._addTension(carrier.team, fCfg.dodgeTensionBonus || 5, { reason: 'feint' });
+              this._spawnComicPop('✨ かわした!!', carrier.x, 3.25, carrier.z, 'special');
+              if (carrier.team === 'home') {
+                this._triggerCrowdCheer(true, ['うまいっ!!', 'ナイスフェイント!!', 'ワァァァーッ!!']);
+              }
+            }
+            SoccerGame.MatchAssets.updateMatchCharacter(p.char, dt, this.clockTime + idx * 0.3);
+            return false;
+          }
           const success = Math.random() < this.cfg.DEFENSE.slideStealChance;
           if (success) {
             const victim = carrier;
@@ -808,9 +828,15 @@
       return false;
     },
 
-    /** ボール保持者のドリブル移動（ホームはタップ目的地／敵は斜め揺さぶり付き自動ドリブル） */
+    /** ボール保持者のドリブル移動（ホームはタップ目的地＆フェイント切り返し／敵は斜め揺さぶり付き自動ドリブル） */
     _updateCarrierMovement(p, dt, idx) {
       const dashCfg = this.cfg.DASH;
+      const feintCfg = this.cfg.FEINT || { speedMultiplier: 1.48, dodgeTensionBonus: 5, dodgeDetectRadius: 4.8 };
+      const isFeinting = p.feintTimer > 0;
+      if (isFeinting) {
+        p.feintTimer = Math.max(0, p.feintTimer - dt);
+      }
+
       let dirX, dirZ;
 
       if (p.team === 'home' && this.moveTarget) {
@@ -847,13 +873,49 @@
         }
       }
 
+      // フェイント中は鋭い横切り返しベクトルを加算し、至近距離の敵をかわしたらボーナス発動！
+      if (isFeinting) {
+        const fwdSign = p.team === 'home' ? -1 : 1;
+        dirX += (p.feintSide || 1) * 7.2;
+        dirZ += fwdSign * 5.2;
+        p.dustTimer -= dt;
+        if (p.dustTimer <= 0) {
+          p.dustTimer = 0.10;
+          this.dustPool.spawn(p.x, 0, p.z, 2);
+        }
+        if (!p.feintDodgeAwarded) {
+          const enemies = p.team === 'home' ? this.awayPlayers : this.homePlayers;
+          const detectR = feintCfg.dodgeDetectRadius || 4.8;
+          for (let eIdx = 0; eIdx < enemies.length; eIdx++) {
+            const e = enemies[eIdx];
+            if (e.sentOff || e.isGK || e.stunTimer > 0) continue;
+            if (dist2D(p.x, p.z, e.x, e.z) <= detectR) {
+              p.feintDodgeAwarded = true;
+              e.stunTimer = Math.max(e.stunTimer, 0.58);
+              this._setPlayerMood(e, 'shock', 1.1);
+              this._setPlayerMood(p, 'steal', 1.4);
+              this._addTension(p.team, feintCfg.dodgeTensionBonus || 5, { reason: 'feint' });
+              this.particles.spawnBurst(p.x, 1.15, p.z, 16);
+              this._spawnComicPop('✨ かわした!!', p.x, 3.25, p.z, 'special');
+              if (p.team === 'home') {
+                this._triggerCrowdCheer(true, ['うまいっ!!', 'ナイスフェイント!!', 'イケーッ!!']);
+              }
+              break;
+            }
+          }
+        }
+      }
+
       const len = Math.max(0.01, Math.hypot(dirX, dirZ));
-      const moveSpeed = p.isDashing ? (this.cfg.SPEED.dribble * dashCfg.speedMultiplier) : this.cfg.SPEED.dribble;
+      let moveSpeed = p.isDashing ? (this.cfg.SPEED.dribble * dashCfg.speedMultiplier) : this.cfg.SPEED.dribble;
+      if (isFeinting) {
+        moveSpeed = Math.max(moveSpeed, this.cfg.SPEED.dribble * (feintCfg.speedMultiplier || 1.48));
+      }
       const vx = (dirX / len) * moveSpeed;
       const vz = (dirZ / len) * moveSpeed;
 
       // ダッシュ中は足元からダッシュ煙を出す
-      if (p.isDashing) {
+      if (p.isDashing && !isFeinting) {
         p.dustTimer -= dt;
         if (p.dustTimer <= 0) {
           p.dustTimer = 0.14;
@@ -872,10 +934,17 @@
 
       p.char.root.position.set(p.x, 0, p.z);
       p.char.root.rotation.y = p.rotY;
-      if (p.char.action.type !== 'run' && p.char.action.type !== 'kick' && p.char.action.type !== 'bump') {
+      const actType = p.char.action.type;
+      if (
+        actType !== 'run' &&
+        actType !== 'kick' &&
+        actType !== 'bump' &&
+        actType !== 'feintStep' &&
+        actType !== 'feintSpin'
+      ) {
         p.char.playAction('run', { loop: true });
       }
-      SoccerGame.MatchAssets.updateMatchCharacter(p.char, dt, this.clockTime * (p.isDashing ? 1.45 : 1.0) + idx * 0.3);
+      SoccerGame.MatchAssets.updateMatchCharacter(p.char, dt, this.clockTime * ((p.isDashing || isFeinting) ? 1.45 : 1.0) + idx * 0.3);
     },
 
     /** オフザボールのフィールド選手移動（チェイス・受け手・サポート・並走守備・陣形連動） */
@@ -932,7 +1001,9 @@
         const targetX = isLob ? bs.endPos.x : bx;
         const targetZ = isLob ? bs.endPos.z : bz;
         const dBall = dist2D(p.x, p.z, targetX, targetZ);
-        const ratio01 = clamp(((bs.speedMult || 1) - 0.5) / 0.5, 0, 1);
+        const minR = this.cfg.SPEED.randomSpeedMin || 0.68;
+        const maxR = this.cfg.SPEED.randomSpeedMax || 1.0;
+        const ratio01 = clamp(((bs.speedMult || 1) - minR) / Math.max(0.05, maxR - minR), 0, 1);
         const hp = this.cfg.DEFENSE.highPress || {};
         const isAwayHighPress = p.team === 'away' && ctx.highPressStage >= 1;
         const pressRadiusBonus = isAwayHighPress
@@ -1089,6 +1160,8 @@
         }
 
         this._updatePlayerDashAndBadges(p, carrier, dt);
+        if (p.feintCooldown > 0) p.feintCooldown = Math.max(0, p.feintCooldown - dt);
+        if (p !== carrier && p.feintTimer > 0) p.feintTimer = 0;
 
         // 転倒・硬直タイマー中
         if (p.stunTimer > 0) {
@@ -1117,6 +1190,15 @@
           p.shotFollowTimer = Math.max(0, p.shotFollowTimer - dt);
           const lookAng = Math.atan2(bx - p.x, bz - p.z);
           p.rotY = lerpAngle(p.rotY, lookAng, Math.min(1, dt * 6));
+          p.char.root.position.set(p.x, 0, p.z);
+          p.char.root.rotation.y = p.rotY;
+          SoccerGame.MatchAssets.updateMatchCharacter(p.char, dt, this.clockTime + i * 0.3);
+          continue;
+        }
+
+        // フリーキックの壁ジャンプ中（その場で一斉ジャンプしてブロック姿勢を維持）
+        if (p.wallJumpTimer > 0) {
+          p.wallJumpTimer = Math.max(0, p.wallJumpTimer - dt);
           p.char.root.position.set(p.x, 0, p.z);
           p.char.root.rotation.y = p.rotY;
           SoccerGame.MatchAssets.updateMatchCharacter(p.char, dt, this.clockTime + i * 0.3);

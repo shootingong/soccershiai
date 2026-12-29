@@ -70,14 +70,16 @@
       const defLineXs = [-11.5, -4.0, 4.0, 11.5];
 
       const wallCount = Math.min(3, opps.length);
+      const wallPlayers = [];
       opps.forEach((op, idx) => {
         op.stunTimer = 0;
         op.slideTimer = 0;
         op.chaseCarrier = false;
         if (idx < wallCount) {
-          const lateral = (idx - (wallCount - 1) / 2) * 1.55;
+          const lateral = (idx - (wallCount - 1) / 2) * 1.45;
           op.x = clamp(spotX + ux * wallDist + px * lateral, -this.PITCH.halfW + 1.8, this.PITCH.halfW - 1.8);
           op.z = clamp(spotZ + uz * wallDist + pz * lateral, -this.PITCH.halfL + 3.0, this.PITCH.halfL - 3.0);
+          wallPlayers.push(op);
         } else if (idx < wallCount + 4) {
           const dIdx = idx - wallCount;
           op.x = clamp(defLineXs[dIdx] + spotX * 0.18, -this.PITCH.halfW + 2.2, this.PITCH.halfW - 2.2);
@@ -189,6 +191,7 @@
         kicker,
         spotX,
         spotZ,
+        wallPlayers,
         aiTimer: team === 'away' ? 2.15 : 0
       };
       this._resetPassCombo();

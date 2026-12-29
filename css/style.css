@@ -1885,6 +1885,31 @@ body {
   animation: specialCirclePulse 0.55s ease-in-out infinite alternate;
 }
 
+.shoot-circle-btn.chance-super {
+  background: linear-gradient(180deg, #fef08a 0%, #f97316 42%, #dc2626 100%);
+  border-color: #fef08a;
+  color: #ffffff;
+  box-shadow: inset 0 4px 0 rgba(255, 255, 255, 0.65), 0 4px 0 #0f172a, 0 0 24px rgba(239, 68, 68, 0.96), 0 0 10px rgba(254, 240, 138, 0.95);
+  animation: superChancePulse 0.38s ease-in-out infinite alternate;
+}
+
+.shoot-circle-btn.chance-super .shoot-circle-label {
+  font-size: 11px;
+  letter-spacing: -0.02em;
+}
+
+@keyframes superChancePulse {
+  from { transform: scale(1); }
+  to { transform: scale(1.07); }
+}
+
+.play-guide-pill.guide-super-chance {
+  background: linear-gradient(135deg, rgba(185, 28, 28, 0.95), rgba(234, 88, 12, 0.95));
+  border-color: #fef08a;
+  color: #ffffff;
+  box-shadow: 0 0 16px rgba(239, 68, 68, 0.78), 0 4px 12px rgba(15, 23, 42, 0.45);
+}
+
 .shoot-circle-btn.direct-ready {
   opacity: 1;
   filter: none;
