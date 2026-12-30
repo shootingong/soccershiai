@@ -41,9 +41,7 @@
       this.paused = false;
       this.replay.stop();
       this.replay.clear();
-      this.ball.clearSpecialAura();
-      this.specialVfx.clear();
-      this.netRip.reset();
+      this._clearActiveBallEffects({ resetNet: true });
       this._clearMoveTarget();
       this._hideReferee();
       this.catchRing.group.visible = false;

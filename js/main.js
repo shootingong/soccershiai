@@ -248,32 +248,17 @@
       if (titleSndIconOff) titleSndIconOff.classList.toggle('hidden', anyOn);
     }
 
-    function syncVoiceButtons() {
-      const on = SoccerGame.Sound.isVoiceEnabled();
-      if (btnPauseVoice) {
-        btnPauseVoice.classList.toggle('active', on);
-        btnPauseVoice.textContent = on ? 'オン' : 'オフ';
+    function syncAudioToggle(btn, on) {
+      if (btn) {
+        btn.classList.toggle('active', on);
+        btn.textContent = on ? 'オン' : 'オフ';
       }
       syncTitleSoundButton();
     }
 
-    function syncBgmButtons() {
-      const on = SoccerGame.Sound.isBgmEnabled();
-      if (btnPauseBgm) {
-        btnPauseBgm.classList.toggle('active', on);
-        btnPauseBgm.textContent = on ? 'オン' : 'オフ';
-      }
-      syncTitleSoundButton();
-    }
-
-    function syncSfxButtons() {
-      const on = SoccerGame.Sound.isSfxEnabled();
-      if (btnPauseSfx) {
-        btnPauseSfx.classList.toggle('active', on);
-        btnPauseSfx.textContent = on ? 'オン' : 'オフ';
-      }
-      syncTitleSoundButton();
-    }
+    function syncVoiceButtons() { syncAudioToggle(btnPauseVoice, SoccerGame.Sound.isVoiceEnabled()); }
+    function syncBgmButtons() { syncAudioToggle(btnPauseBgm, SoccerGame.Sound.isBgmEnabled()); }
+    function syncSfxButtons() { syncAudioToggle(btnPauseSfx, SoccerGame.Sound.isSfxEnabled()); }
 
     function isFullscreenActive() {
       return Boolean(

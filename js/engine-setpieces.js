@@ -18,8 +18,7 @@
     _setupFreeKick(kicker) {
       this._clearMoveTarget();
       this._hideAllVisualGuides();
-      this.ball.clearSpecialAura();
-      this.specialVfx.clear();
+      this._clearActiveBallEffects();
       this.players.forEach(p => this._resetPlayerTransientState(p));
 
       const team = kicker.team;
@@ -265,8 +264,7 @@
     _startOutPause(type, team, side, reason = 'out', spotZ = 0) {
       this._clearMoveTarget();
       this._hideAllVisualGuides();
-      this.ball.clearSpecialAura();
-      this.specialVfx.clear();
+      this._clearActiveBallEffects();
 
       const bs = this.ballState;
       bs.mode = 'carried';
@@ -323,9 +321,7 @@
     /** コーナーキックのセットアップ（キッカー・ゴール前ボックス陣形を整え、キックで再開） */
     _setupCornerKick(team, side) {
       this._clearMoveTarget();
-      this.ball.clearSpecialAura();
-      this.specialVfx.clear();
-      this.catchRing.group.visible = false;
+      this._clearActiveBallEffects({ hideGuides: true });
 
       const cSide = side >= 0 ? 1 : -1;
       const targetGoalZ = team === 'home' ? -this.PITCH.halfL : this.PITCH.halfL;
@@ -467,10 +463,7 @@
     /** ゴールキックのセットアップ（GKがゴールエリアから前方の味方へ蹴り出して再開） */
     _setupGoalKick(team, side) {
       this._clearMoveTarget();
-      this.ball.clearSpecialAura();
-      this.specialVfx.clear();
-      this.catchRing.group.visible = false;
-      this.goalTapGuide.group.visible = false;
+      this._clearActiveBallEffects({ hideGuides: true });
 
       const gSide = side === 0 ? 0 : (side > 0 ? 1 : -1);
       const ownGoalZ = team === 'home' ? this.PITCH.halfL : -this.PITCH.halfL;
@@ -619,10 +612,7 @@
     /** スローインのセットアップ（タッチライン外にスロワーを立たせ、受け手と守備陣を自然配置） */
     _setupThrowIn(team, side, outZ) {
       this._clearMoveTarget();
-      this.ball.clearSpecialAura();
-      this.specialVfx.clear();
-      this.catchRing.group.visible = false;
-      this.goalTapGuide.group.visible = false;
+      this._clearActiveBallEffects({ hideGuides: true });
 
       const tSide = side >= 0 ? 1 : -1; // +1: 右タッチライン(+28), -1: 左タッチライン(-28)
       const inward = -tSide;            // ピッチ内側方向

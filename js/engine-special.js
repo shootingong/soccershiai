@@ -1,8 +1,8 @@
 /**
  * ひっさつシュート拡張モジュール（MatchEngine プロトタイプ拡張）
  * 責務：
- *  - ひっさつシュート専用シミュレーター（タイトル隅ボタンから起動）
- *  - 7種のひっさつ弾道計算（直線・稲妻ジグザグ・虹アーチ・隕石急降下・3D螺旋）
+ *  - ひっさつシュート専用シミュレーター（タイトル隅ボタンから起動・全14種＆両チーム対応）
+ *  - 全14種のひっさつ弾道計算（直線・稲妻・虹・隕石・3D螺旋・氷停止・ワープ・バウンド・バブル・マッハ・ブーメラン・3分身）
  *  - 20%キーパーキャッチ＆ブルブル焦らし対決 → 50%吹っ飛ばしゴール／50%ミラクルセーブ
  */
 (function (root) {
@@ -30,9 +30,7 @@
       this.scores.away = 0;
       this.replay.stop();
       this.ball.group.visible = true;
-      this.ball.clearSpecialAura();
-      this.specialVfx.clear();
-      this.netRip.reset();
+      this._clearActiveBallEffects({ resetNet: true });
       this._clearMoveTarget();
       this.catchRing.group.visible = false;
       this.goalTapGuide.group.visible = false;
@@ -79,9 +77,7 @@
     _returnToSimIdle() {
       this.replay.stop();
       this.ball.group.visible = true;
-      this.ball.clearSpecialAura();
-      this.specialVfx.clear();
-      this.netRip.reset();
+      this._clearActiveBallEffects({ resetNet: true });
       this.specialClash.active = false;
       this.pendingSpecialShot = null;
       this.forceSpecialClashMode = null;
@@ -110,9 +106,7 @@
       this.replay.stop();
       this.replay.clear();
       this.ball.group.visible = true;
-      this.ball.clearSpecialAura();
-      this.specialVfx.clear();
-      this.netRip.reset();
+      this._clearActiveBallEffects({ resetNet: true });
       this._clearMoveTarget();
       this.specialClash.active = false;
       this.pendingSpecialShot = null;
@@ -666,8 +660,7 @@
           if (!this.simMode) {
             this._addTension(gk.team, this.cfg.TENSION.onKeeperCatch, { reason: 'catch' });
           }
-          this.ball.clearSpecialAura();
-          this.specialVfx.clear();
+          this._clearActiveBallEffects();
           gk.z = gk.team === 'home' ? (this.PITCH.halfL - 2.1) : (-this.PITCH.halfL + 2.1);
           gk.char.root.position.set(gk.x, 0, gk.z);
           gk.char.bodyRoot.position.set(0, 0, 0);

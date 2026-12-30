@@ -13,6 +13,25 @@
   if (!MatchEngine) return;
 
   Object.assign(MatchEngine.prototype, {
+    /** セットプレーシミュレーター共通の演出・リプレイ・UI状態リセット */
+    _resetSetPieceSimVisuals(opts = {}) {
+      this.replay.stop();
+      if (opts.clearReplay) this.replay.clear();
+      this._clearActiveBallEffects({ hideGuides: true, resetNet: true });
+      this._clearMoveTarget();
+      this.specialClash.active = false;
+      this.pendingSpecialShot = null;
+      this.pendingOut = null;
+      this.pk.isMatchPK = false;
+      this.spSimPlay = { started: false, elapsed: 0, promptShown: false };
+      if (opts.stopVoice) this.sound.stopVoice();
+      if (this.cb.onBannerHide) this.cb.onBannerHide();
+      if (this.cb.onCutinHide) this.cb.onCutinHide();
+      if (this.cb.onReplayState) this.cb.onReplayState(false, 0);
+      if (this.cb.onPKUpdate) this.cb.onPKUpdate(false, this.pk, '');
+      if (this.cb.onSetPieceSimPrompt) this.cb.onSetPieceSimPrompt(false, '');
+    },
+
     /** セットプレーシミュレーター待機画面へ移行 */
     enterSetPieceSimMode() {
       this.setPieceSimMode = true;
@@ -25,29 +44,10 @@
       this.tensionNotifiedFull = false;
       this.period = 'firstHalf';
       this.periodTimeLeft = 999;
-      this.replay.stop();
-      this.replay.clear();
-      this.ball.clearSpecialAura();
-      this.specialVfx.clear();
-      this.netRip.reset();
-      this._clearMoveTarget();
-      this.catchRing.group.visible = false;
-      if (this.pkCourseTarget) this.pkCourseTarget.hide();
-      this.goalTapGuide.group.visible = false;
-      this.specialClash.active = false;
-      this.pendingSpecialShot = null;
-      this.pendingOut = null;
-      this.pk.isMatchPK = false;
-      this.spSimPlay = { started: false, elapsed: 0, promptShown: false };
-      this.sound.stopVoice();
+      this._resetSetPieceSimVisuals({ clearReplay: true, stopVoice: true });
       this.sound.setBgm('firstHalf');
 
       this._setupSetPieceSimIdleScene();
-      if (this.cb.onBannerHide) this.cb.onBannerHide();
-      if (this.cb.onCutinHide) this.cb.onCutinHide();
-      if (this.cb.onReplayState) this.cb.onReplayState(false, 0);
-      if (this.cb.onPKUpdate) this.cb.onPKUpdate(false, this.pk, '');
-      if (this.cb.onSetPieceSimPrompt) this.cb.onSetPieceSimPrompt(false, '');
       if (this.cb.onSetPieceSimState) this.cb.onSetPieceSimState(true, false);
       this._emitHUD(true);
     },
@@ -74,25 +74,8 @@
     /** 1回の練習完了後（ゴール・PKセーブ後）に音声を止めず選択パネルへ戻る */
     _finishSetPieceSimPlay() {
       if (!this.setPieceSimMode) return;
-      this.replay.stop();
-      this.ball.clearSpecialAura();
-      this.specialVfx.clear();
-      this.netRip.reset();
-      this._clearMoveTarget();
-      this.catchRing.group.visible = false;
-      if (this.pkCourseTarget) this.pkCourseTarget.hide();
-      this.goalTapGuide.group.visible = false;
-      this.specialClash.active = false;
-      this.pendingSpecialShot = null;
-      this.pendingOut = null;
-      this.pk.isMatchPK = false;
-      this.spSimPlay = { started: false, elapsed: 0, promptShown: false };
+      this._resetSetPieceSimVisuals({ clearReplay: false, stopVoice: false });
       this._resetAllPlayerCards();
-      if (this.cb.onBannerHide) this.cb.onBannerHide();
-      if (this.cb.onCutinHide) this.cb.onCutinHide();
-      if (this.cb.onReplayState) this.cb.onReplayState(false, 0);
-      if (this.cb.onPKUpdate) this.cb.onPKUpdate(false, this.pk, '');
-      if (this.cb.onSetPieceSimPrompt) this.cb.onSetPieceSimPrompt(false, '');
       this._setupSetPieceSimIdleScene();
       if (this.cb.onSetPieceSimState) this.cb.onSetPieceSimState(true, false);
       this._emitHUD(true);
@@ -133,38 +116,14 @@
       this.tension.home = 0;
       this.tension.away = 0;
       this.tensionNotifiedFull = false;
-      this.replay.stop();
-      this.replay.clear();
-      this.ball.clearSpecialAura();
-      this.specialVfx.clear();
-      this.netRip.reset();
-      this._clearMoveTarget();
-      this.catchRing.group.visible = false;
-      if (this.pkCourseTarget) this.pkCourseTarget.hide();
-      this.goalTapGuide.group.visible = false;
-      this.specialClash.active = false;
-      this.pendingSpecialShot = null;
-      this.pendingOut = null;
-      this.pk.isMatchPK = false;
-      this.spSimPlay = { started: false, elapsed: 0, promptShown: false };
-      this.sound.stopVoice();
-      if (this.cb.onBannerHide) this.cb.onBannerHide();
-      if (this.cb.onCutinHide) this.cb.onCutinHide();
-      if (this.cb.onReplayState) this.cb.onReplayState(false, 0);
-      if (this.cb.onPKUpdate) this.cb.onPKUpdate(false, this.pk, '');
-      if (this.cb.onSetPieceSimPrompt) this.cb.onSetPieceSimPrompt(false, '');
+      this._resetSetPieceSimVisuals({ clearReplay: true, stopVoice: true });
 
       // 全選手のカード・退場・スタミナ・表情を初期化して本番と同じ状態で練習開始
-      this.players.forEach(p => {
-        p.yellowCards = 0;
-        p.sentOff = false;
-        p.stamina = 1.0;
-        this._resetPlayerTransientState(p);
-        p.yellowBadge.group.visible = false;
-        p.char.root.visible = true;
-        p.char.bodyRoot.position.set(0, 0, 0);
-        this._setPlayerMood(p, 'normal', 0);
-      });
+      this._resetAllPlayerCards();
+      for (let i = 0; i < this.players.length; i++) {
+        this._resetPlayerTransientState(this.players[i]);
+        this.players[i].char.bodyRoot.position.set(0, 0, 0);
+      }
       this._resetPositionsForKickoff(safeTeam);
 
       const gkSide = safePos === 'left' ? -1 : (safePos === 'right' ? 1 : 0);

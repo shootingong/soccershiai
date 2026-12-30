@@ -18,8 +18,7 @@
     /** リプレイ（1回目／2回目）開始前の演出リセットと再生起動を共通化（ボール変化は実発射フレーム到達時に連動発動） */
     _startReplayPass(passIndex) {
       this.netRip.reset();
-      this.specialVfx.clear();
-      this.ball.clearSpecialAura();
+      this._clearActiveBallEffects();
       this._replayVfxMode = 0;
       this._replayWasInClash = false;
       this.lastGoal.clawTriggeredInReplay = false;
@@ -459,8 +458,7 @@
 
     /** ゴールパフォーマンス＆2回リプレイ終了後の再開 */
     _resumeAfterGoal() {
-      this.ball.clearSpecialAura();
-      this.specialVfx.clear();
+      this._clearActiveBallEffects();
       if (this.simMode) {
         this._returnToSimIdle();
         return;

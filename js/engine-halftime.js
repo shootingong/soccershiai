@@ -316,9 +316,7 @@
     _startHalftimeBreak(nextStage = 'secondHalf', forcedSetIdx = null) {
       this.pendingBreakNext = nextStage;
       this.enterPhase('halftimeAnim', { timer: this.halftimeTotalSec });
-      this.ball.clearSpecialAura();
-      this.specialVfx.clear();
-      this.netRip.reset();
+      this._clearActiveBallEffects({ resetNet: true });
 
       const totalSets = HALFTIME_SETS.length;
       let chosen;
