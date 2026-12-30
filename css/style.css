@@ -3153,6 +3153,72 @@ body {
   text-align: center;
 }
 
+/* DIO-17：360度オービット鑑賞ヒント＆右端ズーム／全画面鑑賞ミニバー */
+.custom-orbit-hint {
+  pointer-events: none;
+  align-self: center;
+  margin-top: 6px;
+  margin-bottom: auto;
+  padding: 5px 13px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.72);
+  border: 2px solid rgba(255, 255, 255, 0.65);
+  color: #fef08a;
+  font-size: 12.5px;
+  font-weight: 900;
+  letter-spacing: 0.02em;
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.35);
+  transition: opacity 0.35s ease, transform 0.35s ease;
+}
+
+.custom-orbit-hint.faded {
+  opacity: 0;
+  transform: translateY(-6px);
+}
+
+.custom-orbit-tools {
+  position: absolute;
+  right: max(12px, env(safe-area-inset-right));
+  top: max(76px, calc(env(safe-area-inset-top) + 68px));
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  pointer-events: none;
+  z-index: 4;
+}
+
+.custom-orbit-btn {
+  pointer-events: auto;
+  width: 44px;
+  height: 44px;
+  border-radius: 14px;
+  border: 3px solid #0f172a;
+  background: rgba(255, 255, 255, 0.92);
+  color: #0f172a;
+  font-family: inherit;
+  font-size: 18px;
+  font-weight: 900;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  box-shadow: 0 3px 0 #0f172a;
+  transition: transform 0.08s ease, background 0.15s ease;
+}
+
+.custom-orbit-btn:active {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 #0f172a;
+}
+
+.custom-orbit-btn.custom-orbit-eye.active {
+  background: linear-gradient(180deg, #fde047 0%, #f59e0b 100%);
+}
+
+.custom-sim-panel.panel-hidden {
+  display: none;
+}
+
 /* 横向き画面（デスクトップ検証など）でもHUDが窮屈にならないよう調整 */
 @media (orientation: landscape) and (max-height: 760px) {
   .hud-top { padding-top: 6px; gap: 4px; }

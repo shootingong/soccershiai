@@ -25,10 +25,222 @@
           stadium: 'day',
           weather: 'sunny',
           cameraMode: 'closeup', // 'closeup' | 'stadium'
-          demo: null             // { kind:'lob'|'shoot', stage:'windup'|'flight'|'roll'|'done', ... }
+          panelHidden: false,
+          demo: null,            // { kind:'lob'|'shoot', stage:'windup'|'flight'|'roll'|'done', ... }
+          orbit: {
+            yaw: 0,
+            pitch: 0.24,
+            dist: 10.6,
+            targetX: 0,
+            targetY: 0.65,
+            targetZ: 1.35,
+            minDist: 4.6,
+            maxDist: 92,
+            velYaw: 0,
+            velPitch: 0,
+            userInteracted: false,
+            dragging: false,
+            pointers: new Map(),
+            lastX: 0,
+            lastY: 0,
+            lastPinchDist: 0
+          }
         };
       }
       return this.customSim;
+    },
+
+    /** カメラプリセットに応じて360度オービット鑑賞カメラを初期位置へ戻す */
+    _resetCustomOrbit(mode = null) {
+      const cs = this._ensureCustomSimState();
+      if (mode === 'stadium' || mode === 'closeup') {
+        cs.cameraMode = mode;
+      }
+      const o = cs.orbit;
+      o.pointers.clear();
+      o.dragging = false;
+      o.velYaw = 0;
+      o.velPitch = 0;
+      o.lastPinchDist = 0;
+      o.userInteracted = false;
+      if (cs.cameraMode === 'stadium') {
+        o.yaw = 0.36;
+        o.pitch = 0.42;
+        o.dist = 58.0;
+        o.targetX = 0;
+        o.targetY = 2.2;
+        o.targetZ = -4.0;
+      } else {
+        o.yaw = 0.0;
+        o.pitch = 0.24;
+        o.dist = 10.6;
+        o.targetX = 0;
+        o.targetY = cs.panelHidden ? 1.05 : 0.65;
+        o.targetZ = 1.35;
+      }
+    },
+
+    /** 360度オービット鑑賞カメラの現在位置を即時反映 */
+    _snapCustomOrbitCamera() {
+      const cs = this._ensureCustomSimState();
+      const o = cs.orbit;
+      const cosP = Math.cos(o.pitch);
+      const cx = o.targetX + Math.sin(o.yaw) * cosP * o.dist;
+      const cy = Math.max(0.65, o.targetY + Math.sin(o.pitch) * o.dist);
+      const cz = o.targetZ + Math.cos(o.yaw) * cosP * o.dist;
+      this.camera.position.set(cx, cy, cz);
+      this._camTargetPos.set(cx, cy, cz);
+      this._camLookAt.set(o.targetX, o.targetY, o.targetZ);
+      this._camCurLook.set(o.targetX, o.targetY, o.targetZ);
+      this.camera.lookAt(this._camCurLook);
+    },
+
+    /** カスタム画面パネルの表示／非表示切替（全画面ジオラマ鑑賞モード対応） */
+    setCustomSimPanelHidden(hidden) {
+      const cs = this._ensureCustomSimState();
+      cs.panelHidden = Boolean(hidden);
+      if (cs.cameraMode === 'closeup' && cs.orbit) {
+        cs.orbit.targetY = cs.panelHidden ? 1.05 : 0.65;
+      }
+    },
+
+    /** カスタム画面：360度オービット回転／2本指ピンチ開始 */
+    handleCustomOrbitDown(clientX, clientY, pointerId = 0) {
+      if (!this.customSimMode) return;
+      const cs = this._ensureCustomSimState();
+      const o = cs.orbit;
+      if (cs.demo) return;
+      const pid = pointerId !== null && pointerId !== undefined ? pointerId : 0;
+      o.pointers.set(pid, { x: clientX, y: clientY });
+      o.velYaw = 0;
+      o.velPitch = 0;
+      if (o.pointers.size === 1) {
+        o.dragging = true;
+        o.lastX = clientX;
+        o.lastY = clientY;
+        o.lastPinchDist = 0;
+      } else if (o.pointers.size === 2) {
+        const pts = Array.from(o.pointers.values());
+        o.lastPinchDist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
+        o.lastX = (pts[0].x + pts[1].x) * 0.5;
+        o.lastY = (pts[0].y + pts[1].y) * 0.5;
+      }
+      if (!o.userInteracted) {
+        o.userInteracted = true;
+        if (this.cb.onCustomOrbitInteract) this.cb.onCustomOrbitInteract();
+      }
+    },
+
+    /** カスタム画面：ドラッグ360度回転＆2本指ピンチズーム更新 */
+    handleCustomOrbitMove(clientX, clientY, pointerId = 0) {
+      if (!this.customSimMode) return;
+      const cs = this._ensureCustomSimState();
+      const o = cs.orbit;
+      if (cs.demo) return;
+      const pid = pointerId !== null && pointerId !== undefined ? pointerId : 0;
+      if (!o.pointers.has(pid)) return;
+      o.pointers.set(pid, { x: clientX, y: clientY });
+
+      const minPitch = 0.08 + clamp((o.dist - 24) / 68, 0, 1) * 0.16;
+      if (o.pointers.size >= 2) {
+        const pts = Array.from(o.pointers.values());
+        const pDist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
+        if (o.lastPinchDist > 8 && pDist > 8) {
+          const ratio = o.lastPinchDist / pDist;
+          o.dist = clamp(o.dist * ratio, o.minDist, o.maxDist);
+        }
+        o.lastPinchDist = pDist;
+        const midX = (pts[0].x + pts[1].x) * 0.5;
+        const midY = (pts[0].y + pts[1].y) * 0.5;
+        o.yaw -= (midX - o.lastX) * 0.0045;
+        o.pitch = clamp(o.pitch + (midY - o.lastY) * 0.0035, minPitch, 1.32);
+        o.lastX = midX;
+        o.lastY = midY;
+      } else if (o.dragging) {
+        const dx = clientX - o.lastX;
+        const dy = clientY - o.lastY;
+        o.lastX = clientX;
+        o.lastY = clientY;
+        const dYaw = -dx * 0.0085;
+        const dPitch = dy * 0.0065;
+        o.yaw += dYaw;
+        o.pitch = clamp(o.pitch + dPitch, minPitch, 1.32);
+        o.velYaw = clamp(dYaw * 16, -4.5, 4.5);
+        o.velPitch = clamp(dPitch * 14, -2.8, 2.8);
+      }
+    },
+
+    /** カスタム画面：ポインター解放 */
+    handleCustomOrbitUp(pointerId = null) {
+      if (!this.customSim || !this.customSim.orbit) return;
+      const o = this.customSim.orbit;
+      if (pointerId === null || pointerId === undefined) {
+        o.pointers.clear();
+        o.dragging = false;
+        o.lastPinchDist = 0;
+        return;
+      }
+      o.pointers.delete(pointerId);
+      if (o.pointers.size === 1) {
+        const rem = o.pointers.values().next().value;
+        o.lastX = rem.x;
+        o.lastY = rem.y;
+        o.dragging = true;
+        o.lastPinchDist = 0;
+      } else if (o.pointers.size === 0) {
+        o.dragging = false;
+        o.lastPinchDist = 0;
+      }
+    },
+
+    /** カスタム画面：マウスホイールズーム */
+    handleCustomOrbitWheel(deltaY) {
+      if (!this.customSimMode) return;
+      const cs = this._ensureCustomSimState();
+      if (cs.demo) return;
+      const o = cs.orbit;
+      const factor = deltaY > 0 ? 1.12 : 0.89;
+      o.dist = clamp(o.dist * factor, o.minDist, o.maxDist);
+      if (!o.userInteracted) {
+        o.userInteracted = true;
+        if (this.cb.onCustomOrbitInteract) this.cb.onCustomOrbitInteract();
+      }
+    },
+
+    /** カスタム画面：ボタンによる段階ズーム（dir > 0 でズームイン、dir < 0 でズームアウト） */
+    stepCustomOrbitZoom(dir) {
+      if (!this.customSimMode) return;
+      const cs = this._ensureCustomSimState();
+      if (cs.demo) return;
+      const o = cs.orbit;
+      const factor = dir > 0 ? 0.76 : 1.32;
+      o.dist = clamp(o.dist * factor, o.minDist, o.maxDist);
+      if (!o.userInteracted) {
+        o.userInteracted = true;
+        if (this.cb.onCustomOrbitInteract) this.cb.onCustomOrbitInteract();
+      }
+      this.sound.sfx('tactic');
+    },
+
+    /** カスタム画面：オービット角度・ズームを現在プリセットの初期値へ戻す */
+    resetCustomOrbitCamera() {
+      if (!this.customSimMode) return;
+      const cs = this._ensureCustomSimState();
+      cs.demo = null;
+      this._resetCustomOrbit(cs.cameraMode);
+      this.sound.sfx('tactic');
+    },
+
+    /** 選択中ユニフォームの色を3Dベンチ＆監督＆クーラーへ同期 */
+    _syncCustomBenchColors() {
+      if (!this.stadium || !this.stadium.setBenchTeamColors) return;
+      const cs = this._ensureCustomSimState();
+      const uniforms = SoccerGame.MatchAssets.CUSTOM_UNIFORMS || [];
+      const hDef = uniforms.find(u => u.id === cs.homeUniform) || uniforms[0];
+      const aDef = uniforms.find(u => u.id === cs.awayUniform) || uniforms[2];
+      const hCol = hDef ? (hDef.main === 'rainbow' ? '#38bdf8' : hDef.main) : '#2563eb';
+      const aCol = aDef ? (aDef.main === 'rainbow' ? '#f43f5e' : aDef.main) : '#dc2626';
+      this.stadium.setBenchTeamColors(hCol, aCol);
     },
 
     /** タイトル画面からカスタムシミュレーターを起動 */
@@ -53,9 +265,12 @@
       this.sound.setBgm('title');
 
       cs.demo = null;
+      cs.panelHidden = false;
+      this._resetCustomOrbit(cs.cameraMode);
       this.enterPhase('customSim');
       this._setupCustomSimStage();
       this._applyAllCustomSimVisuals();
+      this._snapCustomOrbitCamera();
 
       if (this.cb.onBannerHide) this.cb.onBannerHide();
       if (this.cb.onCutinHide) this.cb.onCutinHide();
@@ -88,6 +303,7 @@
       if (this.weather) this.weather.setWeather('sunny');
       this.stadium.setWindFactor(1.0);
       this.stadium.applyTheme('day', this.scene, this.setup.lights, 'sunny');
+      if (this.stadium.setBenchTeamColors) this.stadium.setBenchTeamColors('#2563eb', '#dc2626');
       if (this.stadium.disposeUnusedThemes) this.stadium.disposeUnusedThemes('day');
       if (this.stadium.resetEffects) this.stadium.resetEffects();
       this._visualsDirty = false;
@@ -135,11 +351,6 @@
       // プレビュー用ボールをエースのすぐ足元前に配置
       this.ball.clearSpecialAura();
       this.ball.setPosition(0.0, this.ball.radius, 3.25);
-
-      // カメラ初期位置（アップビュー）
-      this.camera.position.set(0, 3.2, 9.8);
-      this._camCurLook.set(0, 1.05, 1.5);
-      this.camera.lookAt(this._camCurLook);
     },
 
     /** 現在のカスタムシミュ設定を3Dシーンへすべて適用 */
@@ -147,6 +358,7 @@
       const cs = this._ensureCustomSimState();
       SoccerGame.MatchAssets.applyTeamUniform(this.homePlayers, cs.homeUniform);
       SoccerGame.MatchAssets.applyTeamUniform(this.awayPlayers, cs.awayUniform);
+      this._syncCustomBenchColors();
       SoccerGame.MatchAssets.applyCustomBall(this.ball, cs.ball);
       if (this.weather) this.weather.setWeather(cs.weather);
       this.stadium.setWindFactor(cs.weather === 'wind' ? 2.6 : 1.0);
@@ -164,6 +376,7 @@
       if (kind === 'homeUniform') {
         cs.homeUniform = value;
         SoccerGame.MatchAssets.applyTeamUniform(this.homePlayers, value);
+        this._syncCustomBenchColors();
         if (homeST && !cs.demo) {
           homeST.char.playAction('celebrate', { loop: false, dur: 0.9 });
           this.particles.spawnBurst(homeST.x, 1.4, homeST.z, 16);
@@ -172,6 +385,7 @@
       } else if (kind === 'awayUniform') {
         cs.awayUniform = value;
         SoccerGame.MatchAssets.applyTeamUniform(this.awayPlayers, value);
+        this._syncCustomBenchColors();
         const awayST = this.awayPlayers.find(p => p.role === 'ST') || this.awayPlayers[1];
         if (awayST && !cs.demo) {
           awayST.char.playAction('celebrate', { loop: false, dur: 0.9 });
@@ -188,7 +402,7 @@
         cs.stadium = value;
         this.stadium.applyTheme(cs.stadium, this.scene, this.setup.lights, cs.weather);
         const th = SoccerGame.MatchAssets.STADIUM_THEMES[cs.stadium] || SoccerGame.MatchAssets.STADIUM_THEMES.day;
-        this.stadium.updateScoreboard(0, 0, 'CUSTOM', `${th.icon} ${th.name}`);
+        this.stadium.updateScoreboard(0, 0, 'カスタム', `${th.icon} ${th.name}`);
         this.sound.sfx('cheer');
         this.stadium.triggerCrowdCheer(1.8);
       } else if (kind === 'weather') {
@@ -198,8 +412,9 @@
         this.stadium.applyTheme(cs.stadium, this.scene, this.setup.lights, cs.weather);
         this.sound.sfx('pass');
       } else if (kind === 'camera') {
-        cs.cameraMode = (value === 'stadium') ? 'stadium' : 'closeup';
+        const nextMode = (value === 'stadium') ? 'stadium' : 'closeup';
         cs.demo = null;
+        this._resetCustomOrbit(nextMode);
         this._setupCustomSimStage();
       }
       return { ...cs };
@@ -462,37 +677,56 @@
           }
         }
       } else {
-        // 通常プレビュー中：ボールをくるくる回転させ、カメラをアップ／全体へスムーズ追従
+        // 通常プレビュー中：ボールをくるくる回転させ、360度オービット鑑賞カメラへ追従
         const bp = this.ball.group.position;
         bp.y = this.ball.radius + Math.abs(Math.sin(this.clockTime * 3.2)) * 0.14;
         this.ball.setPosition(bp.x, bp.y, bp.z);
         this.ball.mesh.rotation.y += dt * 1.9;
         this.ball.mesh.rotation.x += dt * 0.9;
 
-        if (cs.cameraMode === 'stadium') {
-          const ang = Math.sin(this.clockTime * 0.28) * 0.45;
-          focusX = 0;
-          focusZ = -10;
-          this._camTargetPos.set(Math.sin(ang) * 28, 19.5, 24);
-          this._camLookAt.set(0, 3.5, -18);
-        } else {
-          const sway = Math.sin(this.clockTime * 0.55) * 2.2;
-          focusX = 0;
-          focusZ = 1.5;
-          // 下部カスタムパネルと絶対に被らないよう、キャラ＋ボールを画面上〜中央に映すフレーミング
-          this._camTargetPos.set(sway, 3.4, 10.6);
-          this._camLookAt.set(0, 0.55, 1.2);
+        const o = cs.orbit;
+        const minPitch = 0.08 + clamp((o.dist - 24) / 68, 0, 1) * 0.16;
+        if (!o.dragging && o.pointers.size === 0) {
+          if (!o.userInteracted) {
+            // 操作前は心地よくゆっくり自動旋回（全体モードは360度ぐるり、アップは穏やかに揺らす）
+            if (cs.cameraMode === 'stadium') {
+              o.yaw += dt * 0.14;
+            } else {
+              o.yaw = Math.sin(this.clockTime * 0.48) * 0.24;
+            }
+          } else {
+            // ドラッグ後のなめらかな慣性減衰
+            const decay = Math.pow(0.06, dt);
+            o.yaw += o.velYaw * dt;
+            o.pitch = clamp(o.pitch + o.velPitch * dt, minPitch, 1.32);
+            o.velYaw *= decay;
+            o.velPitch *= decay;
+            if (Math.abs(o.velYaw) < 0.002) o.velYaw = 0;
+            if (Math.abs(o.velPitch) < 0.002) o.velPitch = 0;
+          }
         }
+        o.pitch = clamp(o.pitch, minPitch, 1.32);
+
+        const cosP = Math.cos(o.pitch);
+        const cx = o.targetX + Math.sin(o.yaw) * cosP * o.dist;
+        const cy = Math.max(1.1, o.targetY + Math.sin(o.pitch) * o.dist);
+        const cz = o.targetZ + Math.cos(o.yaw) * cosP * o.dist;
+        focusX = o.targetX;
+        focusZ = o.targetZ;
+        this._camTargetPos.set(cx, cy, cz);
+        this._camLookAt.set(o.targetX, o.targetY, o.targetZ);
       }
 
       if (this.weather) {
         this.weather.update(dt, this.clockTime, focusX, focusZ);
       }
 
-      this.camera.position.lerp(this._camTargetPos, Math.min(1, dt * 4.5));
-      this._camCurLook.lerp(this._camLookAt, Math.min(1, dt * 5.0));
+      const camSmooth = (cs.orbit && (cs.orbit.dragging || cs.orbit.pointers.size > 0)) ? 14.0 : 5.2;
+      this.camera.position.lerp(this._camTargetPos, Math.min(1, dt * camSmooth));
+      this._camCurLook.lerp(this._camLookAt, Math.min(1, dt * 6.5));
       this.camera.lookAt(this._camCurLook);
       this.ball.update(dt, this.clockTime, this.particles);
+      SoccerGame.MatchAssets.applyBallSunShadow(this.ball);
       this.renderer.render(this.scene, this.camera);
     }
   });

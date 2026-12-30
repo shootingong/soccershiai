@@ -262,6 +262,12 @@
           setExpr(ch, EXPR_LIST[exprSrc[i]] || 'normal');
         }
         Soccer3D.updateCharacterShadow(ch);
+        if (SoccerGame.MatchAssets && SoccerGame.MatchAssets.applyCharacterSunShadow) {
+          SoccerGame.MatchAssets.applyCharacterSunShadow(ch);
+        }
+      }
+      if (SoccerGame.MatchAssets && SoccerGame.MatchAssets.applyBallSunShadow) {
+        SoccerGame.MatchAssets.applyBallSunShadow(ballObj);
       }
 
       // 別角度カメラワーク（passIndex 0 と 1 でまったく違う迫力アングル！初フレームは即時カット切替）

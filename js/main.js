@@ -152,6 +152,12 @@
     let spSimPos = 'center';
 
     const customSimOverlay = document.getElementById('custom-sim-overlay');
+    const customSimPanel = document.getElementById('custom-sim-panel');
+    const customOrbitHint = document.getElementById('custom-orbit-hint');
+    const btnCustomZoomIn = document.getElementById('btn-custom-zoom-in');
+    const btnCustomZoomOut = document.getElementById('btn-custom-zoom-out');
+    const btnCustomCamReset = document.getElementById('btn-custom-cam-reset');
+    const btnCustomTogglePanel = document.getElementById('btn-custom-toggle-panel');
     const btnCustomSimExit = document.getElementById('btn-custom-sim-exit');
     const btnCustomDemoLob = document.getElementById('btn-custom-demo-lob');
     const btnCustomDemoShoot = document.getElementById('btn-custom-demo-shoot');
@@ -898,8 +904,14 @@
         customSimOverlay.classList.toggle('hidden', !inSim);
         if (inSim && snap) {
           customSimSnapshot = snap;
+          if (customSimPanel) customSimPanel.classList.remove('panel-hidden');
+          if (btnCustomTogglePanel) btnCustomTogglePanel.classList.remove('active');
+          if (customOrbitHint) customOrbitHint.classList.remove('faded');
           syncCustomSimUI();
         }
+      },
+      onCustomOrbitInteract() {
+        if (customOrbitHint) customOrbitHint.classList.add('faded');
       },
       onHalftime(active, info) {
         hud.classList.toggle('halftime-active', active);
@@ -1089,25 +1101,44 @@
     /* =====================================================================
        イベントバインディング
        ===================================================================== */
-    // タップ入力＆長押し1.5倍ダッシュ（pointerdown / move / up / cancel を連携）
+    // タップ入力＆長押し1.5倍ダッシュ（カスタム画面時は360度オービット＆2本指ピンチズームへ切替）
     canvas.addEventListener('pointerdown', (e) => {
       SoccerGame.Sound.unlock();
+      if (engine.customSimMode) {
+        engine.handleCustomOrbitDown(e.clientX, e.clientY, e.pointerId);
+        return;
+      }
       engine.handleCanvasTap(e.clientX, e.clientY, e.pointerId);
     });
     canvas.addEventListener('pointermove', (e) => {
+      if (engine.customSimMode) {
+        engine.handleCustomOrbitMove(e.clientX, e.clientY, e.pointerId);
+        return;
+      }
       engine.handleCanvasMove(e.clientX, e.clientY, e.pointerId);
     });
+    canvas.addEventListener('wheel', (e) => {
+      if (!engine.customSimMode) return;
+      e.preventDefault();
+      engine.handleCustomOrbitWheel(e.deltaY);
+    }, { passive: false });
     window.addEventListener('pointerup', (e) => {
+      if (engine.customSimMode) engine.handleCustomOrbitUp(e.pointerId);
       engine.handleCanvasUp(e.pointerId);
     });
     window.addEventListener('pointercancel', (e) => {
+      if (engine.customSimMode) engine.handleCustomOrbitUp(e.pointerId);
       engine.handleCanvasUp(e.pointerId);
     });
     window.addEventListener('blur', () => {
+      if (engine.customSimMode) engine.handleCustomOrbitUp();
       engine.handleCanvasUp();
     });
     document.addEventListener('visibilitychange', () => {
-      if (document.hidden) engine.handleCanvasUp();
+      if (document.hidden) {
+        if (engine.customSimMode) engine.handleCustomOrbitUp();
+        engine.handleCanvasUp();
+      }
     });
 
     if (btnPass) {
@@ -1607,6 +1638,36 @@
         SoccerGame.Sound.unlock();
         const next = engine.randomizeCustomSim();
         if (next) { customSimSnapshot = next; syncCustomSimUI(); }
+      });
+    }
+    if (btnCustomZoomIn) {
+      btnCustomZoomIn.addEventListener('click', () => {
+        SoccerGame.Sound.unlock();
+        engine.stepCustomOrbitZoom(1);
+      });
+    }
+    if (btnCustomZoomOut) {
+      btnCustomZoomOut.addEventListener('click', () => {
+        SoccerGame.Sound.unlock();
+        engine.stepCustomOrbitZoom(-1);
+      });
+    }
+    if (btnCustomCamReset) {
+      btnCustomCamReset.addEventListener('click', () => {
+        SoccerGame.Sound.unlock();
+        engine.resetCustomOrbitCamera();
+        if (customOrbitHint) customOrbitHint.classList.remove('faded');
+      });
+    }
+    if (btnCustomTogglePanel) {
+      btnCustomTogglePanel.addEventListener('click', () => {
+        SoccerGame.Sound.unlock();
+        if (!customSimPanel) return;
+        const willHide = !customSimPanel.classList.contains('panel-hidden');
+        customSimPanel.classList.toggle('panel-hidden', willHide);
+        btnCustomTogglePanel.classList.toggle('active', willHide);
+        engine.setCustomSimPanelHidden(willHide);
+        SoccerGame.Sound.sfx('tactic');
       });
     }
     if (btnCloseHowto && howtoScreen) {

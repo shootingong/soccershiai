@@ -41,7 +41,7 @@
       this.scene = this.setup.scene;
       this.camera = this.setup.camera;
       this.renderer = this.setup.renderer;
-      this.camera.far = 280;
+      this.camera.far = 360;
       this.camera.updateProjectionMatrix();
       this._canvasRect = null;
       this._projVec = new THREE.Vector3();
@@ -49,6 +49,7 @@
       // 3Dスタジアム＆天候＆エフェクトプール構築（すべて InstancedMesh 1ドローコール化）
       this.stadium = SoccerGame.MatchAssets.createMatchStadium(this.PITCH);
       this.scene.add(this.stadium.root);
+      if (this.stadium.applyTheme) this.stadium.applyTheme('day', this.scene, this.setup.lights, 'sunny');
 
       this.weather = SoccerGame.MatchAssets.createWeatherSystem();
       this.scene.add(this.weather.root);
@@ -1272,6 +1273,7 @@
         this.camera.lookAt(0, 2.0, -4);
         this.players.forEach((p, i) => SoccerGame.MatchAssets.updateMatchCharacter(p.char, dt, this.clockTime + i * 0.4));
         this.ball.update(dt, this.clockTime, this.particles);
+        if (SoccerGame.MatchAssets.applyBallSunShadow) SoccerGame.MatchAssets.applyBallSunShadow(this.ball);
         this.renderer.render(this.scene, this.camera);
         return;
       }
@@ -1372,6 +1374,7 @@
       this.replay.record(dt, this.players, this.ball, false, false, playVfxMode);
 
       // 4. カメラ・スコアボード・HUD更新
+      if (SoccerGame.MatchAssets.applyBallSunShadow) SoccerGame.MatchAssets.applyBallSunShadow(this.ball);
       this._updateMatchCamera(dt);
       this._syncScoreboard();
       this._emitHUD(false);

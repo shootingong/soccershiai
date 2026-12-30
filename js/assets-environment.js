@@ -54,17 +54,33 @@
       line: 'rgba(255, 255, 255, 0.92)',
       grain: 'rgba(255, 255, 255, 0.045)',
       outerGround: '#15803d',
+      basePlate: '#166534',
+      baseFrame: '#78350f',
+      baseTrim: '#d97706',
       standA: '#1e40af',
       standB: '#1d4ed8',
+      standWall: '#172554',
+      pillarCol: '#cbd5e1',
       roof: '#f8fafc',
       boards: ['#2563eb', '#f59e0b', '#10b981', '#ef4444', '#0ea5e9', '#a855f7'],
+      treeLeaf: ['#16a34a', '#22c55e', '#15803d', '#4ade80'],
+      treeTrunk: '#78350f',
+      showTrees: true,
+      showOuterGround: true,
       sky: '#5ec8f8',
+      skyZenith: '#0284c7',
+      skyMid: '#38bdf8',
+      skyHorizon: '#bae6fd',
       fog: '#9cd9fb',
-      fogNear: 88,
-      fogFar: 215,
+      fogNear: 96,
+      fogFar: 235,
       sunColor: '#fde047',
       sunPos: [34, 42, -96],
       sunScale: 1.0,
+      sunLightPos: [14, 24, 10],
+      rimLightPos: [-10, 10, -12],
+      shadowStretch: 1.0,
+      aoOpacity: 0.34,
       planetRing: false,
       stars: false,
       clouds: true,
@@ -92,17 +108,33 @@
       line: 'rgba(255, 247, 237, 0.94)',
       grain: 'rgba(254, 215, 170, 0.05)',
       outerGround: '#3f6212',
+      basePlate: '#365314',
+      baseFrame: '#6c2b10',
+      baseTrim: '#f59e0b',
       standA: '#9a3412',
       standB: '#c2410c',
+      standWall: '#7c2d12',
+      pillarCol: '#fed7aa',
       roof: '#ffedd5',
       boards: ['#f97316', '#facc15', '#ec4899', '#ef4444', '#fb923c', '#a855f7'],
+      treeLeaf: ['#b45309', '#d97706', '#65a30d', '#ea580c'],
+      treeTrunk: '#5c2d16',
+      showTrees: true,
+      showOuterGround: true,
       sky: '#fb923c',
+      skyZenith: '#312e81',
+      skyMid: '#f97316',
+      skyHorizon: '#fde047',
       fog: '#fdba74',
-      fogNear: 78,
-      fogFar: 205,
+      fogNear: 88,
+      fogFar: 225,
       sunColor: '#ef4444',
       sunPos: [22, 18, -98],
       sunScale: 1.38,
+      sunLightPos: [24, 7.5, -26],
+      rimLightPos: [-16, 12, 14],
+      shadowStretch: 2.35,
+      aoOpacity: 0.40,
       planetRing: false,
       stars: false,
       clouds: true,
@@ -116,9 +148,9 @@
       hemiGround: '#fed7aa',
       hemiInt: 0.84,
       sunLightCol: '#ffedd5',
-      sunLightInt: 0.95,
+      sunLightInt: 0.98,
       rimCol: '#f472b6',
-      rimInt: 0.42
+      rimInt: 0.44
     },
     night: {
       id: 'night',
@@ -130,17 +162,33 @@
       line: 'rgba(255, 255, 255, 0.96)',
       grain: 'rgba(186, 230, 253, 0.04)',
       outerGround: '#0f2922',
+      basePlate: '#0c221d',
+      baseFrame: '#334155',
+      baseTrim: '#38bdf8',
       standA: '#1e1b4b',
       standB: '#312e81',
+      standWall: '#0f172a',
+      pillarCol: '#94a3b8',
       roof: '#cbd5e1',
       boards: ['#38bdf8', '#facc15', '#f43f5e', '#4ade80', '#c084fc', '#fb923c'],
+      treeLeaf: ['#064e3b', '#065f46', '#115e59', '#0f766e'],
+      treeTrunk: '#292524',
+      showTrees: true,
+      showOuterGround: true,
       sky: '#0b122b',
+      skyZenith: '#020617',
+      skyMid: '#0f172a',
+      skyHorizon: '#1e3a8a',
       fog: '#172554',
-      fogNear: 82,
-      fogFar: 220,
+      fogNear: 90,
+      fogFar: 240,
       sunColor: '#fef08a',
       sunPos: [-30, 44, -96],
       sunScale: 0.92,
+      sunLightPos: [-10, 26, 12],
+      rimLightPos: [14, 14, -14],
+      shadowStretch: 1.05,
+      aoOpacity: 0.42,
       planetRing: false,
       stars: true,
       clouds: false,
@@ -168,17 +216,33 @@
       line: 'rgba(255, 255, 255, 0.98)',
       grain: 'rgba(255, 255, 255, 0.16)',
       outerGround: '#dbeafe',
+      basePlate: '#e2e8f0',
+      baseFrame: '#64748b',
+      baseTrim: '#38bdf8',
       standA: '#0284c7',
       standB: '#0ea5e9',
+      standWall: '#0369a1',
+      pillarCol: '#e2e8f0',
       roof: '#ffffff',
       boards: ['#38bdf8', '#ffffff', '#60a5fa', '#22d3ee', '#818cf8', '#f472b6'],
+      treeLeaf: ['#f8fafc', '#e0f2fe', '#cbd5e1', '#93c5fd'],
+      treeTrunk: '#57534e',
+      showTrees: true,
+      showOuterGround: true,
       sky: '#bae6fd',
+      skyZenith: '#60a5fa',
+      skyMid: '#bae6fd',
+      skyHorizon: '#f1f5f9',
       fog: '#e0f2fe',
-      fogNear: 76,
-      fogFar: 195,
+      fogNear: 84,
+      fogFar: 215,
       sunColor: '#fffbeb',
       sunPos: [30, 38, -96],
       sunScale: 0.9,
+      sunLightPos: [15, 19, -14],
+      rimLightPos: [-12, 10, 12],
+      shadowStretch: 1.28,
+      aoOpacity: 0.30,
       planetRing: false,
       stars: false,
       clouds: true,
@@ -205,18 +269,34 @@
       runoff: 'rgba(245, 158, 11, 0.28)',
       line: 'rgba(255, 255, 255, 0.95)',
       grain: 'rgba(254, 240, 138, 0.06)',
-      outerGround: '#fde68a',
+      outerGround: '#38bdf8',
+      basePlate: '#fde68a',
+      baseFrame: '#b45309',
+      baseTrim: '#fef08a',
       standA: '#0891b2',
       standB: '#06b6d4',
+      standWall: '#155e75',
+      pillarCol: '#fef3c7',
       roof: '#fef3c7',
       boards: ['#f43f5e', '#facc15', '#06b6d4', '#fb923c', '#22c55e', '#f472b6'],
+      treeLeaf: ['#22c55e', '#4ade80', '#84cc16', '#16a34a'],
+      treeTrunk: '#92400e',
+      showTrees: true,
+      showOuterGround: true,
       sky: '#38bdf8',
+      skyZenith: '#0369a1',
+      skyMid: '#0ea5e9',
+      skyHorizon: '#a5f3fc',
       fog: '#7dd3fc',
-      fogNear: 90,
-      fogFar: 225,
+      fogNear: 98,
+      fogFar: 245,
       sunColor: '#fef08a',
       sunPos: [26, 46, -94],
       sunScale: 1.15,
+      sunLightPos: [12, 28, 8],
+      rimLightPos: [-12, 12, -10],
+      shadowStretch: 1.0,
+      aoOpacity: 0.34,
       planetRing: false,
       stars: false,
       clouds: true,
@@ -244,17 +324,33 @@
       line: 'rgba(56, 189, 248, 0.96)',
       grain: 'rgba(192, 132, 252, 0.08)',
       outerGround: '#09071a',
+      basePlate: '#1e1b4b',
+      baseFrame: '#312e81',
+      baseTrim: '#22d3ee',
       standA: '#4c1d95',
       standB: '#6d28d9',
+      standWall: '#2e1065',
+      pillarCol: '#67e8f9',
       roof: '#38bdf8',
       boards: ['#22d3ee', '#e879f9', '#facc15', '#38bdf8', '#a855f7', '#4ade80'],
+      treeLeaf: ['#a855f7', '#38bdf8', '#e879f9', '#22d3ee'],
+      treeTrunk: '#4c1d95',
+      showTrees: false,
+      showOuterGround: false,
       sky: '#050816',
+      skyZenith: '#02030a',
+      skyMid: '#1e1b4b',
+      skyHorizon: '#4c1d95',
       fog: '#1e1b4b',
-      fogNear: 86,
-      fogFar: 230,
+      fogNear: 96,
+      fogFar: 260,
       sunColor: '#38bdf8',
       sunPos: [28, 38, -96],
       sunScale: 1.55,
+      sunLightPos: [16, 20, -18],
+      rimLightPos: [-16, 12, 14],
+      shadowStretch: 1.22,
+      aoOpacity: 0.36,
       planetRing: true,
       stars: true,
       clouds: false,
@@ -389,6 +485,26 @@
     ctx.beginPath(); ctx.arc(xR, yB, cr, Math.PI, Math.PI * 1.5); ctx.stroke();
     ctx.beginPath(); ctx.arc(xL, yB, cr, Math.PI * 1.5, Math.PI * 2); ctx.stroke();
 
+    // ピッチサイド：両チームベンチ前のテクニカルエリア破線枠（DIO-05：追加ドローコール 0！）
+    // 後半コートチェンジ時は pitchMesh.rotation.z = Math.PI とベンチ反転が同時連動するため完全一致
+    ctx.save();
+    ctx.lineWidth = 2.6;
+    ctx.setLineDash([6, 5]);
+    const techX1 = toX(-pitchCfg.halfW - 5.2);
+    const techX2 = toX(-pitchCfg.halfW - 1.0);
+    [-12, 12].forEach((bz) => {
+      const ty1 = toY(bz - 5.2);
+      const ty2 = toY(bz + 5.2);
+      ctx.strokeRect(techX1, ty1, techX2 - techX1, ty2 - ty1);
+    });
+    // ハーフウェイ脇の交代エリア小ライン
+    ctx.setLineDash([]);
+    ctx.beginPath();
+    ctx.moveTo(toX(-pitchCfg.halfW - 1.8), toY(0));
+    ctx.lineTo(toX(-pitchCfg.halfW - 0.5), toY(0));
+    ctx.stroke();
+    ctx.restore();
+
     const tex = applySRGB(new THREE.CanvasTexture(c));
     tex.anisotropy = 2;
     return tex;
@@ -439,6 +555,757 @@
     ctx.fillText(clockText || '03:00', W / 2, 126);
   }
 
+  /* =========================================================================
+     ジオラマ表現ビルダー群（DIO-01 / 02 / 04 / 05 / 11 / 15 / 16）
+     すべて Fire HD 8（第12世代）向けに InstancedMesh 統合・静的描画主体で超軽量化
+     ========================================================================= */
+
+  /** DIO-02：建築・小物用の柔らかい擬似接地影（ベイクドAO）テクスチャ（64×64・1枚共有） */
+  function makeSoftAOPlaneTexture() {
+    const c = document.createElement('canvas');
+    c.width = 64;
+    c.height = 64;
+    const ctx = c.getContext('2d');
+    ctx.clearRect(0, 0, 64, 64);
+    // 楕円〜角丸矩形の中央が濃く縁がふんわり消えるソフト接地影
+    const g = ctx.createRadialGradient(32, 32, 6, 32, 32, 31);
+    g.addColorStop(0.0, 'rgba(15, 23, 42, 0.85)');
+    g.addColorStop(0.55, 'rgba(15, 23, 42, 0.52)');
+    g.addColorStop(0.82, 'rgba(15, 23, 42, 0.16)');
+    g.addColorStop(1.0, 'rgba(15, 23, 42, 0.0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, 64, 64);
+    return new THREE.CanvasTexture(c);
+  }
+
+  /** DIO-15：ナイター遠景ビルの光る窓明かりテクスチャ（128×128・1枚共有） */
+  function makeNightCityWindowTexture() {
+    const c = document.createElement('canvas');
+    c.width = 128;
+    c.height = 128;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#0b1530';
+    ctx.fillRect(0, 0, 128, 128);
+    // 屋上付近は暗く、中腹〜下層に温かな窓明かりドットを規則＋少しランダムに配置
+    const cols = ['#fef08a', '#fde047', '#e0f2fe', '#fed7aa', '#ffffff'];
+    for (let row = 2; row < 15; row++) {
+      for (let colIdx = 1; colIdx < 11; colIdx++) {
+        const hash = (row * 37 + colIdx * 73 + row * colIdx * 11) % 19;
+        if (hash < 7) {
+          ctx.fillStyle = cols[hash % cols.length];
+          ctx.fillRect(colIdx * 11 + 1, row * 8 + 2, 6, 4);
+        }
+      }
+    }
+    const tex = applySRGB(new THREE.CanvasTexture(c));
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.RepeatWrapping;
+    return tex;
+  }
+
+  /** DIO-11：空の3段グラデーションドーム（低ポリ16×10・頂点カラー・+1ドローコール・更新0） */
+  function buildSkyGradientDome() {
+    const geo = new THREE.SphereGeometry(195, 16, 10);
+    const posAttr = geo.attributes.position;
+    const colors = new Float32Array(posAttr.count * 3);
+    geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+    const mat = new THREE.MeshBasicMaterial({
+      vertexColors: true,
+      side: THREE.BackSide,
+      depthWrite: false,
+      fog: false
+    });
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.renderOrder = -10;
+    mesh.frustumCulled = false;
+
+    const cZenith = new THREE.Color();
+    const cMid = new THREE.Color();
+    const cHoriz = new THREE.Color();
+    const cBelow = new THREE.Color();
+    const cCloudy = new THREE.Color();
+    const cOut = new THREE.Color();
+
+    function applyColors(theme, weatherId) {
+      cZenith.set(theme.skyZenith || theme.sky || '#0284c7');
+      cMid.set(theme.skyMid || theme.sky || '#38bdf8');
+      cHoriz.set(theme.skyHorizon || theme.fog || '#bae6fd');
+      if (weatherId === 'rain') {
+        const k = (theme.id === 'night' || theme.id === 'space') ? 0.16 : 0.42;
+        cCloudy.set('#475569');
+        cZenith.lerp(cCloudy, k);
+        cMid.lerp(cCloudy, k * 0.95);
+        cHoriz.lerp(cCloudy.set('#64748b'), k * 0.9);
+      } else if (weatherId === 'snow') {
+        const k = (theme.id === 'night' || theme.id === 'space') ? 0.10 : 0.28;
+        cCloudy.set('#cbd5e1');
+        cZenith.lerp(cCloudy, k);
+        cMid.lerp(cCloudy, k);
+        cHoriz.lerp(cCloudy.set('#e2e8f0'), k * 0.95);
+      }
+      cBelow.copy(cHoriz).multiplyScalar(theme.id === 'space' ? 0.45 : 0.78);
+
+      const colAttr = geo.attributes.color;
+      for (let i = 0; i < posAttr.count; i++) {
+        const ny = posAttr.getY(i) / 195;
+        if (ny < 0) {
+          const b = Math.min(1, -ny * 2.2);
+          cOut.copy(cHoriz).lerp(cBelow, b);
+        } else if (ny <= 0.34) {
+          const t = ny / 0.34;
+          cOut.copy(cHoriz).lerp(cMid, t * t * (3 - 2 * t));
+        } else {
+          const t = Math.min(1, (ny - 0.34) / 0.66);
+          cOut.copy(cMid).lerp(cZenith, t);
+        }
+        colAttr.setXYZ(i, cOut.r, cOut.g, cOut.b);
+      }
+      colAttr.needsUpdate = true;
+    }
+
+    return { mesh, applyColors };
+  }
+
+  /** DIO-01：4面スタンドの背面壁・屋根支柱・梁ブラケット・電光板支柱（計+3ドローコール・更新0） */
+  function buildStandSupportsAndWalls(fenceX, fenceZ, wallMat, pillarMat) {
+    const group = new THREE.Group();
+    const d = new THREE.Object3D();
+
+    // 1. 4面背面壁（1 InstancedMesh）
+    const wallsInst = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 7.9, 1), wallMat, 4);
+    const wallSpecs = [
+      { x: 0, z: -(fenceZ + 8.95), sx: 71.6, sz: 0.9 },
+      { x: 0, z:  (fenceZ + 8.95), sx: 71.6, sz: 0.9 },
+      { x: -(fenceX + 8.95), z: 0, sx: 0.9, sz: 99.6 },
+      { x:  (fenceX + 8.95), z: 0, sx: 0.9, sz: 99.6 }
+    ];
+    wallSpecs.forEach((w, i) => {
+      d.position.set(w.x, 3.95, w.z);
+      d.rotation.set(0, 0, 0);
+      d.scale.set(w.sx, 1, w.sz);
+      d.updateMatrix();
+      wallsInst.setMatrixAt(i, d.matrix);
+    });
+    wallsInst.instanceMatrix.needsUpdate = true;
+    group.add(wallsInst);
+
+    // 2. 屋根支柱（北南7本×2＋東西9本×2＋四隅コーナー柱4本＋電光板支柱2本＝38本を 1 InstancedMesh）
+    const pillarSpecs = [];
+    const bracketSpecs = [];
+    // 北・南スタンドの背面支柱＆屋根持ち送り梁
+    for (let k = 0; k < 7; k++) {
+      const px = -33 + k * 11;
+      [-1, 1].forEach((sgn) => {
+        pillarSpecs.push({ x: px, y: 4.0, z: sgn * (fenceZ + 8.45), sy: 1.0, rScale: 1.0 });
+        bracketSpecs.push({
+          x: px, y: 7.75, z: sgn * (fenceZ + 6.4),
+          rx: -sgn * 0.22, ry: 0, rz: 0, sx: 0.34, sy: 0.34, sz: 4.4
+        });
+      });
+    }
+    // 西・東スタンドの背面支柱＆屋根持ち送り梁
+    for (let k = 0; k < 9; k++) {
+      const pz = -46 + k * 11.5;
+      [-1, 1].forEach((sgn) => {
+        pillarSpecs.push({ x: sgn * (fenceX + 8.45), y: 4.0, z: pz, sy: 1.0, rScale: 1.0 });
+        bracketSpecs.push({
+          x: sgn * (fenceX + 6.4), y: 7.75, z: pz,
+          rx: 0, ry: 0, rz: sgn * 0.22, sx: 4.4, sy: 0.34, sz: 0.34
+        });
+      });
+    }
+    // スタンド四隅の補強コーナー柱4本
+    [
+      [-35.4, -(fenceZ + 8.6)], [35.4, -(fenceZ + 8.6)],
+      [-35.4,  (fenceZ + 8.6)], [35.4,  (fenceZ + 8.6)]
+    ].forEach(([cx, cz]) => {
+      pillarSpecs.push({ x: cx, y: 4.05, z: cz, sy: 1.02, rScale: 1.35 });
+    });
+    // 北電光スコアボードを支える屋根上支柱2本（宙浮き解消）
+    [-5.2, 5.2].forEach((sx) => {
+      pillarSpecs.push({ x: sx, y: 10.2, z: -(fenceZ + 7.4), sy: 0.56, rScale: 1.15 });
+    });
+
+    const pillarsInst = new THREE.InstancedMesh(
+      new THREE.CylinderGeometry(0.28, 0.34, 8.0, 6),
+      pillarMat,
+      pillarSpecs.length
+    );
+    pillarSpecs.forEach((p, i) => {
+      d.position.set(p.x, p.y, p.z);
+      d.rotation.set(0, 0, 0);
+      d.scale.set(p.rScale, p.sy, p.rScale);
+      d.updateMatrix();
+      pillarsInst.setMatrixAt(i, d.matrix);
+    });
+    pillarsInst.instanceMatrix.needsUpdate = true;
+    group.add(pillarsInst);
+
+    const bracketsInst = new THREE.InstancedMesh(
+      new THREE.BoxGeometry(1, 1, 1),
+      pillarMat,
+      bracketSpecs.length
+    );
+    bracketSpecs.forEach((b, i) => {
+      d.position.set(b.x, b.y, b.z);
+      d.rotation.set(b.rx, b.ry, b.rz);
+      d.scale.set(b.sx, b.sy, b.sz);
+      d.updateMatrix();
+      bracketsInst.setMatrixAt(i, d.matrix);
+    });
+    bracketsInst.instanceMatrix.needsUpdate = true;
+    group.add(bracketsInst);
+
+    return { group };
+  }
+
+  /** DIO-02：建築＆ベンチ小物の擬似接地影（ベイクドAOプレーン：+2ドローコール・更新0） */
+  function buildStadiumBakedAO(pitchCfg, fenceX, fenceZ) {
+    const aoTex = makeSoftAOPlaneTexture();
+    const aoMat = new THREE.MeshBasicMaterial({
+      map: aoTex,
+      transparent: true,
+      opacity: 0.34,
+      depthWrite: false
+    });
+    const planeGeo = new THREE.PlaneGeometry(1, 1);
+    planeGeo.rotateX(-Math.PI / 2);
+    const d = new THREE.Object3D();
+
+    // 1. 静的建築用 AO（南北ゴール2＋看板4面＋スタンド前縁4＋背面壁4＋照明タワー4＝18枚を1ドローコール）
+    const staticSlots = [
+      // 南北ゴール枠＆ネット下
+      { x: 0, z: -pitchCfg.halfL - pitchCfg.goalDepth * 0.48, sx: pitchCfg.goalWidth + 1.8, sz: pitchCfg.goalDepth + 1.6 },
+      { x: 0, z:  pitchCfg.halfL + pitchCfg.goalDepth * 0.48, sx: pitchCfg.goalWidth + 1.8, sz: pitchCfg.goalDepth + 1.6 },
+      // 広告フェンス看板4面
+      { x: 0, z: -fenceZ, sx: 68, sz: 2.2 },
+      { x: 0, z:  fenceZ, sx: 68, sz: 2.2 },
+      { x: -fenceX, z: 0, sx: 2.2, sz: 98 },
+      { x:  fenceX, z: 0, sx: 2.2, sz: 98 },
+      // スタンド前縁＆背面壁の接地影
+      { x: 0, z: -(fenceZ + 2.4), sx: 72, sz: 4.5 },
+      { x: 0, z:  (fenceZ + 2.4), sx: 72, sz: 4.5 },
+      { x: -(fenceX + 2.4), z: 0, sx: 4.5, sz: 100 },
+      { x:  (fenceX + 2.4), z: 0, sx: 4.5, sz: 100 },
+      { x: 0, z: -(fenceZ + 9.2), sx: 74, sz: 3.4 },
+      { x: 0, z:  (fenceZ + 9.2), sx: 74, sz: 3.4 },
+      { x: -(fenceX + 9.2), z: 0, sx: 3.4, sz: 102 },
+      { x:  (fenceX + 9.2), z: 0, sx: 3.4, sz: 102 },
+      // 照明タワー4基の根元
+      { x: -fenceX - 4, z: -fenceZ - 4, sx: 3.6, sz: 3.6 },
+      { x:  fenceX + 4, z: -fenceZ - 4, sx: 3.6, sz: 3.6 },
+      { x: -fenceX - 4, z:  fenceZ + 4, sx: 3.6, sz: 3.6 },
+      { x:  fenceX + 4, z:  fenceZ + 4, sx: 3.6, sz: 3.6 }
+    ];
+    const staticAO = new THREE.InstancedMesh(planeGeo, aoMat, staticSlots.length);
+    staticSlots.forEach((s, i) => {
+      d.position.set(s.x, 0.014, s.z);
+      d.rotation.set(0, 0, 0);
+      d.scale.set(s.sx, 1, s.sz);
+      d.updateMatrix();
+      staticAO.setMatrixAt(i, d.matrix);
+    });
+    staticAO.instanceMatrix.needsUpdate = true;
+
+    // 2. ベンチ＆ピッチサイド小物用 AO（benchesGroup へ入れて後半コートチェンジに自動追従！）
+    const bx = -pitchCfg.halfW - 3.6;
+    const benchSlots = [
+      { x: bx, z:  12, sx: 3.2, sz: 9.6 },
+      { x: bx, z: -12, sx: 3.2, sz: 9.6 },
+      { x: -pitchCfg.halfW - 2.15, z:  7.3, sx: 1.4, sz: 1.4 }, // ホーム監督足元
+      { x: -pitchCfg.halfW - 2.15, z: -7.3, sx: 1.4, sz: 1.4 }, // アウェイ監督足元
+      { x: -pitchCfg.halfW - 2.9,  z:  16.6, sx: 1.6, sz: 1.6 }, // ホームクーラー
+      { x: -pitchCfg.halfW - 2.9,  z: -16.6, sx: 1.6, sz: 1.6 }, // アウェイクーラー
+      { x: -pitchCfg.halfW - 3.8,  z:  0,    sx: 2.0, sz: 3.4 }  // 予備ボールラック
+    ];
+    const benchAO = new THREE.InstancedMesh(planeGeo, aoMat, benchSlots.length);
+    benchSlots.forEach((s, i) => {
+      d.position.set(s.x, 0.016, s.z);
+      d.rotation.set(0, 0, 0);
+      d.scale.set(s.sx, 1, s.sz);
+      d.updateMatrix();
+      benchAO.setMatrixAt(i, d.matrix);
+    });
+    benchAO.instanceMatrix.needsUpdate = true;
+
+    return {
+      staticAO,
+      benchAO,
+      setOpacity(op) {
+        aoMat.opacity = op;
+      }
+    };
+  }
+
+  /** DIO-16：木枠付きジオラマ台座＆外周ミニチュア並木（+5ドローコール・宇宙時並木非表示で+3・更新0） */
+  function buildDioramaBaseAndTrees() {
+    const group = new THREE.Group();
+    const d = new THREE.Object3D();
+    const col = new THREE.Color();
+
+    // 1. 厚みあるジオラマ土台プレート（上面 y = -0.06 でピッチの直下に密着）
+    const basePlateMat = new THREE.MeshLambertMaterial({ color: '#166534' });
+    const basePlate = new THREE.Mesh(new THREE.BoxGeometry(116, 1.5, 150), basePlateMat);
+    basePlate.position.set(0, -0.81, 0);
+    group.add(basePlate);
+
+    // 2. 木製ジオラマ額縁フレーム 4辺（1 InstancedMesh）
+    const frameMat = Soccer3D.makeToonMaterial('#78350f');
+    const frameInst = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 3.4, 1), frameMat, 4);
+    [
+      { x: 0, z: -76.2, sx: 120.8, sz: 2.4 },
+      { x: 0, z:  76.2, sx: 120.8, sz: 2.4 },
+      { x: -59.2, z: 0, sx: 2.4, sz: 150.0 },
+      { x:  59.2, z: 0, sx: 2.4, sz: 150.0 }
+    ].forEach((f, i) => {
+      d.position.set(f.x, -1.45, f.z);
+      d.rotation.set(0, 0, 0);
+      d.scale.set(f.sx, 1, f.sz);
+      d.updateMatrix();
+      frameInst.setMatrixAt(i, d.matrix);
+    });
+    frameInst.instanceMatrix.needsUpdate = true;
+    group.add(frameInst);
+
+    // 3. 額縁天面のゴールド／宇宙ネオン飾りトリム 4辺（1 InstancedMesh）
+    const trimMat = new THREE.MeshBasicMaterial({ color: '#d97706' });
+    const trimInst = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 0.22, 1), trimMat, 4);
+    [
+      { x: 0, z: -76.2, sx: 119.6, sz: 0.65 },
+      { x: 0, z:  76.2, sx: 119.6, sz: 0.65 },
+      { x: -59.2, z: 0, sx: 0.65, sz: 152.2 },
+      { x:  59.2, z: 0, sx: 0.65, sz: 152.2 }
+    ].forEach((f, i) => {
+      d.position.set(f.x, 0.30, f.z);
+      d.rotation.set(0, 0, 0);
+      d.scale.set(f.sx, 1, f.sz);
+      d.updateMatrix();
+      trimInst.setMatrixAt(i, d.matrix);
+    });
+    trimInst.instanceMatrix.needsUpdate = true;
+    group.add(trimInst);
+
+    // 4. スタジアム外周のトイ風ミニチュア並木 44本（幹1 + 葉1 = +2ドローコール・更新0）
+    const treeSlots = [];
+    // 東西外周（12本×2）
+    for (let i = 0; i < 12; i++) {
+      const tz = -59 + (i / 11) * 118;
+      const jitter = ((i % 3) - 1) * 1.4;
+      const sc = 0.85 + ((i * 7) % 5) * 0.10;
+      treeSlots.push({ x: -51.4 + jitter, z: tz, sc, rot: i * 1.1 });
+      treeSlots.push({ x:  51.4 - jitter, z: tz, sc: 0.85 + (((i + 2) * 7) % 5) * 0.10, rot: i * 1.7 });
+    }
+    // 南北外周（10本×2）
+    for (let i = 0; i < 10; i++) {
+      const tx = -44 + (i / 9) * 88;
+      const jitter = ((i % 3) - 1) * 1.3;
+      const sc = 0.84 + ((i * 5) % 5) * 0.11;
+      treeSlots.push({ x: tx, z: -68.4 + jitter, sc, rot: i * 0.9 });
+      treeSlots.push({ x: tx, z:  68.4 - jitter, sc: 0.84 + (((i + 3) * 5) % 5) * 0.11, rot: i * 1.4 });
+    }
+    const trunkMat = Soccer3D.makeToonMaterial('#78350f');
+    const leafMat = Soccer3D.makeToonMaterial('#ffffff');
+    const trunksInst = new THREE.InstancedMesh(
+      new THREE.CylinderGeometry(0.28, 0.42, 2.5, 6),
+      trunkMat,
+      treeSlots.length
+    );
+    const leavesInst = new THREE.InstancedMesh(
+      new THREE.DodecahedronGeometry(1.95, 0),
+      leafMat,
+      treeSlots.length
+    );
+    treeSlots.forEach((tr, i) => {
+      d.position.set(tr.x, 1.2 * tr.sc - 0.06, tr.z);
+      d.rotation.set(0, tr.rot, 0);
+      d.scale.set(tr.sc, tr.sc, tr.sc);
+      d.updateMatrix();
+      trunksInst.setMatrixAt(i, d.matrix);
+
+      d.position.set(tr.x, 3.35 * tr.sc - 0.06, tr.z);
+      d.rotation.set(tr.rot * 0.3, tr.rot, 0);
+      d.scale.set(tr.sc * 1.05, tr.sc * 1.15, tr.sc * 1.05);
+      d.updateMatrix();
+      leavesInst.setMatrixAt(i, d.matrix);
+    });
+    trunksInst.instanceMatrix.needsUpdate = true;
+    leavesInst.instanceMatrix.needsUpdate = true;
+    group.add(trunksInst, leavesInst);
+
+    function applyTheme(theme) {
+      basePlateMat.color.set(theme.basePlate || theme.outerGround || '#166534');
+      frameMat.color.set(theme.baseFrame || '#78350f');
+      trimMat.color.set(theme.baseTrim || '#d97706');
+      const showT = theme.showTrees !== false;
+      trunksInst.visible = showT;
+      leavesInst.visible = showT;
+      if (showT) {
+        trunkMat.color.set(theme.treeTrunk || '#78350f');
+        const leafPal = theme.treeLeaf || ['#16a34a', '#22c55e', '#15803d', '#4ade80'];
+        for (let i = 0; i < treeSlots.length; i++) {
+          leavesInst.setColorAt(i, col.set(leafPal[i % leafPal.length]));
+        }
+        if (leavesInst.instanceColor) leavesInst.instanceColor.needsUpdate = true;
+      }
+    }
+
+    return { group, applyTheme };
+  }
+
+  /**
+   * DIO-04 & DIO-05：無人の3Dベンチに「監督2人＋控え選手8人」＆ピッチサイド小物
+   * すべて benchesGroup 内に配置するため、後半コートチェンジ時に180°自動反転！
+   * 監督・控えはパーツ別 5 InstancedMesh（+5ドローコール・通常時CPU更新 0・ゴール時のみ大喜び！）
+   */
+  function buildBenchCrewAndSideProps(pitchCfg) {
+    const group = new THREE.Group();
+    const d = new THREE.Object3D();
+    const col = new THREE.Color();
+
+    const bx = -pitchCfg.halfW - 3.6; // -31.6
+    const seatX = bx - 0.25;          // -31.85
+
+    // 10人（各チーム：座り控え4人＋立ち監督1人）
+    const people = [];
+    const hairPal = ['#4a2c18', '#1e293b', '#7c3f1d', '#334155'];
+    [
+      { team: 'home', baseZ: 12, coachZ: 7.3, bibCol: '#bef264', coachJacket: '#1e3a8a', shortsCol: '#1e3a8a', capCol: '#2563eb' },
+      { team: 'away', baseZ: -12, coachZ: -7.3, bibCol: '#fb923c', coachJacket: '#7f1d1d', shortsCol: '#7f1d1d', capCol: '#dc2626' }
+    ].forEach((tDef, ti) => {
+      // 控え選手4人（座り姿・蛍光ビブス）
+      [-2.55, -0.85, 0.85, 2.55].forEach((dz, idx) => {
+        people.push({
+          team: tDef.team,
+          isCoach: false,
+          x: seatX + 0.04,
+          baseY: 0.72,
+          z: tDef.baseZ + dz,
+          torsoCol: tDef.bibCol,
+          legCol: tDef.shortsCol,
+          hairCol: hairPal[(idx + ti * 2) % hairPal.length],
+          phase: idx * 0.9 + ti * 2.1
+        });
+      });
+      // 監督1人（立ち姿・テクニカルエリア内）
+      people.push({
+        team: tDef.team,
+        isCoach: true,
+        x: -pitchCfg.halfW - 2.15,
+        baseY: 0.0,
+        z: tDef.coachZ,
+        torsoCol: tDef.coachJacket,
+        legCol: '#1e293b',
+        hairCol: tDef.capCol,
+        phase: 0.35 + ti * 1.5
+      });
+    });
+
+    const headInst = new THREE.InstancedMesh(new THREE.SphereGeometry(0.34, 8, 6), Soccer3D.makeToonMaterial('#ffe0bd'), people.length);
+    const hairInst = new THREE.InstancedMesh(new THREE.SphereGeometry(0.36, 8, 6, 0, Math.PI * 2, 0, Math.PI * 0.58), Soccer3D.makeToonMaterial('#ffffff'), people.length);
+    const torsoInst = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.24, 0.30, 0.56, 8), Soccer3D.makeToonMaterial('#ffffff'), people.length);
+    const legInst = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.11, 0.10, 0.48, 6), Soccer3D.makeToonMaterial('#ffffff'), people.length * 2);
+    const armInst = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.09, 0.08, 0.46, 6), Soccer3D.makeToonMaterial('#ffffff'), people.length * 2);
+
+    const applyCrewColors = (homeMain, awayMain) => {
+      for (let i = 0; i < people.length; i++) {
+        const p = people[i];
+        const teamCol = p.team === 'home' ? (homeMain || '#2563eb') : (awayMain || '#dc2626');
+        const torsoColor = p.isCoach ? teamCol : p.torsoCol;
+        const hairColor = p.isCoach ? teamCol : p.hairCol;
+        torsoInst.setColorAt(i, col.set(torsoColor));
+        hairInst.setColorAt(i, col.set(hairColor));
+        legInst.setColorAt(i * 2, col.set(p.isCoach ? '#1e293b' : teamCol));
+        legInst.setColorAt(i * 2 + 1, col.set(p.isCoach ? '#1e293b' : teamCol));
+        armInst.setColorAt(i * 2, col.set(torsoColor));
+        armInst.setColorAt(i * 2 + 1, col.set(torsoColor));
+      }
+      if (torsoInst.instanceColor) torsoInst.instanceColor.needsUpdate = true;
+      if (hairInst.instanceColor) hairInst.instanceColor.needsUpdate = true;
+      if (legInst.instanceColor) legInst.instanceColor.needsUpdate = true;
+      if (armInst.instanceColor) armInst.instanceColor.needsUpdate = true;
+    };
+
+    const writePose = (clockTime, cheerAmt, cheerTeam) => {
+      for (let i = 0; i < people.length; i++) {
+        const p = people[i];
+        const excited = cheerAmt > 0 && (cheerTeam === 'both' || cheerTeam === p.team);
+        const hopAmp = excited ? (p.isCoach ? 0.56 : 0.40) : (cheerAmt > 0 ? 0.08 : 0);
+        const hop = hopAmp > 0 ? Math.abs(Math.sin(clockTime * 11.5 + p.phase)) * hopAmp : 0;
+        const torsoY = (p.isCoach ? 0.88 : p.baseY + 0.28) + hop;
+
+        // 胴体
+        d.position.set(p.x, torsoY, p.z);
+        d.rotation.set(0, 0, p.isCoach ? (excited ? -0.14 : -0.06) : 0);
+        d.scale.set(1, p.isCoach ? 1.12 : 1.0, 1);
+        d.updateMatrix();
+        torsoInst.setMatrixAt(i, d.matrix);
+
+        // 頭
+        d.position.set(p.x + 0.03, torsoY + (p.isCoach ? 0.54 : 0.48), p.z);
+        d.rotation.set(0, 0, 0);
+        d.scale.set(1, 1, 1);
+        d.updateMatrix();
+        headInst.setMatrixAt(i, d.matrix);
+
+        // 髪／監督キャップ
+        d.position.set(p.x + 0.03, torsoY + (p.isCoach ? 0.58 : 0.51), p.z);
+        d.rotation.set(0, 0, p.isCoach ? -0.18 : 0);
+        d.scale.set(1.04, 1.04, 1.04);
+        d.updateMatrix();
+        hairInst.setMatrixAt(i, d.matrix);
+
+        // 両脚（控えは前へ投げ出して座る・監督は直立）
+        for (let s = 0; s < 2; s++) {
+          const zOff = s === 0 ? -0.14 : 0.14;
+          if (p.isCoach) {
+            d.position.set(p.x, 0.30 + hop * 0.85, p.z + zOff);
+            d.rotation.set(0, 0, excited ? (s === 0 ? 0.22 : -0.22) : 0);
+          } else {
+            d.position.set(p.x + 0.28, 0.40 + hop * 0.75, p.z + zOff);
+            d.rotation.set(0, 0, 0.92);
+          }
+          d.scale.set(1, 1, 1);
+          d.updateMatrix();
+          legInst.setMatrixAt(i * 2 + s, d.matrix);
+        }
+
+        // 両腕（平常時：監督はピッチ指示／控えは膝付近、ゴール時：バンザイ！）
+        for (let s = 0; s < 2; s++) {
+          const zSign = s === 0 ? -1 : 1;
+          if (excited) {
+            const wave = Math.sin(clockTime * 15 + p.phase + s) * 0.28;
+            d.position.set(p.x + 0.06, torsoY + 0.32, p.z + zSign * 0.32);
+            d.rotation.set(zSign * (0.45 + wave), 0, -0.22);
+          } else if (p.isCoach && s === 1) {
+            // 監督の片手はピッチ方向へ指示ポーズ！
+            d.position.set(p.x + 0.26, torsoY + 0.08, p.z + zSign * 0.28);
+            d.rotation.set(0, 0, 1.25);
+          } else {
+            d.position.set(p.x + 0.08, torsoY - 0.02, p.z + zSign * 0.30);
+            d.rotation.set(zSign * 0.22, 0, 0.25);
+          }
+          d.scale.set(1, 1, 1);
+          d.updateMatrix();
+          armInst.setMatrixAt(i * 2 + s, d.matrix);
+        }
+      }
+      torsoInst.instanceMatrix.needsUpdate = true;
+      headInst.instanceMatrix.needsUpdate = true;
+      hairInst.instanceMatrix.needsUpdate = true;
+      legInst.instanceMatrix.needsUpdate = true;
+      armInst.instanceMatrix.needsUpdate = true;
+    };
+
+    applyCrewColors('#2563eb', '#dc2626');
+    writePose(0, 0, 'both');
+    group.add(headInst, hairInst, torsoInst, legInst, armInst);
+
+    // === DIO-05：ピッチサイド小物（クーラーボックス2基・給水ボトル12本・予備ボールラック＆予備ボール6個・第4審判台） ===
+    // 1. 箱物一式（クーラー本体2＋フタ2＋ボールラック棚2＋第4審判ミニ台2＝8箱を 1 InstancedMesh）
+    const boxProps = [
+      // ホームクーラー（本体＆青フタ）
+      { x: -pitchCfg.halfW - 2.9, y: 0.28, z:  16.6, sx: 0.95, sy: 0.56, sz: 0.68, c: '#f8fafc' },
+      { x: -pitchCfg.halfW - 2.9, y: 0.59, z:  16.6, sx: 1.00, sy: 0.10, sz: 0.72, c: '#2563eb' },
+      // アウェイクーラー（本体＆赤フタ）
+      { x: -pitchCfg.halfW - 2.9, y: 0.28, z: -16.6, sx: 0.95, sy: 0.56, sz: 0.68, c: '#f8fafc' },
+      { x: -pitchCfg.halfW - 2.9, y: 0.59, z: -16.6, sx: 1.00, sy: 0.10, sz: 0.72, c: '#ef4444' },
+      // ハーフウェイ脇の予備ボールラック（枠台＆支柱）
+      { x: -pitchCfg.halfW - 3.8, y: 0.36, z: 0.0, sx: 0.85, sy: 0.10, sz: 2.6, c: '#94a3b8' },
+      { x: -pitchCfg.halfW - 3.8, y: 0.86, z: 0.0, sx: 0.85, sy: 0.10, sz: 2.6, c: '#94a3b8' },
+      // 第4審判ミニ交代ボード台（ハーフウェイ脇）
+      { x: -pitchCfg.halfW - 2.4, y: 0.52, z: 0.0, sx: 0.18, sy: 1.04, sz: 0.18, c: '#334155' },
+      { x: -pitchCfg.halfW - 2.4, y: 1.06, z: 0.0, sx: 0.14, sy: 0.52, sz: 0.95, c: '#0f172a' }
+    ];
+    const propsBoxInst = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), Soccer3D.makeToonMaterial('#ffffff'), boxProps.length);
+    boxProps.forEach((bp, i) => {
+      d.position.set(bp.x, bp.y, bp.z);
+      d.rotation.set(0, 0, 0);
+      d.scale.set(bp.sx, bp.sy, bp.sz);
+      d.updateMatrix();
+      propsBoxInst.setMatrixAt(i, d.matrix);
+      propsBoxInst.setColorAt(i, col.set(bp.c));
+    });
+    propsBoxInst.instanceMatrix.needsUpdate = true;
+    if (propsBoxInst.instanceColor) propsBoxInst.instanceColor.needsUpdate = true;
+    group.add(propsBoxInst);
+
+    // 2. 給水スクイズボトル12本（各ベンチ前＆クーラー脇に6本ずつ・1 InstancedMesh）
+    const bottleSlots = [];
+    const homeBottleCols = ['#38bdf8', '#facc15', '#ffffff', '#2563eb', '#38bdf8', '#facc15'];
+    const awayBottleCols = ['#fb7185', '#facc15', '#ffffff', '#ef4444', '#fb923c', '#ffffff'];
+    for (let i = 0; i < 6; i++) {
+      bottleSlots.push({ x: -pitchCfg.halfW - 2.25 - (i % 2) * 0.28, z: 15.6 - i * 0.48, c: homeBottleCols[i] });
+      bottleSlots.push({ x: -pitchCfg.halfW - 2.25 - (i % 2) * 0.28, z: -15.6 + i * 0.48, c: awayBottleCols[i] });
+    }
+    const bottlesInst = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.08, 0.09, 0.34, 6), Soccer3D.makeToonMaterial('#ffffff'), bottleSlots.length);
+    bottleSlots.forEach((bt, i) => {
+      d.position.set(bt.x, 0.17, bt.z);
+      d.rotation.set(0, 0, 0);
+      d.scale.set(1, 1, 1);
+      d.updateMatrix();
+      bottlesInst.setMatrixAt(i, d.matrix);
+      bottlesInst.setColorAt(i, col.set(bt.c));
+    });
+    bottlesInst.instanceMatrix.needsUpdate = true;
+    if (bottlesInst.instanceColor) bottlesInst.instanceColor.needsUpdate = true;
+    group.add(bottlesInst);
+
+    // 3. 予備サッカーボール6個（ラック2段×3個・1 InstancedMesh）
+    const spareBallsInst = new THREE.InstancedMesh(new THREE.SphereGeometry(0.32, 8, 6), Soccer3D.makeToonMaterial('#f8fafc'), 6);
+    let bi = 0;
+    [0.64, 1.14].forEach((by) => {
+      [-0.78, 0.0, 0.78].forEach((bz) => {
+        d.position.set(-pitchCfg.halfW - 3.8, by, bz);
+        d.rotation.set(0, 0, 0);
+        d.scale.set(1, 1, 1);
+        d.updateMatrix();
+        spareBallsInst.setMatrixAt(bi++, d.matrix);
+      });
+    });
+    spareBallsInst.instanceMatrix.needsUpdate = true;
+    group.add(spareBallsInst);
+
+    return {
+      group,
+      setTeamColors(homeHex, awayHex) {
+        applyCrewColors(homeHex, awayHex);
+        // クーラーフタ2枚のチーム色もさりげなく連動
+        propsBoxInst.setColorAt(1, col.set(homeHex || '#2563eb'));
+        propsBoxInst.setColorAt(3, col.set(awayHex || '#ef4444'));
+        if (propsBoxInst.instanceColor) propsBoxInst.instanceColor.needsUpdate = true;
+      },
+      updateCheer(clockTime, cheerAmt, cheerTeam) {
+        writePose(clockTime, cheerAmt, cheerTeam);
+      },
+      resetPose() {
+        writePose(0, 0, 'both');
+      }
+    };
+  }
+
+  /**
+   * DIO-15：テーマ固有プロップ（ナイター夜景ビル群＆ゆうやけシルエット＋遠景山並み＋夕空の鳥）
+   * 昼・雪・ビーチ・宇宙では非表示でドローコール 0・CPU 0！
+   */
+  function buildNightSunsetBackdrop() {
+    const group = new THREE.Group();
+    const d = new THREE.Object3D();
+    const col = new THREE.Color();
+
+    // 1. 360度ぐるり遠景ビル群 52棟（1 InstancedMesh・ナイター窓明かり／夕焼けシルエットをマテリアル切替）
+    const cityCount = 52;
+    const cityGeo = new THREE.BoxGeometry(1, 1, 1);
+    const cityWindowTex = makeNightCityWindowTexture();
+    const cityNightMat = new THREE.MeshBasicMaterial({ map: cityWindowTex, color: '#ffffff' });
+    const citySunsetMat = new THREE.MeshBasicMaterial({ color: '#431426' });
+    const cityInst = new THREE.InstancedMesh(cityGeo, cityNightMat, cityCount);
+    for (let i = 0; i < cityCount; i++) {
+      const ang = (i / cityCount) * Math.PI * 2;
+      const layer = (i % 2 === 0) ? 0 : 12;
+      const rx = 112 + layer + ((i * 13) % 7);
+      const rz = 126 + layer + ((i * 17) % 9);
+      const w = 8.2 + ((i * 19) % 9);
+      const h = 17 + ((i * 29) % 32);
+      const depth = 7.4 + ((i * 11) % 7);
+      d.position.set(Math.cos(ang) * rx, -3.2 + h * 0.5, Math.sin(ang) * rz);
+      d.rotation.set(0, -ang + Math.PI * 0.5, 0);
+      d.scale.set(w, h, depth);
+      d.updateMatrix();
+      cityInst.setMatrixAt(i, d.matrix);
+    }
+    cityInst.instanceMatrix.needsUpdate = true;
+    cityInst.visible = false;
+    group.add(cityInst);
+
+    // 2. ゆうやけ用：遠景のなだらかな山並みシルエット 16峰（1 InstancedMesh）
+    const hillCount = 16;
+    const hillMat = new THREE.MeshBasicMaterial({ color: '#5b1f33' });
+    const hillsInst = new THREE.InstancedMesh(new THREE.ConeGeometry(1, 1, 6), hillMat, hillCount);
+    for (let i = 0; i < hillCount; i++) {
+      const ang = (i / hillCount) * Math.PI * 2 + 0.18;
+      const h = 18 + ((i * 23) % 19);
+      const r = 26 + ((i * 17) % 16);
+      d.position.set(Math.cos(ang) * 142, -3.4 + h * 0.48, Math.sin(ang) * 154);
+      d.rotation.set(0, i * 0.8, 0);
+      d.scale.set(r, h, r * 0.72);
+      d.updateMatrix();
+      hillsInst.setMatrixAt(i, d.matrix);
+    }
+    hillsInst.instanceMatrix.needsUpdate = true;
+    hillsInst.visible = false;
+    group.add(hillsInst);
+
+    // 3. ゆうやけ用：夕空をゆったり舞う羽ばたき鳥 5羽（10枚翼を 1 InstancedMesh）
+    const birdSpecs = [
+      { cx: 14, cy: 23, cz: -72, rx: 16, rz: 10, spd: 0.42, phase: 0.0, sc: 1.15 },
+      { cx: 20, cy: 26, cz: -66, rx: 19, rz: 12, spd: 0.36, phase: 1.3, sc: 1.00 },
+      { cx:  4, cy: 29, cz: -78, rx: 14, rz:  9, spd: 0.48, phase: 2.5, sc: 0.92 },
+      { cx: -18, cy: 25, cz: -70, rx: 18, rz: 11, spd: 0.38, phase: 3.8, sc: 1.08 },
+      { cx: 28, cy: 21, cz: -60, rx: 13, rz:  8, spd: 0.45, phase: 5.1, sc: 0.88 }
+    ];
+    const wingGeo = new THREE.BoxGeometry(1.15, 0.08, 0.42);
+    wingGeo.translate(0.55, 0, 0);
+    const birdsInst = new THREE.InstancedMesh(
+      wingGeo,
+      new THREE.MeshBasicMaterial({ color: '#2b0d1f' }),
+      birdSpecs.length * 2
+    );
+    birdsInst.frustumCulled = false;
+    birdsInst.visible = false;
+    group.add(birdsInst);
+
+    let mode = 'none'; // 'none' | 'night' | 'sunset'
+
+    return {
+      group,
+      applyTheme(themeId) {
+        if (themeId === 'night') {
+          mode = 'night';
+          cityInst.material = cityNightMat;
+          cityInst.visible = true;
+          hillsInst.visible = false;
+          birdsInst.visible = false;
+        } else if (themeId === 'sunset') {
+          mode = 'sunset';
+          cityInst.material = citySunsetMat;
+          cityInst.visible = true;
+          hillsInst.visible = true;
+          birdsInst.visible = true;
+        } else {
+          mode = 'none';
+          cityInst.visible = false;
+          hillsInst.visible = false;
+          birdsInst.visible = false;
+        }
+      },
+      update(clockTime) {
+        if (mode !== 'sunset' || !birdsInst.visible) return;
+        for (let i = 0; i < birdSpecs.length; i++) {
+          const b = birdSpecs[i];
+          const t = clockTime * b.spd + b.phase;
+          const bx = b.cx + Math.cos(t) * b.rx;
+          const bz = b.cz + Math.sin(t) * b.rz;
+          const by = b.cy + Math.sin(t * 2.1) * 1.4;
+          const heading = Math.atan2(-Math.sin(t) * b.rx, Math.cos(t) * b.rz);
+          const flap = Math.sin(clockTime * 7.8 + b.phase * 2.3) * 0.55;
+          // 右翼
+          d.position.set(bx, by, bz);
+          d.rotation.set(0, heading, flap);
+          d.scale.setScalar(b.sc);
+          d.updateMatrix();
+          birdsInst.setMatrixAt(i * 2, d.matrix);
+          // 左翼
+          d.position.set(bx, by, bz);
+          d.rotation.set(0, heading + Math.PI, flap);
+          d.scale.setScalar(b.sc);
+          d.updateMatrix();
+          birdsInst.setMatrixAt(i * 2 + 1, d.matrix);
+        }
+        birdsInst.instanceMatrix.needsUpdate = true;
+      }
+    };
+  }
+
   /**
    * 11対11対応 フルサイズ3Dスタジアム（両側ゴール・4面スタンド・観客・照明4基・ベンチ・コーナーフラッグ・花火）
    */
@@ -449,14 +1316,26 @@
     const totalW = pitchCfg.width + 14;  // 70
     const totalL = pitchCfg.length + 16; // 104
 
-    // 外周地面（スタジアムのさらに外）
+    // DIO-11：空の3段グラデーションドーム（+1ドローコール・更新0）
+    const skyDome = buildSkyGradientDome();
+    root.add(skyDome.mesh);
+
+    // 外周地面（木枠ジオラマ台座の下に広がる遠景ベース・宇宙テーマでは非表示にして宇宙コロニー化）
     const outerGround = new THREE.Mesh(
-      new THREE.PlaneGeometry(240, 260),
+      new THREE.PlaneGeometry(420, 420),
       new THREE.MeshLambertMaterial({ color: '#15803d' })
     );
     outerGround.rotation.x = -Math.PI / 2;
-    outerGround.position.y = -0.06;
+    outerGround.position.y = -3.22;
     root.add(outerGround);
+
+    // DIO-16：木枠付きジオラマ台座＆外周ミニチュア並木
+    const dioramaBase = buildDioramaBaseAndTrees();
+    root.add(dioramaBase.group);
+
+    // DIO-15：ナイター夜景ビル群＆ゆうやけ遠景シルエット＋夕空の鳥
+    const cityBackdrop = buildNightSunsetBackdrop();
+    root.add(cityBackdrop.group);
 
     // メイン芝ピッチ（テーマ切替時はキャッシュ済みテクスチャを即座に差し替え）
     const pitchTexCache = {
@@ -525,9 +1404,11 @@
     if (boardsMesh.instanceColor) boardsMesh.instanceColor.needsUpdate = true;
     root.add(boardsMesh);
 
-    // 4面3段スタンド＆屋根
+    // 4面3段スタンド＆屋根＋DIO-01 背面壁・屋根支柱・梁ブラケット
     const standMatA = Soccer3D.makeToonMaterial('#1e40af');
     const standMatB = Soccer3D.makeToonMaterial('#1d4ed8');
+    const standWallMat = Soccer3D.makeToonMaterial('#172554');
+    const pillarMat = Soccer3D.makeToonMaterial('#cbd5e1');
     const roofMat = Soccer3D.makeToonMaterial('#f8fafc');
     const standsGroup = new THREE.Group();
 
@@ -559,7 +1440,13 @@
     addStandSide(70, fenceZ, 'z',  1); // 南スタンド（自陣ゴール裏）
     addStandSide(98, fenceX, 'x', -1); // 西スタンド
     addStandSide(98, fenceX, 'x',  1); // 東スタンド
+    const standSupports = buildStandSupportsAndWalls(fenceX, fenceZ, standWallMat, pillarMat);
+    standsGroup.add(standSupports.group);
     root.add(standsGroup);
+
+    // DIO-02：建築・小物の擬似接地影（ベイクドAOプレーン）
+    const bakedAO = buildStadiumBakedAO(pitchCfg, fenceX, fenceZ);
+    root.add(bakedAO.staticAO);
 
     // 観客ドット約228人（1ドローコール InstancedMesh・ホーム／アウェイ応援エリア色分け＋ゴール時に跳ねる）
     const fanPositions = [];
@@ -681,9 +1568,11 @@
     const benchesGroup = new THREE.Group();
     const benchBodyMat = Soccer3D.makeToonMaterial('#e2e8f0');
     const benchGlassMat = new THREE.MeshBasicMaterial({ color: '#bae6fd', transparent: true, opacity: 0.45 });
+    const homeBenchSeatMat = Soccer3D.makeToonMaterial('#2563eb');
+    const awayBenchSeatMat = Soccer3D.makeToonMaterial('#ef4444');
     [
-      { z: 12, seatCol: '#2563eb' },
-      { z: -12, seatCol: '#ef4444' }
+      { z: 12, mat: homeBenchSeatMat },
+      { z: -12, mat: awayBenchSeatMat }
     ].forEach(bDef => {
       const bg = new THREE.Group();
       bg.position.set(-pitchCfg.halfW - 3.6, 0, bDef.z);
@@ -693,11 +1582,15 @@
       const roof = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.18, 8.4), benchGlassMat);
       roof.position.set(0, 2.25, 0);
       bg.add(roof);
-      const seat = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.55, 7.6), Soccer3D.makeToonMaterial(bDef.seatCol));
+      const seat = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.55, 7.6), bDef.mat);
       seat.position.set(-0.25, 0.45, 0);
       bg.add(seat);
       benchesGroup.add(bg);
     });
+    // DIO-02 ベンチ接地影 ＋ DIO-04 監督＆控え10人 ＋ DIO-05 ピッチサイド小物をベンチと同グループへ
+    benchesGroup.add(bakedAO.benchAO);
+    const benchCrew = buildBenchCrewAndSideProps(pitchCfg);
+    benchesGroup.add(benchCrew.group);
     root.add(benchesGroup);
 
     // 北スタンド上の大型3D電光スコアボード（試合スコアをリアルタイム反映）
@@ -843,13 +1736,37 @@
     root.add(fwInst);
 
     let cheerTimer = 0;
+    let cheerTeam = 'both';
     let lastBoardSig = '';
     let windFactor = 1.0;
     let currentThemeId = 'day';
     let courtFlipped = false;
     let baseSunX = 34;
+    let lastLightsRef = null;
     const tmpSky = new THREE.Color();
     const tmpFog = new THREE.Color();
+
+    /** DIO-03：現在テーマ＆コート反転状態に合わせて光源方向とキャラクター長い影プロファイルを同期 */
+    const syncDirectionalLightingAndShadows = (theme, lightsObj) => {
+      const targetLights = lightsObj || lastLightsRef;
+      const sx = (theme.sunLightPos ? theme.sunLightPos[0] : 14) * (courtFlipped ? -1 : 1);
+      const sy = theme.sunLightPos ? theme.sunLightPos[1] : 24;
+      const sz = theme.sunLightPos ? theme.sunLightPos[2] : 10;
+      if (targetLights && targetLights.sunLight) {
+        targetLights.sunLight.position.set(sx, sy, sz);
+      }
+      if (targetLights && targetLights.rimLight && theme.rimLightPos) {
+        targetLights.rimLight.position.set(
+          theme.rimLightPos[0] * (courtFlipped ? -1 : 1),
+          theme.rimLightPos[1],
+          theme.rimLightPos[2]
+        );
+      }
+      if (MatchAssets.setGlobalShadowProfile) {
+        // 影は太陽の反対方向 (-sx, -sz) へ伸びる
+        MatchAssets.setGlobalShadowProfile(-sx, -sz, theme.shadowStretch || 1.0);
+      }
+    };
 
     return {
       root,
@@ -861,7 +1778,13 @@
       isCourtFlipped() {
         return courtFlipped;
       },
-      /** 後半・延長後半コートチェンジ：攻める方向（上＝-Z）は変えずにコート側（ベンチ・応援席・看板・芝目・太陽・気球）を180°反転！ */
+      /** カスタムユニフォーム色に合わせてベンチ座席・監督・クーラーの色を同期 */
+      setBenchTeamColors(homeColor, awayColor) {
+        if (homeColor) homeBenchSeatMat.color.set(homeColor);
+        if (awayColor) awayBenchSeatMat.color.set(awayColor);
+        benchCrew.setTeamColors(homeColor || '#2563eb', awayColor || '#dc2626');
+      },
+      /** 後半・延長後半コートチェンジ：攻める方向（上＝-Z）は変えずにコート側（ベンチ・応援席・看板・芝目・太陽・気球・光源方向）を180°反転！ */
       setCourtSideFlipped(flipped) {
         const next = Boolean(flipped);
         courtFlipped = next;
@@ -871,14 +1794,17 @@
         balloons.scale.x = next ? -1 : 1;
         sun.position.x = next ? -baseSunX : baseSunX;
         applyFanSectionColors(next);
+        const th = STADIUM_THEMES[currentThemeId] || STADIUM_THEMES.day;
+        syncDirectionalLightingAndShadows(th, lastLightsRef);
       },
       setWindFactor(mult = 1.0) {
         windFactor = Math.max(0.5, mult);
       },
-      /** スタジアムテーマ（6種）＆天候に応じた空・霧・照明・芝・スタンドを一括反映 */
+      /** スタジアムテーマ（6種）＆天候に応じた空ドーム・霧・照明・長い影・芝・スタンド・台座・遠景を一括反映 */
       applyTheme(themeId, scene, lights, weatherId = 'sunny') {
         const th = STADIUM_THEMES[themeId] || STADIUM_THEMES.day;
         currentThemeId = th.id;
+        if (lights) lastLightsRef = lights;
 
         if (!pitchTexCache[th.id]) {
           pitchTexCache[th.id] = makeFullPitchTexture(pitchCfg, totalW, totalL, th);
@@ -891,8 +1817,16 @@
         pitchMat.needsUpdate = true;
 
         outerGround.material.color.set(th.outerGround);
+        outerGround.visible = th.showOuterGround !== false;
+        dioramaBase.applyTheme(th);
+        cityBackdrop.applyTheme(th.id);
+        skyDome.applyColors(th, weatherId);
+        bakedAO.setOpacity(th.aoOpacity !== undefined ? th.aoOpacity : 0.34);
+
         standMatA.color.set(th.standA);
         standMatB.color.set(th.standB);
+        standWallMat.color.set(th.standWall || th.standA);
+        pillarMat.color.set(th.pillarCol || '#cbd5e1');
         roofMat.color.set(th.roof);
 
         for (let i = 0; i < boardSlots.length; i++) {
@@ -932,8 +1866,8 @@
           if (scene.background) scene.background.copy(tmpSky);
           if (scene.fog) {
             scene.fog.color.copy(tmpFog);
-            scene.fog.near = weatherId === 'rain' || weatherId === 'snow' ? Math.max(58, th.fogNear - 18) : th.fogNear;
-            scene.fog.far = weatherId === 'rain' || weatherId === 'snow' ? Math.max(150, th.fogFar - 32) : th.fogFar;
+            scene.fog.near = weatherId === 'rain' || weatherId === 'snow' ? Math.max(66, th.fogNear - 18) : th.fogNear;
+            scene.fog.far = weatherId === 'rain' || weatherId === 'snow' ? Math.max(168, th.fogFar - 32) : th.fogFar;
           }
         }
 
@@ -953,6 +1887,7 @@
             lights.rimLight.intensity = th.rimInt;
           }
         }
+        syncDirectionalLightingAndShadows(th, lights);
       },
       /** 指定テーマ以外のキャッシュ済み芝CanvasTextureをVRAMから解放（keepId=nullで全解放） */
       disposeUnusedThemes(keepId = 'day') {
@@ -976,6 +1911,7 @@
       },
       triggerGoalCelebration(goalZ) {
         cheerTimer = 4.0;
+        cheerTeam = goalZ < 0 ? 'home' : 'away';
         for (let idx = 0; idx < fireworks.length; idx++) {
           const fw = fireworks[idx];
           fw.ox = idx === 0 ? -12 : 12;
@@ -990,12 +1926,14 @@
         fwInst.visible = true;
       },
       triggerCrowdCheer(duration = 2.4) {
+        if (cheerTimer <= 0) cheerTeam = 'both';
         cheerTimer = Math.max(cheerTimer, duration);
       },
-      /** 花火・観客ジャンプ等の進行中エフェクトを即時リセット（タイトル復帰・シミュ終了時用） */
+      /** 花火・観客＆ベンチ応援ジャンプ等の進行中エフェクトを即時リセット（タイトル復帰・シミュ終了時用） */
       resetEffects() {
         if (cheerTimer > 0) {
           cheerTimer = 0;
+          cheerTeam = 'both';
           for (let i = 0; i < fanPositions.length; i++) {
             const fp = fanPositions[i];
             dummy.position.set(fp.x, fp.y, fp.z);
@@ -1005,6 +1943,7 @@
             fansInst.setMatrixAt(i, dummy.matrix);
           }
           fansInst.instanceMatrix.needsUpdate = true;
+          benchCrew.resetPose();
         }
         for (let f = 0; f < fireworks.length; f++) {
           fireworks[f].timer = 0;
@@ -1017,6 +1956,7 @@
         cloudsGroup.position.x = Math.sin(clockTime * 0.12) * 3.5;
         balloons.position.y = Math.sin(clockTime * 1.1) * 0.7;
         crown.rotation.y += dt * 1.2;
+        cityBackdrop.update(clockTime);
 
         // コーナーフラッグの揺れ（強風時はバタバタ激しくなびく）
         for (let i = 0; i < flagCloths.length; i++) {
@@ -1026,7 +1966,7 @@
           starsInst.rotation.y = clockTime * 0.012;
         }
 
-        // ゴール時の観客ジャンプ応援
+        // ゴール・歓声時の観客＆ベンチ監督・控えジャンプ応援（平常時は更新 0 で超軽量）
         if (cheerTimer > 0) {
           cheerTimer = Math.max(0, cheerTimer - dt);
           for (let i = 0; i < fanPositions.length; i++) {
@@ -1039,6 +1979,7 @@
             fansInst.setMatrixAt(i, dummy.matrix);
           }
           fansInst.instanceMatrix.needsUpdate = true;
+          benchCrew.updateCheer(clockTime, cheerTimer, cheerTeam);
         }
 
         // 3D花火（1 InstancedMesh 更新）

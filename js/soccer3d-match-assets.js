@@ -357,11 +357,92 @@
     ch._faceMat.needsUpdate = true;
   }
 
+  /* =========================================================================
+     テーマ別「太陽の長い影」軽量プロファイル（DIO-03：追加ドローコール 0・GC 0）
+     ========================================================================= */
+  const GLOBAL_SHADOW_PROFILE = {
+    dirX: -0.5,
+    dirZ: 0.866,
+    stretch: 1.0,
+    offsetFactor: 0.58
+  };
+
+  /** 太陽の反対方向へ伸びる影プロファイルを一括設定 */
+  function setGlobalShadowProfile(dirX, dirZ, stretch = 1.0) {
+    const len = Math.hypot(dirX, dirZ);
+    if (len > 0.0001) {
+      GLOBAL_SHADOW_PROFILE.dirX = dirX / len;
+      GLOBAL_SHADOW_PROFILE.dirZ = dirZ / len;
+    }
+    GLOBAL_SHADOW_PROFILE.stretch = Math.max(1.0, stretch || 1.0);
+  }
+
+  function getGlobalShadowProfile() {
+    return GLOBAL_SHADOW_PROFILE;
+  }
+
+  /** キャラクターの足元丸影を太陽の反対側へ楕円に伸ばす（夕焼け時の長い影演出） */
+  function applyCharacterSunShadow(ch) {
+    if (!ch || !ch.shadow || !ch.root) return;
+    const s = GLOBAL_SHADOW_PROFILE.stretch;
+    if (s <= 1.02) {
+      if (ch._sunShadowApplied) {
+        ch.shadow.position.set(0, 0.02, 0);
+        ch.shadow.rotation.set(-Math.PI / 2, 0, 0);
+        ch._sunShadowApplied = false;
+      }
+      return;
+    }
+    ch._sunShadowApplied = true;
+    const ry = ch.root.rotation.y || 0;
+    const c = Math.cos(ry);
+    const sn = Math.sin(ry);
+    const wx = GLOBAL_SHADOW_PROFILE.dirX;
+    const wz = GLOBAL_SHADOW_PROFILE.dirZ;
+    // ch.root.rotation.y の回転を打ち消してワールド影方向へ一致させる
+    const lx = wx * c - wz * sn;
+    const lz = wx * sn + wz * c;
+    const y = Math.max(0, ch.bodyRoot ? ch.bodyRoot.position.y : 0);
+    const baseSc = Math.max(0.45, 1.0 - y * 0.25);
+    ch.shadow.scale.set(baseSc * 0.90, baseSc * s, 1);
+    ch.shadow.rotation.set(-Math.PI / 2, 0, Math.atan2(-lx, -lz));
+    const off = (s - 1.0) * GLOBAL_SHADOW_PROFILE.offsetFactor * baseSc + y * 0.36 * (s - 1.0);
+    ch.shadow.position.set(lx * off, 0.02, lz * off);
+  }
+
+  /** ボールの足元丸影にも同じ太陽の長い影プロファイルを適用 */
+  function applyBallSunShadow(ballObj) {
+    if (!ballObj || !ballObj.shadow || !ballObj.group) return;
+    const s = GLOBAL_SHADOW_PROFILE.stretch;
+    if (s <= 1.02) {
+      if (ballObj._sunShadowApplied) {
+        ballObj.shadow.rotation.set(-Math.PI / 2, 0, 0);
+        ballObj._sunShadowApplied = false;
+      }
+      return;
+    }
+    ballObj._sunShadowApplied = true;
+    const pos = ballObj.group.position;
+    const h = Math.max(0, pos.y - ballObj.radius);
+    const sc = Math.max(0.32, 1.0 - h * 0.16);
+    const wx = GLOBAL_SHADOW_PROFILE.dirX;
+    const wz = GLOBAL_SHADOW_PROFILE.dirZ;
+    const off = (s - 1.0) * 0.42 * sc + h * 0.42 * (s - 1.0);
+    ballObj.shadow.scale.set(sc * 0.92, sc * s, 1);
+    ballObj.shadow.rotation.set(-Math.PI / 2, 0, Math.atan2(-wx, -wz));
+    ballObj.shadow.position.set(pos.x + wx * off, 0.025, pos.z + wz * off);
+  }
+
   /**
    * 試合用の拡張キャラクターポーズ更新
    * soccer3d-kit 標準のアクションに加え、slide / tumble / celebrate / gkCatch / gkThrow に対応
    */
   function updateMatchCharacter(ch, dt, clockTime) {
+    _updateMatchCharacterCore(ch, dt, clockTime);
+    applyCharacterSunShadow(ch);
+  }
+
+  function _updateMatchCharacterCore(ch, dt, clockTime) {
     if (!ch || !ch.action) return;
     const a = ch.action;
     const type = a.type;
@@ -2518,6 +2599,10 @@
     applySRGB,
     applyAwayKeeperLook,
     setCharacterExpression,
+    setGlobalShadowProfile,
+    getGlobalShadowProfile,
+    applyCharacterSunShadow,
+    applyBallSunShadow,
     updateMatchCharacter,
     optimizeTeamCharacters,
     createPlayerRing,
