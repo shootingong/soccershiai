@@ -146,9 +146,10 @@
       this.cheerCooldown = 0;         // 歓声の連続鳴りすぎ防止クールダウン（秒）
       this._homeInChanceZone = false; // ペナルティエリア付近へ突入した瞬間の歓声エッジ判定
 
-      // ピッチ上のタップ移動目標＆長押し1.5倍ダッシュ（攻撃移動／守備チェイス共通）＆ダブルタップロブパス判定
+      // ピッチ上のタップ移動目標＆長押し1.5倍ダッシュ（攻撃移動／守備チェイス共通）＆ダブルタップロブパス判定＆空中カーブスワイプ
       this.moveTarget = null;
       this.dashHold = { active: false, mode: 'attack', player: null, pointerId: null, holdTime: 0, exhausted: false };
+      this.curveSwipe = { active: false, pointerId: null, startX: 0, startY: 0 };
       this.lastGroundTap = { time: 0, clientX: 0, clientY: 0 };
       this._groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
       this._tapRay = new THREE.Raycaster();
@@ -247,7 +248,15 @@
         lobVoicePending: false,
         fromFreeKick: false,
         fkWallPlayers: null,
-        fkWallChecked: false
+        fkWallChecked: false,
+        baseGoalProb: 0.1,
+        curveDir: 0,
+        curveApplied: false,
+        curveStartQ: 0,
+        curveStartX: 0,
+        curveCtrlX: 0,
+        curveWallDodged: false,
+        curveTrailTimer: 0
       };
 
       // ひっさつシュート待機情報（カットイン後に発射）
@@ -2112,6 +2121,13 @@
           if (!bs.specialCatchAttempted) uiMode = 'specialCatch';
           else if (bs.specialCatchResult === 'just') uiMode = 'specialCatchJust';
           else uiMode = 'specialCatchMiss';
+        } else if (
+          bs.mode === 'shot' &&
+          bs.shotTeam === 'home' &&
+          !bs.isSpecial &&
+          !bs.goalLineChecked
+        ) {
+          uiMode = bs.curveApplied ? 'curveDone' : 'curveReady';
         } else if (
           bs.mode === 'shot' &&
           bs.shotTeam === 'away' &&

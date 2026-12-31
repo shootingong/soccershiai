@@ -1888,6 +1888,13 @@
             this._noise(0.14, 720, 0.22, now, 260);
             break;
           }
+          case 'curveKick': {
+            // 空中あと曲げバナナカーブ：シュイィィーン！と回転しながら風を切る爽快スピン音
+            this._noise(0.28, 1200, 0.20, now, 3400);
+            this._tone(340, 860, 0.16, 'sine', 0.22, now);
+            this._tone(680, 1220, 0.18, 'triangle', 0.18, now + 0.08);
+            break;
+          }
           default:
             break;
         }

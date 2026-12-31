@@ -112,6 +112,20 @@
     dodgeDetectRadius: 4.8  // 近接プレスをかわした判定半径（m）
   };
 
+  /** 通常シュート＆フリーキック共通「空中あと曲げカーブ（SOC-04拡張）」設定 */
+  const CURVE_SHOT = {
+    swipeThresholdPx: 26,   // 水平スワイプ判定の移動距離しきい値（px）
+    maxQToTrigger: 0.80,    // ゴール到達率 q がこの値未満の間は空中カーブ発動OK
+    goalProbBonus: 0.04,    // カーブ成功時のゴール確率アップ幅（+4%）
+    tensionBonus: 2,        // 通常シュートでカーブ成功時のテンションボーナス（+2%）
+    fkWallDodgeBonus: 3,    // FKで壁をカーブ回避したときの追加テンションボーナス（+3%）
+    fkExtraDurSec: 0.18,    // FK通常シュート時にスワイプしやすいよう与える飛行余裕時間（秒）
+    bendMin: 2.4,           // 通常シュート最小カーブ膨らみ量（m）
+    bendMax: 5.0,           // 通常シュート最大カーブ膨らみ量（m）
+    fkBendMin: 3.4,         // FK壁回避時の最小カーブ膨らみ量（m）
+    fkBendMax: 5.8          // FK壁回避時の最大カーブ膨らみ量（m）
+  };
+
   /**
    * テンションゲージ上昇バランス
    * ・好プレー（シュート／ダイレクト／奪取／カット／GKキャッチ／パス成功）を主軸にして操作の気持ちよさを最大化
@@ -506,6 +520,7 @@
     DEFENSE,
     DASH,
     FEINT,
+    CURVE_SHOT,
     TENSION,
     PASS_COMBO,
     FORMATION_433,

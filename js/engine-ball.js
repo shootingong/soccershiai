@@ -370,7 +370,10 @@
         const baseDur = team === 'away'
           ? clamp(0.92 + dist * 0.012, 1.0, 1.48)
           : clamp(0.68 + dist * 0.013, this.cfg.SPEED.normalShotMinDur, this.cfg.SPEED.normalShotMaxDur);
-        dur = baseDur / speedMult;
+        const fkExtra = (fromFreeKick && team === 'home')
+          ? ((this.cfg.CURVE_SHOT && this.cfg.CURVE_SHOT.fkExtraDurSec) || 0.18)
+          : 0;
+        dur = baseDur / speedMult + fkExtra;
       }
 
       bs.mode = 'shot';
@@ -415,6 +418,14 @@
       bs.fromFreeKick = fromFreeKick;
       bs.fkWallPlayers = (fromFreeKick && fkWallPlayers && fkWallPlayers.length) ? fkWallPlayers : null;
       bs.fkWallChecked = false;
+      bs.baseGoalProb = goalInfo ? goalInfo.prob : 0.1;
+      bs.curveDir = 0;
+      bs.curveApplied = false;
+      bs.curveStartQ = 0;
+      bs.curveStartX = shooter.x;
+      bs.curveCtrlX = shooter.x;
+      bs.curveWallDodged = false;
+      bs.curveTrailTimer = 0;
       this.ball.group.visible = true;
       this._clearTransientBallFlags();
 
@@ -478,6 +489,103 @@
           this.sound.say('shootEnemy', { priority: 2 });
         }
       }
+      if (team === 'home') {
+        this._emitHUD(true);
+      }
+    },
+
+    /**
+     * 通常シュート＆FK飛行中の「空中あと曲げカーブ（案B・向き①・効果②）」を発動
+     * dir < 0: 左スワイプ（右外へふくらんで左隅へグイッと曲がる）
+     * dir > 0: 右スワイプ（左外へふくらんで右隅へグイッと曲がる）
+     */
+    applyMidFlightCurve(dir) {
+      if (this.paused || this.phase !== 'playing') return false;
+      const bs = this.ballState;
+      if (bs.mode !== 'shot' || bs.shotTeam !== 'home' || bs.isSpecial || bs.goalLineChecked || bs.curveApplied) {
+        return false;
+      }
+      const cCfg = this.cfg.CURVE_SHOT || {};
+      const p = clamp(bs.t / Math.max(0.05, bs.dur), 0, 1);
+      const q = clamp(p / Math.max(0.05, bs.pGoalLine), 0, 1);
+      if (q >= (cCfg.maxQToTrigger || 0.80)) return false;
+
+      const cDir = dir < 0 ? -1 : 1;
+      const halfGW = this.PITCH.goalWidth / 2;
+      const goalD = this.PITCH.goalDepth;
+      const curPos = this.ball.group.position;
+
+      bs.curveApplied = true;
+      bs.curveDir = cDir;
+      bs.curveStartQ = q;
+      bs.curveStartX = curPos.x;
+      bs.curveTrailTimer = 0;
+
+      // 効果②：カーブ成功時にゴール率を正確に +4% アップ（未決定の外れを条件付き確率で昇格）
+      const forwardDist = (bs.goalZ - bs.startPos.z) * bs.outSign;
+      const extremeAngle = (forwardDist < 1.8 && Math.abs(bs.startPos.x) > halfGW + 1.0);
+      if (!bs.willScore && !extremeAngle) {
+        const bonus = cCfg.goalProbBonus !== undefined ? cCfg.goalProbBonus : 0.04;
+        const baseP = clamp(bs.baseGoalProb || 0.05, 0.01, 0.94);
+        const upgradeP = clamp(bonus / Math.max(0.05, 1 - baseP), 0, 1);
+        if (Math.random() < upgradeP) {
+          bs.willScore = true;
+          bs.shotOutcome = 'goal';
+          bs.isPostMiss = false;
+        }
+      }
+
+      // 向き①：スワイプ方向（cDir）のゴール隅へ切れ込む新ゴール通過点＆2次ベジェ制御点
+      let newCrossX;
+      if (bs.shotOutcome === 'goal') {
+        newCrossX = clamp(cDir * (halfGW - 1.0 - Math.random() * 0.6), -(halfGW - 0.85), halfGW - 0.85);
+      } else if (bs.shotOutcome === 'post') {
+        newCrossX = cDir * halfGW;
+      } else if (bs.shotOutcome === 'missOut') {
+        newCrossX = cDir * (halfGW + 0.68);
+      } else {
+        newCrossX = clamp(cDir * (1.25 + Math.random() * 1.65), -(halfGW - 0.9), halfGW - 0.9);
+      }
+      bs.goalCrossPos.x = newCrossX;
+      bs.endPos.x = bs.shotOutcome === 'missOut'
+        ? (newCrossX + cDir * 0.45)
+        : clamp(newCrossX * 0.92, -(halfGW - 0.65), halfGW - 0.65);
+
+      const remZ = Math.abs(bs.goalZ - curPos.z);
+      const hasWallAhead = Boolean(bs.fromFreeKick && bs.fkWallPlayers && !bs.fkWallChecked);
+      const bend = hasWallAhead
+        ? clamp(remZ * 0.24, cCfg.fkBendMin || 3.4, cCfg.fkBendMax || 5.8)
+        : clamp(remZ * 0.19, cCfg.bendMin || 2.4, cCfg.bendMax || 5.0);
+      // 2次ベジェ制御点：中点から逆側(-cDir)へ膨らませることで、常にcDir方向のマグヌス加速度で切れ込む！
+      bs.curveCtrlX = (bs.curveStartX + newCrossX) * 0.5 - cDir * bend;
+      if (hasWallAhead) {
+        bs.arcH = Math.max(bs.arcH, 1.85);
+      }
+
+      // すでにGKが旧コースへダイブ開始していた場合は新コースに合わせて破綻を防ぐ
+      if (bs.gkDove) {
+        const defendGK = this.awayPlayers[0];
+        if (defendGK) {
+          const relX = bs.goalCrossPos.x - defendGK.x;
+          const diveX = bs.willScore ? clamp(relX * 0.45, -2.4, 2.4) : clamp(relX, -3.8, 3.8);
+          defendGK.char.playAction('keeperDive', {
+            hitX: diveX,
+            hitY: clamp(bs.goalCrossPos.y, 0.7, 2.75),
+            dur: 0.24,
+            loop: false
+          });
+        }
+      }
+
+      // テンションちょい足し＆爽快スピン演出
+      this._addTension('home', cCfg.tensionBonus || 2, { reason: 'curve' });
+      this.sound.sfx('curveKick');
+      this._tmpVec.set(cDir * 0.55, 0.12, bs.outSign).normalize();
+      this.shockwaves.spawn(curPos, this._tmpVec, '#38bdf8');
+      this.particles.spawnBurst(curPos.x, curPos.y, curPos.z, 18);
+      this._spawnComicPop(cDir < 0 ? '🍌 ひだりカーブ!!' : '🍌 みぎカーブ!!', curPos.x, curPos.y + 1.15, curPos.z, 'special');
+      this._emitHUD(true);
+      return true;
     },
 
     /* =====================================================================
@@ -892,7 +1000,25 @@
           break;
         }
       }
-      if (!hitWallPlayer) return false;
+      if (!hitWallPlayer) {
+        // カーブシュートで壁の横をぐるっと避けて通過した瞬間に爽快演出＆追加テンション！
+        if (bs.curveApplied && !bs.curveWallDodged && !bs.isSpecial) {
+          let sumZ = 0;
+          let wCnt = 0;
+          for (let i = 0; i < bs.fkWallPlayers.length; i++) {
+            const wp = bs.fkWallPlayers[i];
+            if (wp && !wp.sentOff) { sumZ += wp.z; wCnt++; }
+          }
+          if (wCnt > 0 && (bz - (sumZ / wCnt)) * bs.outSign > 1.25) {
+            bs.curveWallDodged = true;
+            const bonus = (this.cfg.CURVE_SHOT && this.cfg.CURVE_SHOT.fkWallDodgeBonus) || 3;
+            this._addTension(bs.shotTeam, bonus, { reason: 'curve' });
+            this._spawnComicPop('✨ かべを かわした!!', bx, Math.max(1.8, by + 0.85), bz, 'special');
+            this._triggerCrowdCheer(true, ['ウマいっ!!', 'ワァァァーッ!!']);
+          }
+        }
+        return false;
+      }
 
       bs.fkWallChecked = true;
       if (bs.isSpecial) {
@@ -1095,7 +1221,14 @@
           const sp = this._evalSpecialShotPos(bs, q);
           bx = sp.x; by = sp.y; bz = sp.z;
         } else {
-          bx = bs.startPos.x + (bs.goalCrossPos.x - bs.startPos.x) * q;
+          if (bs.curveApplied && bs.curveDir !== 0) {
+            const span = Math.max(0.05, 1 - bs.curveStartQ);
+            const u = clamp((q - bs.curveStartQ) / span, 0, 1);
+            const inv = 1 - u;
+            bx = inv * inv * bs.curveStartX + 2 * inv * u * bs.curveCtrlX + u * u * bs.goalCrossPos.x;
+          } else {
+            bx = bs.startPos.x + (bs.goalCrossPos.x - bs.startPos.x) * q;
+          }
           bz = bs.startPos.z + (bs.goalCrossPos.z - bs.startPos.z) * q;
           by = bs.startPos.y + (bs.goalCrossPos.y - bs.startPos.y) * q + Math.sin(q * Math.PI) * bs.arcH;
         }
@@ -1109,7 +1242,14 @@
       by = Math.max(this.ball.radius, by);
       this.ball.setPosition(bx, by, bz);
       this.ball.mesh.rotation.x += dt * (bs.isSpecial ? 28 : 16 * (bs.speedMult || 1));
-      this.ball.mesh.rotation.y += dt * (bs.isSpecial ? 18 : 6 * (bs.speedMult || 1));
+      this.ball.mesh.rotation.y += dt * (bs.isSpecial ? 18 : (bs.curveApplied ? bs.curveDir * 34 : 6 * (bs.speedMult || 1)));
+      if (!bs.isSpecial && bs.curveApplied && !bs.goalLineChecked) {
+        bs.curveTrailTimer -= dt;
+        if (bs.curveTrailTimer <= 0) {
+          bs.curveTrailTimer = 0.036;
+          this.particles.spawnTrail(bx, by, bz, 0.85);
+        }
+      }
       this.ball.update(dt, this.clockTime, this.particles);
 
       // 1. フリーキック壁の当たり判定

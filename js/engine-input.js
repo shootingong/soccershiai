@@ -37,11 +37,23 @@
       if (this.phase === 'throwIn') { this._handleThrowInTap(clientX, clientY); return; }
       if (this.phase === 'cornerKick') { this._handleCornerKickTap(clientX, clientY); return; }
       if (this.phase === 'goalKick') { this._handleGoalKickTap(clientX, clientY); return; }
-      if (this.phase === 'freeKick') { this._handleFreeKickTap(clientX, clientY); return; }
+      if (this.phase === 'freeKick') { this._handleFreeKickTap(clientX, clientY, pointerId); return; }
       if (this.phase !== 'playing') return;
 
-      // 1. 敵通常シュート飛来中（ゴールライン手前・枠内のみ）：ボールタップでGKキャッチ！
+      // 0. 自チーム通常シュート飛翔中（ゴールライン手前・未カーブ）：横スワイプによる空中あと曲げカーブ受付！
       const bs = this.ballState;
+      if (
+        bs.mode === 'shot' &&
+        bs.shotTeam === 'home' &&
+        !bs.isSpecial &&
+        !bs.goalLineChecked &&
+        !bs.curveApplied
+      ) {
+        this.beginCurveSwipe(clientX, clientY, pointerId);
+        return;
+      }
+
+      // 1. 敵通常シュート飛来中（ゴールライン手前・枠内のみ）：ボールタップでGKキャッチ！
       if (
         bs.mode === 'shot' &&
         bs.shotTeam === 'away' &&
@@ -145,7 +157,7 @@
     },
 
     /** フリーキック中のタップ処理（直接シュート／パス／ダブルタップ浮き球、ドリブル禁止） */
-    _handleFreeKickTap(clientX, clientY) {
+    _handleFreeKickTap(clientX, clientY, pointerId = null) {
       if (this.freeKick.team !== 'home' || !this.freeKick.kicker) return;
       const fkKicker = this.freeKick.kicker;
 
@@ -154,6 +166,7 @@
         this._raycastGoalCached(clientX, clientY, this.stadium.northGoal);
       if (hitGoal) {
         this.triggerShootButton();
+        this.beginCurveSwipe(clientX, clientY, pointerId);
         return;
       }
 
@@ -212,6 +225,7 @@
         this._raycastGoalCached(clientX, clientY, this.stadium.northGoal);
       if (hitGoal) {
         this.triggerShootButton();
+        this.beginCurveSwipe(clientX, clientY, pointerId);
         return;
       }
 
@@ -324,8 +338,51 @@
       }
     },
 
-    /** 指を離したら長押しダッシュ解除（移動・追撃自体は継続） */
+    /** 空中あと曲げカーブ用の水平スワイプ追跡を開始 */
+    beginCurveSwipe(clientX, clientY, pointerId = null) {
+      if (this.paused || this.phase !== 'playing') return;
+      const bs = this.ballState;
+      if (bs.mode !== 'shot' || bs.shotTeam !== 'home' || bs.isSpecial || bs.goalLineChecked || bs.curveApplied) {
+        return;
+      }
+      this.curveSwipe.active = true;
+      this.curveSwipe.pointerId = pointerId;
+      this.curveSwipe.startX = clientX;
+      this.curveSwipe.startY = clientY;
+    },
+
+    /** 空中あと曲げカーブ用の水平スワイプ判定を更新（一定距離以上の横移動で即バナナカーブ発動！） */
+    updateCurveSwipe(clientX, clientY, pointerId = null) {
+      if (!this.curveSwipe || !this.curveSwipe.active) return false;
+      if (pointerId !== null && this.curveSwipe.pointerId !== null && pointerId !== this.curveSwipe.pointerId) return false;
+      const bs = this.ballState;
+      if (this.paused || this.phase !== 'playing' || bs.mode !== 'shot' || bs.shotTeam !== 'home' || bs.isSpecial || bs.goalLineChecked || bs.curveApplied) {
+        this.curveSwipe.active = false;
+        this.curveSwipe.pointerId = null;
+        return false;
+      }
+      const dx = clientX - this.curveSwipe.startX;
+      const dy = clientY - this.curveSwipe.startY;
+      const thresh = (this.cfg.CURVE_SHOT && this.cfg.CURVE_SHOT.swipeThresholdPx) || 26;
+      if (Math.abs(dx) >= thresh && Math.abs(dx) >= Math.abs(dy) * 0.65) {
+        this.curveSwipe.active = false;
+        this.curveSwipe.pointerId = null;
+        return this.applyMidFlightCurve(dx < 0 ? -1 : 1);
+      }
+      return false;
+    },
+
+    /** 空中あと曲げカーブ用のスワイプ追跡を終了 */
+    endCurveSwipe(pointerId = null) {
+      if (!this.curveSwipe || !this.curveSwipe.active) return;
+      if (pointerId !== null && this.curveSwipe.pointerId !== null && pointerId !== this.curveSwipe.pointerId) return;
+      this.curveSwipe.active = false;
+      this.curveSwipe.pointerId = null;
+    },
+
+    /** 指を離したら長押しダッシュ＆カーブスワイプ解除（移動・追撃自体は継続） */
     handleCanvasUp(pointerId = null) {
+      this.endCurveSwipe(pointerId);
       if (!this.dashHold.active) return;
       if (pointerId !== null && this.dashHold.pointerId !== null && pointerId !== this.dashHold.pointerId) return;
       this.dashHold.active = false;

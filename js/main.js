@@ -661,6 +661,7 @@
         full, isPKAim, isNormalAttack, isFreeKickHome,
         isCornerHome, isGoalKickHome, isThrowInHome,
         isDirectChance, isDirectReady, isDefense, isCatch,
+        isCurveReady, isCurveDone,
         isSpecialCatchReady, isSpecialCatch, isSpecialCatchJust, isSpecialCatchMiss,
         isHotChance, isSuperHotChance, carrierFar, canCentering, hasForwardPass
       } = flags;
@@ -668,7 +669,13 @@
       let guideText = '';
       let guideCls = 'play-guide-pill';
       if (!isCatch) {
-        if (isSpecialCatch) {
+        if (isCurveReady) {
+          guideText = '🍌 よこに スワイプで カーブ!!';
+          guideCls += ' guide-chance';
+        } else if (isCurveDone) {
+          guideText = '✨ ナイス バナナカーブ!!';
+          guideCls += ' guide-direct-ready';
+        } else if (isSpecialCatch) {
           guideText = '🧤 キーパーの めのまえに きたら キャッチ！をタップ!!';
           guideCls += ' guide-direct-ready';
         } else if (isSpecialCatchReady) {
@@ -1025,6 +1032,8 @@
             isThrowInHome: state.uiMode === 'throwInHome',
             isDirectChance: state.uiMode === 'directChance',
             isDirectReady: state.uiMode === 'directReady',
+            isCurveReady: state.uiMode === 'curveReady',
+            isCurveDone: state.uiMode === 'curveDone',
             isDefense: state.uiMode === 'defense',
             isSpecialCatchReady: state.uiMode === 'specialCatchReady',
             isSpecialCatch: state.uiMode === 'specialCatch',
@@ -1117,6 +1126,12 @@
       }
       engine.handleCanvasMove(e.clientX, e.clientY, e.pointerId);
     });
+    // シュートボタン押下からの連続横スライドも確実に拾えるよう window で空中カーブスワイプを追跡
+    window.addEventListener('pointermove', (e) => {
+      if (!engine.customSimMode && engine.curveSwipe && engine.curveSwipe.active) {
+        engine.updateCurveSwipe(e.clientX, e.clientY, e.pointerId);
+      }
+    });
     canvas.addEventListener('wheel', (e) => {
       if (!engine.customSimMode) return;
       e.preventDefault();
@@ -1155,6 +1170,8 @@
       if (btnShoot.classList.contains('standby')) return;
       SoccerGame.Sound.unlock();
       engine.triggerShootButton();
+      // ボタン押下直後に指をそのまま左右へ滑らせても空中カーブ発動！
+      engine.beginCurveSwipe(e.clientX, e.clientY, e.pointerId);
     });
 
     btnCatch.addEventListener('pointerdown', (e) => {
